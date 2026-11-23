@@ -26,7 +26,7 @@ In plain terms, the feature does the following:
 
 
 
-The feature never merges, deletes, or changes a case. It does not decide that two reports describe the same patient or event. It does not infer causality, does not issue a medical conclusion, and is not safety signal detection. Similarity scores are heuristics. They are not validated probabilities, and they have not been calibrated against any reference dataset. Missing information neither proves nor disproves that two reports are duplicates. A conflict in patient sex or age group is shown as explained, configurable evidence against similarity. Such a conflict does not by itself remove a pair from the list of pairs to review.
+The feature never merges, deletes, or changes a case. It does not decide that two reports describe the same patient or event. It does not infer causality, does not issue a medical conclusion, and is not safety signal detection. Similarity scores are heuristics. They are not validated probabilities, and they have not been calibrated against any reference dataset. Missing information neither proves nor disproves that two reports are duplicates. A conflict on any compared piece of information, such as patient sex or age group, is shown as explained, configurable evidence against similarity. Whether a pair is listed for review is decided on its score before conflict penalties, so a conflict lowers the shown score but does not by itself remove a pair from the list of pairs to review.
 
 
 
@@ -40,7 +40,7 @@ The feature keeps the four kinds of information from the intake specification vi
 
 The feature also defines how the application works on desktop and mobile devices and as an installable Progressive Web App. Under the scientific lead's local-first decision, the application stores all data in the browser on the user's device and runs import, validation, duplicate screening, comparison, review dispositions, and the decision history without an application server. After the first installation and download of the application files, these functions also work without a network connection, in browsers that support the required capabilities.
 
-Local-first storage has limits that the application states openly. Data stays on one device and one browser, and nothing is synchronised to other devices. Browser data can be lost if the user clears site data, if the browser removes stored data to free space, or if a private browsing window is closed. The application makes no regulated audit-trail or data-integrity claim. The feature therefore adds a user-started export and backup function, and a restore function that only adds missing records and never overwrites, merges, or deletes existing ones.
+Local-first storage has limits that the application states openly. Data stays on one device and one browser, and nothing is synchronised to other devices. Browser data can be lost if the user clears site data, if the browser removes stored data to free space, or if a private browsing window is closed. The application makes no regulated audit-trail or data-integrity claim. The feature therefore adds a user-started export and backup function, and a restore function that only adds missing records and never overwrites, merges, or deletes existing ones. The application has no "Delete all" function. All local data, including the decision history, can be removed only through the browser's site data or storage settings, and the application recommends a backup before doing so. When the application is open in more than one browser tab, only one tab at a time may change stored data, and every change is saved completely or not at all.
 
 
 
@@ -100,11 +100,15 @@ Terms reused from the intake specification keep their approved meaning: Intake_S
 
 - **Band_Thresholds**: The configured Similarity_Score boundaries that separate Similarity_Bands, together with the Reporting_Threshold.
 
-- **Reporting_Threshold**: The configured lowest Similarity_Score at which a pair is listed as a Candidate_Pair.
+- **Reporting_Threshold**: The configured lowest score at which a pair is listed as a Candidate_Pair. A pair is listed when its Similarity_Score reaches the Reporting_Threshold, or under Conflict_Retention when its Pre_Penalty_Score reaches the Reporting_Threshold.
 
 - **Critical_Conflict_Rule**: A configured rule that caps the Similarity_Band of a pair when the pair has a Conflict on a named Comparison_Signal, such as patient sex. A Critical_Conflict_Rule is explained evidence. A Critical_Conflict_Rule never removes a pair from the Candidate_List.
 
-- **Critical_Conflict_Retention**: The rule that a pair with a Conflict on a Comparison_Signal covered by a Critical_Conflict_Rule is listed as a Candidate_Pair whenever its Similarity_Score, recalculated without the Conflict_Penalty of that Comparison_Signal, is at or above the Reporting_Threshold.
+- **Pre_Penalty_Score**: The score of a pair calculated by the same documented formula as the Similarity_Score, except that every Conflict contributes zero points instead of its Conflict_Penalty, limited to the range 0 to 100 points. The Pre_Penalty_Score is used only to decide Candidate_List eligibility and to explain Conflict_Retention. The Pre_Penalty_Score never replaces the Similarity_Score.
+
+- **Conflict_Retention**: The rule that a pair whose Pre_Penalty_Score is at or above the Reporting_Threshold is listed as a Candidate_Pair, even when the Conflict_Penalties of one or more Conflicts, on any Comparison_Signal, lower its Similarity_Score below the Reporting_Threshold.
+
+- **Retention_Reason**: The fixed-rule statement shown for a Candidate_Pair listed under Conflict_Retention, giving the Pre_Penalty_Score, the Reporting_Threshold, the Similarity_Score, and each Conflict with its Conflict_Penalty in points.
 
 - **Limited_Information_Flag**: A label applied to a Candidate_Pair whose Evidence_Coverage is below the configured minimum.
 
@@ -112,7 +116,7 @@ Terms reused from the intake specification keep their approved meaning: Intake_S
 
 - **Screening_Run**: One execution of the Duplicate_Screener, identified by a unique Screening_Run_ID and recorded with its start time, finish time, Configuration_Version, Duplicate_Screener version, and the set of Record_IDs screened.
 
-- **Candidate_Pair**: A Rule_Output record for one Pair_Key from one Screening_Run, containing the Similarity_Score, Similarity_Band, Field_Contributions, Signal_Outcomes, Evidence_Coverage, Pair_Relationship, and any Limited_Information_Flag.
+- **Candidate_Pair**: A Rule_Output record for one Pair_Key from one Screening_Run, containing the Similarity_Score, Pre_Penalty_Score, Similarity_Band, Field_Contributions, Signal_Outcomes, Evidence_Coverage, Pair_Relationship, any Limited_Information_Flag, and any Retention_Reason.
 
 - **Pair_Explanation**: The plain-language list of supporting evidence, conflicting evidence, and information not compared for a Candidate_Pair, generated by fixed rules from the Signal_Outcomes.
 
@@ -160,9 +164,43 @@ Terms reused from the intake specification keep their approved meaning: Intake_S
 
 - **CSV_Export**: A user-started export of the Candidate_List or the Decision_History as a comma-separated values file for viewing in a spreadsheet program.
 
-- **Formula_Neutralization**: The documented rule that adds a single apostrophe (') before the content of any CSV_Export cell that begins with "=", "+", "-", "@", a tab character, or a carriage return, so that a spreadsheet program shows the cell as text and does not run the cell as a formula.
+- **Formula_Neutralization**: The documented rule that adds a single apostrophe (') before the content of any Text_Cell that begins with a tab character or a carriage return, or whose first character after any leading whitespace or control characters is "=", "+", "-", or "@", so that a spreadsheet program shows the cell as text and does not run the cell as a formula.
+
+- **CSV_Column_Type**: The type that the Intake_System declares for each CSV_Export column in the documented column list, either Numeric_Column or Text_Column. The CSV_Column_Type is fixed by the column definition and is never inferred from cell content.
+
+- **Numeric_Column**: A CSV_Export column declared to hold only application-generated numbers, such as a Similarity_Score, Pre_Penalty_Score, Field_Contribution, Evidence_Coverage, or threshold.
+
+- **Text_Column**: Any CSV_Export column that is not a Numeric_Column, including every column holding Source_Data, a Case_Reference, a Record_ID, a timestamp, a Fictional_Reviewer_Identity, a rationale text, or any other user-supplied or imported text.
+
+- **Numeric_Validation**: The documented check that a value for a Numeric_Column is a finite number calculated by the Intake_System and that its written form matches the documented numeric pattern: an optional leading minus sign, one or more digits, and an optional decimal point followed by one or more digits, with no exponent, spaces, or thousands separators.
+
+- **Numeric_Cell**: A CSV_Export cell in a Numeric_Column whose value has passed Numeric_Validation.
+
+- **Text_Cell**: A CSV_Export cell in a Text_Column.
+
+- **Type_Aware_Serializer**: The documented CSV writer of the Intake_System that writes each CSV_Export cell according to the declared CSV_Column_Type of its column.
 
 - **Duplicate_Sample_Set**: The Case_Files added to the Sample_Dataset for duplicate screening, with documented expected outcomes under the default Screening_Configuration.
+
+- **Browser_Tab**: One open browser tab or installed application window of the PWA. All Browser_Tabs of one browser profile on one device share the same Local_Store.
+
+- **Write_Operation**: An operation that changes the Local_Store: storing an Import_Batch, storing a Screening_Run with its Candidate_Pairs, storing a new Screening_Configuration version, appending a Decision_Entry, or a Backup_Restore.
+
+- **Writer_Lock**: The exclusive claim that allows one Browser_Tab to perform Write_Operations on the Local_Store.
+
+- **Writer_Tab**: The single Browser_Tab that holds the Writer_Lock.
+
+- **Read_Only_Tab**: A Browser_Tab that does not hold the Writer_Lock. A Read_Only_Tab can show and export stored data but performs no Write_Operation.
+
+- **Atomic_Write**: A Write_Operation committed to the Local_Store as one all-or-nothing storage transaction, so that either every change of the operation is stored or none is.
+
+- **Store_Revision**: A number kept in the Local_Store that increases by one each time a Write_Operation commits.
+
+- **Stale_Write**: A Write_Operation whose Store_Revision, read when the operation started, differs from the current Store_Revision at the time of commit.
+
+- **Interrupted_Operation**: A Write_Operation that stopped before commit, for example because the Browser_Tab was closed or reloaded, the browser stopped, or the device lost power.
+
+- **Site_Data_Removal**: The removal of all stored data of the PWA's web address through the browser's own site data or storage settings. Site_Data_Removal is performed by the user in the browser and is not a function of the Intake_System.
 
 
 
@@ -342,6 +380,12 @@ Terms reused from the intake specification keep their approved meaning: Intake_S
 
 13. THE Intake_System SHALL omit the terms "probability", "likelihood", "confidence", and "percent chance" when describing a Similarity_Score or a Similarity_Band, except in the statement that the score is not a probability.
 
+14. THE Duplicate_Screener SHALL compute and store a Pre_Penalty_Score for every compared pair, in addition to the Similarity_Score.
+
+15. FOR ALL compared pairs, THE Duplicate_Screener SHALL produce a Pre_Penalty_Score at or above the Similarity_Score of the same pair (pre-penalty bound invariant).
+
+16. FOR ALL compared pairs with no Exact_Match and no Approximate_Match, THE Duplicate_Screener SHALL produce a Pre_Penalty_Score of zero, so that Missing, Unknown_Stated, Not_Comparable, No_Match, and Conflict outcomes add no points before or after Conflict_Penalties (no-supporting-evidence property).
+
 
 
 ### Requirement 6: Similarity bands and configuration
@@ -366,7 +410,7 @@ Terms reused from the intake specification keep their approved meaning: Intake_S
 
 5. WHEN a maintainer changes the Screening_Configuration file, THE Intake_System SHALL assign a new Configuration_Version before the changed settings are used in a Screening_Run.
 
-6. IF the Screening_Configuration has Band_Thresholds out of ascending order, a negative Signal_Weight, a negative Conflict_Penalty, a threshold outside its documented range, or a missing required setting, THEN THE Intake_System SHALL refuse to use that Screening_Configuration, SHALL keep the last valid Screening_Configuration, and SHALL show each problem in a plain-language message.
+6. IF the Screening_Configuration has Band_Thresholds out of ascending order, a negative Signal_Weight, a negative Conflict_Penalty, a Reporting_Threshold of zero, a threshold outside its documented range, or a missing required setting, THEN THE Intake_System SHALL refuse to use that Screening_Configuration, SHALL keep the last valid Screening_Configuration, and SHALL show each problem in a plain-language message.
 
 7. THE Intake_System SHALL document every default value in the Screening_Configuration as a demonstration default that the scientific lead must review.
 
@@ -374,7 +418,11 @@ Terms reused from the intake specification keep their approved meaning: Intake_S
 
 9. THE Screening_Configuration SHALL set the Conflict_Penalty and the Band cap of each Critical_Conflict_Rule as configurable values, including a Conflict_Penalty of zero and a Band cap equal to the highest Similarity_Band.
 
-10. THE Intake_System SHALL accept only a Screening_Configuration in which every Critical_Conflict_Rule limits the Similarity_Band, and SHALL refuse, under criterion 6, a Screening_Configuration containing a rule that excludes a pair from the Candidate_List because of a Conflict.
+10. THE Intake_System SHALL accept only a Screening_Configuration in which every Critical_Conflict_Rule limits the Similarity_Band, and SHALL refuse, under criterion 6, a Screening_Configuration containing any rule or setting that excludes a pair from the Candidate_List because of a Conflict on any Comparison_Signal.
+
+11. THE Screening_Configuration SHALL define Band_Thresholds that assign a Similarity_Band to every Similarity_Score from 0 to 100 points, so that a Candidate_Pair listed under Conflict_Retention with a Similarity_Score below the Reporting_Threshold receives the Similarity_Band of its actual Similarity_Score.
+
+12. WHEN a Candidate_Pair is listed under Conflict_Retention, THE Duplicate_Screener SHALL assign the Similarity_Band from the Similarity_Score after Conflict_Penalties, not from the Pre_Penalty_Score, and SHALL then apply every applicable Critical_Conflict_Rule cap.
 
 
 
@@ -390,7 +438,7 @@ Terms reused from the intake specification keep their approved meaning: Intake_S
 
 
 
-1. THE Intake_System SHALL list as Candidate_Pairs all compared pairs from the latest Screening_Run whose Similarity_Score is at or above the Reporting_Threshold, all compared pairs that share a Case_Reference, and all compared pairs that meet Critical_Conflict_Retention.
+1. THE Intake_System SHALL list as Candidate_Pairs all compared pairs from the latest Screening_Run whose Similarity_Score is at or above the Reporting_Threshold, all compared pairs that share a Case_Reference, and all compared pairs that meet Conflict_Retention.
 
 2. THE Intake_System SHALL order the Candidate_List by Similarity_Score from highest to lowest, then by Evidence_Coverage from highest to lowest, then by the lower Record_ID and the higher Record_ID in ascending order.
 
@@ -410,9 +458,13 @@ Terms reused from the intake specification keep their approved meaning: Intake_S
 
 10. THE Duplicate_Screener SHALL evaluate each Candidate_Pair independently and SHALL form no group or chain of records from separate Candidate_Pairs.
 
-11. WHEN a Candidate_Pair is listed under Critical_Conflict_Retention, THE Intake_System SHALL show the Conflict, the Conflict_Penalty in points, and the Band cap in the Candidate_List summary and the Pair_Explanation.
+11. WHEN a Candidate_Pair is listed under Conflict_Retention, THE Intake_System SHALL show in the Candidate_List summary and the Pair_Explanation the actual Similarity_Score after Conflict_Penalties, the Retention_Reason, each Conflict with its Conflict_Penalty in points, and each applicable Critical_Conflict_Rule Band cap.
 
-12. FOR ALL compared pairs, changing the Signal_Outcome of a Comparison_Signal covered by a Critical_Conflict_Rule from Missing to Conflict, while keeping every other Signal_Outcome unchanged, SHALL keep a listed pair in the Candidate_List, so that a critical Conflict never removes a pair that would be listed if the value were blank (critical conflict retention property).
+12. FOR ALL compared pairs, changing the Signal_Outcome of any Comparison_Signal from Missing to Conflict, while keeping every other Signal_Outcome unchanged, SHALL keep a listed pair in the Candidate_List, so that a Conflict never removes a pair that would be listed if the value were blank (conflict retention property).
+
+13. WHEN a Candidate_Pair is listed under Conflict_Retention, THE Intake_System SHALL label the Candidate_Pair "Listed for review despite conflicting values" and SHALL describe the Candidate_Pair as a pair for human review, not as a confirmed duplicate.
+
+14. IF a compared pair has a Pre_Penalty_Score below the Reporting_Threshold and shares no Case_Reference, THEN THE Intake_System SHALL leave the pair out of the Candidate_List, including a pair with no supporting evidence whose outcomes are only Missing, Unknown_Stated, Not_Comparable, No_Match, or Conflict.
 
 
 
@@ -678,7 +730,15 @@ Terms reused from the intake specification keep their approved meaning: Intake_S
 
 18. THE Intake_System SHALL state in the user interface and the documentation that the Local_Store and the Decision_History carry no regulated audit-trail or data-integrity claim.
 
-19. THE Intake_System SHALL document the steps to remove all local data through the browser's site-data settings and SHALL state that this permanently removes the Decision_History unless a Local_Backup was exported.
+19. THE Intake_System SHALL leave removal of all Local_Store data to Site_Data_Removal and SHALL provide no application-level "Delete all" function or other function that removes all stored data.
+
+20. THE Intake_System SHALL document, in general terms for each supported browser listed under Requirement 14, that Site_Data_Removal is done in the browser's site data or storage settings for the PWA's web address, and SHALL describe only browser menu names or steps that a documented manual test has confirmed.
+
+21. THE local data page and the Site_Data_Removal documentation SHALL warn that Site_Data_Removal permanently removes every Synthetic_Case, Import_Batch, Screening_Run, Candidate_Pair, stored Screening_Configuration, and the complete Decision_History from that browser on that device, and that the Intake_System cannot undo the removal.
+
+22. THE local data page and the Site_Data_Removal documentation SHALL recommend creating a Local_Backup under Requirement 18 before Site_Data_Removal, and SHALL state that, without a Local_Backup, removed data cannot be recovered.
+
+23. THE Intake_System SHALL state in the user interface and the documentation that the Decision_History is append-only only within the application's own functions, is not tamper-proof, and can be removed by Site_Data_Removal, browser storage eviction, or the closing of a private browsing window.
 
 
 
@@ -728,9 +788,9 @@ Terms reused from the intake specification keep their approved meaning: Intake_S
 
 
 
-1. THE project SHALL contain automated tests for exact duplicates, near-duplicates, misleading matches, conflicting values, critical Conflicts retained in the Candidate_List, missing data, Explicit_Unknown_Values, repeated Case_References, and Cross_Import comparisons.
+1. THE project SHALL contain automated tests for exact duplicates, near-duplicates, misleading matches, conflicting values, Conflict_Retention of a pair with one Conflict, Conflict_Retention of a pair with more than one Conflict on different Comparison_Signals, a pair with no supporting evidence that is not listed through Conflict_Retention, missing data, Explicit_Unknown_Values, repeated Case_References, and Cross_Import comparisons.
 
-2. THE project SHALL contain property-based tests for the bounds invariant, the symmetry property, the determinism property, the monotonicity property, the critical conflict retention property, the normalization idempotence property, the Pair_Explanation completeness invariant, the Decision_History append-only invariant, the backup round-trip property, the restore idempotence property, the restore non-overwrite invariant, and the CSV formula neutralization invariant.
+2. THE project SHALL contain property-based tests for the bounds invariant, the symmetry property, the determinism property, the monotonicity property, the pre-penalty bound invariant, the no-supporting-evidence property, the conflict retention property, the normalization idempotence property, the Pair_Explanation completeness invariant, the Decision_History append-only invariant, the backup round-trip property, the restore idempotence property, the restore non-overwrite invariant, the CSV formula neutralization invariant, the CSV numeric fidelity property, the CSV round-trip property, and the no-lost-write invariant.
 
 3. THE project SHALL contain automated tests showing that a Screening_Run and a Review_Disposition leave every stored Synthetic_Case unchanged.
 
@@ -747,6 +807,12 @@ Terms reused from the intake specification keep their approved meaning: Intake_S
 9. THE project documentation SHALL report only test results that a test run produced and SHALL make no claim of a working feature that a test run or a documented manual test has not shown.
 
 10. THE project SHALL contain automated tests showing that a Backup_File with an ID_Conflict, a failed structural check, or a Strong_Identifier_Pattern match is refused with nothing stored, and that the Core_Operations run against the Local_Store with no network request to an application server.
+
+11. THE project SHALL contain automated tests of CSV_Export for negative Field_Contributions and other negative numbers written as Numeric_Cells, formula-like text in Text_Cells, Text_Cells that begin with whitespace or control characters before "=", "+", "-", or "@", number-like text in Text_Columns, embedded double quotation marks, embedded commas, embedded line breaks, and a Numeric_Column value that fails Numeric_Validation.
+
+12. THE project SHALL contain automated tests showing that, with two simulated Browser_Tabs, only one Browser_Tab becomes the Writer_Tab, a Stale_Write is refused with nothing stored, an Interrupted_Operation leaves no partial data, a Browser_Tab without a confirmed Writer_Lock becomes a Read_Only_Tab, and no committed Import_Batch, Screening_Run, or Decision_Entry is overwritten or lost.
+
+13. THE project SHALL contain a documented manual test, for each supported browser, of the Site_Data_Removal instructions and of opening the PWA in two Browser_Tabs at the same time.
 
 
 
@@ -782,13 +848,25 @@ Terms reused from the intake specification keep their approved meaning: Intake_S
 
 10. WHEN the user starts a CSV_Export, THE Intake_System SHALL create a CSV file of the Candidate_List or of the Decision_History, with one header row and one row per Candidate_Pair or Decision_Entry.
 
-11. THE Intake_System SHALL apply Formula_Neutralization to every cell of a CSV_Export and SHALL enclose every cell in double quotation marks with any internal double quotation mark doubled.
+11. THE Intake_System SHALL create every CSV_Export with the Type_Aware_Serializer, using the CSV_Column_Type declared for each column in the documented column list.
 
-12. FOR ALL CSV_Export cells, the cell content after the opening quotation mark SHALL begin with none of "=", "+", "-", "@", a tab character, or a carriage return (CSV formula neutralization invariant).
+12. FOR ALL Text_Cells, the cell content after the opening quotation mark SHALL begin with neither a tab character nor a carriage return, and SHALL have as its first character after any leading whitespace or control characters none of "=", "+", "-", or "@" (CSV formula neutralization invariant).
 
 13. THE Intake_System SHALL show before every export, and include in every export file, a statement that the file contains synthetic demonstration data only, is not encrypted, is not a regulatory-compliant audit trail, and must not be used to store real patient information.
 
-14. THE Intake_System SHALL document the Backup_File format, the CSV_Export columns, the Formula_Neutralization rule, that the content checksum detects accidental file damage only and does not prove that a file is unaltered, and that a CSV_Export is for viewing only and cannot be restored.
+14. THE Intake_System SHALL document the Backup_File format, the CSV_Export columns with the CSV_Column_Type of each column, the Type_Aware_Serializer, the numeric pattern used by Numeric_Validation, the Formula_Neutralization rule, that the content checksum detects accidental file damage only and does not prove that a file is unaltered, and that a CSV_Export is for viewing only and cannot be restored.
+
+15. THE Type_Aware_Serializer SHALL apply Formula_Neutralization to every Text_Cell, SHALL enclose every Text_Cell in double quotation marks, SHALL double every internal double quotation mark, and SHALL keep embedded commas, line feeds, and carriage returns inside the quoted Text_Cell, following the quoting conventions of RFC 4180.
+
+16. THE Type_Aware_Serializer SHALL write every user-supplied or imported text value, including Source_Data, Case_References, Fictional_Reviewer_Identities, rationale texts, and restored text, as a Text_Cell, including text that looks like a number.
+
+17. THE Type_Aware_Serializer SHALL write each Numeric_Cell without quotation marks and without Formula_Neutralization, in the documented numeric pattern, including negative Field_Contributions such as -15.
+
+18. IF a value for a Numeric_Column fails Numeric_Validation, THEN THE Intake_System SHALL create no file and SHALL show the column name and the Record_ID, Pair_Key, or Decision_Entry_ID of the affected row.
+
+19. FOR ALL Numeric_Cells, reading the cell as a number SHALL give the same number as the application value that was exported (CSV numeric fidelity property).
+
+20. FOR ALL CSV_Exports, parsing the file with an RFC 4180 parser SHALL give one header row and one row per exported item, each with the documented number of columns, and each parsed Text_Cell SHALL equal the original text value, with only the Formula_Neutralization apostrophe added where the rule applied (CSV round-trip property).
 
 
 
@@ -844,6 +922,54 @@ Terms reused from the intake specification keep their approved meaning: Intake_S
 
 
 
+### Requirement 20: Multiple browser tabs and safe local writes
+
+
+
+**User Story:** As a reviewing physician who may open the application in more than one tab or window, I want only one tab at a time to change my data and every change to be saved completely or not at all, so that no import, screening result, or review decision is silently overwritten or lost.
+
+
+
+#### Acceptance Criteria
+
+
+
+1. THE PWA SHALL allow at most one Writer_Tab at a time for one Local_Store.
+
+2. WHERE the browser supports the Web Locks API, THE PWA SHALL use the Web Locks API as the preferred mechanism for granting the Writer_Lock to one Browser_Tab.
+
+3. WHERE the browser supports the BroadcastChannel API, THE PWA SHALL use the BroadcastChannel API as the preferred mechanism for telling other Browser_Tabs that a Write_Operation has committed, so that those Browser_Tabs reload the changed data.
+
+4. IF the PWA cannot confirm that a Browser_Tab holds the Writer_Lock, including when the Web Locks API is unavailable or a lock request fails, THEN THE PWA SHALL treat that Browser_Tab as a Read_Only_Tab and SHALL show a message stating that editing is unavailable in this tab because exclusive access could not be confirmed.
+
+5. WHILE a Browser_Tab is a Read_Only_Tab, THE PWA SHALL show the text status "Read-only in this tab", SHALL keep the case list, case detail view, Candidate_List, Comparison_View, Decision_History, Local_Backup, and CSV_Export available, and SHALL disable every Write_Operation control with a text reason.
+
+6. WHEN the Writer_Tab closes or releases the Writer_Lock, THE PWA SHALL offer each Read_Only_Tab the option to become the Writer_Tab, and SHALL reload the current Local_Store contents in that Browser_Tab before the Browser_Tab performs a Write_Operation.
+
+7. THE PWA SHALL commit every Write_Operation as an Atomic_Write, so that an import stores the whole Import_Batch or nothing, a Screening_Run stores the complete run with all its Candidate_Pairs or nothing, a Review_Disposition stores one complete Decision_Entry or nothing, and a Backup_Restore stores every confirmed item or nothing.
+
+8. WHEN a Write_Operation is ready to commit, THE PWA SHALL compare, within the same storage transaction, the Store_Revision read when the operation started with the current Store_Revision.
+
+9. IF a Write_Operation is a Stale_Write, THEN THE PWA SHALL store nothing of that Write_Operation, SHALL keep the Local_Store contents unchanged, SHALL show a plain-language message stating that the stored data changed elsewhere and that the operation was not saved, and SHALL offer to reload the data and repeat the operation.
+
+10. IF a Review_Disposition submission is refused as a Stale_Write, THEN THE PWA SHALL keep the entered disposition value, Fictional_Reviewer_Identity, and rationale text in the form, unsaved, so that the user can review the reloaded evidence and submit again.
+
+11. THE PWA SHALL perform every Write_Operation by adding new items or new versions, so that no Write_Operation overwrites or deletes an Import_Batch, Synthetic_Case, Screening_Run, Candidate_Pair, or Decision_Entry stored by an earlier Write_Operation.
+
+12. IF an Interrupted_Operation occurs, THEN THE PWA SHALL show no partial data of that Write_Operation in any Browser_Tab.
+
+13. WHEN the PWA opens after an Interrupted_Operation, THE PWA SHALL show a plain-language message naming the type of operation that was not saved and its start time, and stating that none of its data was stored.
+
+14. FOR ALL sequences of Write_Operations started from two Browser_Tabs in any order, every Import_Batch, Screening_Run, Candidate_Pair, and Decision_Entry committed earlier SHALL remain present and unchanged after each later commit (no-lost-write invariant).
+
+15. WHEN the user opens the PWA in a second Browser_Tab while another Browser_Tab is the Writer_Tab, THE PWA SHALL keep the existing Writer_Tab as the Writer_Tab and SHALL open the second Browser_Tab as a Read_Only_Tab.
+
+16. WHILE in the Offline_State, THE PWA SHALL apply the Writer_Lock, Atomic_Write, and Stale_Write rules of this requirement in the same way as with a connection.
+
+17. THE Intake_System SHALL document the multi-tab behaviour, the preferred coordination mechanisms, the read-only fallback, that the Web Locks API and the BroadcastChannel API are not guaranteed in every browser or browser version, and that the multi-tab protections apply only to Browser_Tabs of one browser profile on one device.
+
+
+
 ## Out of Scope and Assumptions
 
 
@@ -876,6 +1002,10 @@ Terms reused from the intake specification keep their approved meaning: Intake_S
 
 - Regulatory audit-trail or electronic-signature features.
 
+- An application-level "Delete all" or data-clearing function. Removal of all local data uses Site_Data_Removal in the browser (Requirement 15).
+
+- Simultaneous editing from more than one Browser_Tab, and coordination of writes between different browsers, browser profiles, or devices. One Writer_Tab at a time is in scope under Requirement 20.
+
 
 
 ### Assumptions Needing Scientific-Lead Sign-Off
@@ -890,7 +1020,7 @@ The following are demonstration defaults or design assumptions. None is a regula
 
 2. **Band thresholds and labels.** The number of Similarity_Bands, their labels, the Band_Thresholds, and the Reporting_Threshold are demonstration defaults. They have not been calibrated against any reference dataset.
 
-3. **Critical conflicts.** The default Critical_Conflict_Rules are expected to cover a conflict in patient sex and a conflict in patient age group beyond adjacent groups. Which signals count as critical is a scientific decision for the lead. A critical Conflict is configurable evidence. It can lower the score and cap the Similarity_Band, but it never removes a pair from the Candidate_List (Critical_Conflict_Retention). This keeps a pair visible to a reviewer when one of the conflicting values may have been recorded differently, so that the reviewer, not the rule, judges the conflict.
+3. **Critical conflicts.** The default Critical_Conflict_Rules are expected to cover a conflict in patient sex and a conflict in patient age group beyond adjacent groups. Which signals count as critical is a scientific decision for the lead. A critical Conflict is configurable evidence. It can lower the score and cap the Similarity_Band, but it never removes a pair from the Candidate_List. Under Conflict_Retention, the same applies to a Conflict on any Comparison_Signal, critical or not: list eligibility is judged on the Pre_Penalty_Score, while the shown Similarity_Score and Similarity_Band reflect the Conflict_Penalties and caps. This keeps a pair visible to a reviewer when one of the conflicting values may have been recorded differently, so that the reviewer, not the rule, judges the conflict.
 
 4. **Age groups.** The age groups used to derive patient age group are invented for this prototype and are not taken from a regulatory or clinical standard.
 
@@ -918,4 +1048,8 @@ The following are demonstration defaults or design assumptions. None is a regula
 
 16. **Identifier uniqueness across devices.** Restoring a Backup_File from another device relies on Record_IDs, Batch_IDs, Screening_Run_IDs, and Decision_Entry_IDs being generated so that collisions between devices are very unlikely. The design phase will propose the identifier scheme. Any collision with different content is refused as an ID_Conflict.
 
-17. **Backup and CSV formats.** The Backup_File format and the CSV_Export columns are demonstration choices. They follow no regulatory exchange standard.
+17. **Backup and CSV formats.** The Backup_File format and the CSV_Export columns are demonstration choices. They follow no regulatory exchange standard. CSV quoting follows the general conventions of RFC 4180, a technical file-format note, not a regulatory standard. Spreadsheet programs differ in how they open CSV files, so Formula_Neutralization reduces, but cannot remove for every program, the risk of a cell being run as a formula.
+
+18. **Data removal.** The application deliberately has no "Delete all" function, so that the append-only Decision_History cannot be erased from inside the application. Browser menus for removing site data differ between browsers and versions, so the documentation gives general guidance and names only steps confirmed by manual testing.
+
+19. **Multiple tabs.** The Web Locks API and the BroadcastChannel API are the preferred coordination mechanisms, but support is not guaranteed in every browser or version. Where exclusive access cannot be confirmed, the application chooses safety over convenience and makes the tab read-only. The Store_Revision check is a second safeguard against Stale_Writes.
