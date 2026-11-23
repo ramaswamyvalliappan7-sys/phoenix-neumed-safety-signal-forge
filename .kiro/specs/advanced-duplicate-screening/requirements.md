@@ -1,0 +1,759 @@
+# Requirements Document
+
+
+
+## Introduction
+
+
+
+This feature, Advanced Duplicate Screening, adds explainable screening for potential duplicate synthetic individual case safety reports (ICSRs) to Phoenix Neumed Safety Signal Forge. It builds on the approved Synthetic Safety Case Intake feature (`.kiro/specs/synthetic-safety-case-intake/requirements.md`) and reuses its glossary terms.
+
+
+
+In plain terms, the feature does the following:
+
+
+
+1. After cases are imported, it compares stored cases in pairs, both within one import and across separate imports.
+
+2. For each pair, it compares several pieces of information (case reference, fictional patient age group and sex, suspect products, event terms, dates, reporter context, and narrative text). Each comparison is a fixed, documented rule, not a machine-learning model.
+
+3. It adds up weighted points into a heuristic similarity score from 0 to 100, shows how much each piece of information added or subtracted, and lists the supporting evidence, the conflicting evidence, and the information that could not be compared.
+
+4. It ranks the pairs and shows them in a side-by-side comparison so that a person can review them.
+
+5. A person records one of three review dispositions: Potential duplicate, Not a duplicate, or Insufficient information. Each disposition is added to a timestamped history that is never edited.
+
+
+
+The feature never merges, deletes, or changes a case. It does not decide that two reports describe the same patient or event. It does not infer causality, does not issue a medical conclusion, and is not safety signal detection. Similarity scores are heuristics. They are not validated probabilities, and they have not been calibrated against any reference dataset.
+
+
+
+All data is synthetic. The application is a demonstration only. It is not clinically validated, not regulatory-approved, and not suitable for unsupervised medical decisions. This document cites no regulation and makes no validation claim. The decision history is a local demonstration record and is not a regulatory-compliant audit trail.
+
+
+
+The feature keeps the four kinds of information from the intake specification visibly separate: Source_Data, Rule_Output (the similarity scores and evidence), AI_Suggestion (not available in this version), and Human_Decision (final medical review, not available in this version). A Review_Disposition recorded in this feature is a human screening judgment about a pair of records. It is labelled separately and is not a Human_Decision or a final medical assessment.
+
+
+
+The feature also defines how the application works on desktop and mobile devices and as an installable Progressive Web App, including what does and does not work without a network connection.
+
+
+
+## Glossary
+
+
+
+Terms reused from the intake specification keep their approved meaning: Intake_System, Importer, Privacy_Screener, Validator, Synthetic_Case, Case_File, Case_Reference, Record_ID, Structural_Rejection, Finding, Rule_Output, Source_Data, Normalized_Value, AI_Suggestion, Human_Decision, Reviewer_Comment, Import_Report, Strong_Identifier_Pattern, Weak_Indicator, Redacted_Placeholder, Explicit_Unknown_Value, and Sample_Dataset. The terms below are new.
+
+
+
+- **Duplicate_Screener**: The part of the Intake_System that compares pairs of stored Synthetic_Cases and produces Candidate_Pairs with Similarity_Scores and evidence.
+
+- **Import_Batch**: The set of Synthetic_Cases stored from one accepted Case_File import. A Case_File that receives Structural_Rejection creates no Import_Batch.
+
+- **Batch_ID**: A unique internal identifier that the Intake_System assigns to each Import_Batch. A Batch_ID is never reused and never changes.
+
+- **Batch_Provenance**: The Batch_ID, the Case_File name after privacy screening, and the import timestamp recorded for a stored Synthetic_Case.
+
+- **Pair_Key**: The unordered pair of two different Record_IDs that identifies one compared pair. The Pair_Key for records A and B is the same as the Pair_Key for records B and A.
+
+- **Pair_Relationship**: The classification of a pair by Batch_Provenance: Same_Batch (both records belong to the same Import_Batch), Cross_Import (the records belong to different Import_Batches), or Batch_Unknown (at least one record has no Batch_ID).
+
+- **Comparison_Signal**: One named piece of information that the Duplicate_Screener compares between two records. The signals are Case_Reference, patient age group, patient sex, suspect products, event terms, event onset date, other case dates, reporter context, and narrative.
+
+- **Comparison_Value**: The value of a Comparison_Signal after Comparison_Normalization, used only for comparison. A Comparison_Value is stored apart from Source_Data and never replaces Source_Data.
+
+- **Comparison_Normalization**: The documented, fixed sequence of text and date transformations applied to a Source_Data value to produce a Comparison_Value. Examples are case folding, trimming, collapsing spaces, and removing punctuation. Comparison_Normalization uses no external terminology, synonym list, or coding dictionary.
+
+- **Exact_Match**: A Signal_Outcome in which two Comparison_Values are identical.
+
+- **Approximate_Match**: A Signal_Outcome in which two Comparison_Values are not identical but reach the configured string or date similarity threshold for that Comparison_Signal.
+
+- **Signal_Outcome**: The result of comparing one Comparison_Signal for one pair. Each outcome is one of Exact_Match, Approximate_Match, Conflict, No_Match, Missing, Unknown_Stated, or Not_Comparable.
+
+- **Conflict**: A Signal_Outcome in which both records hold stated values that are incompatible under a documented rule, such as different patient sex values.
+
+- **No_Match**: A Signal_Outcome in which both records hold stated values that differ and are below the Approximate_Match threshold, without meeting the Conflict rule for that Comparison_Signal.
+
+- **Missing**: A Signal_Outcome in which at least one record holds a blank value for the Comparison_Signal.
+
+- **Unknown_Stated**: A Signal_Outcome in which at least one record holds an Explicit_Unknown_Value for the Comparison_Signal and neither record is blank.
+
+- **Not_Comparable**: A Signal_Outcome in which both values are present but cannot be compared under the documented rules, such as two partial dates whose stated precision does not overlap, or a Redacted_Placeholder.
+
+- **Signal_Weight**: The configured maximum number of points that a Comparison_Signal can add to a Similarity_Score.
+
+- **Conflict_Penalty**: The configured number of points that a Conflict on a Comparison_Signal subtracts from a Similarity_Score.
+
+- **Field_Contribution**: The signed number of points that one Comparison_Signal added to or subtracted from a Similarity_Score for one pair.
+
+- **Similarity_Score**: A heuristic number from 0 to 100 points that summarises the Field_Contributions for one pair. A Similarity_Score is not a probability, a percentage likelihood, or a measure of confidence.
+
+- **Evidence_Coverage**: The share of the total Signal_Weight, from 0 to 100 points, belonging to Comparison_Signals whose Signal_Outcome was Exact_Match, Approximate_Match, Conflict, or No_Match for a pair.
+
+- **Similarity_Band**: A configured heuristic label, such as "Higher similarity", "Moderate similarity", or "Lower similarity", assigned to a pair by comparing its Similarity_Score with the Band_Thresholds.
+
+- **Band_Thresholds**: The configured Similarity_Score boundaries that separate Similarity_Bands, together with the Reporting_Threshold.
+
+- **Reporting_Threshold**: The configured lowest Similarity_Score at which a pair is listed as a Candidate_Pair.
+
+- **Critical_Conflict_Rule**: A configured rule that caps the Similarity_Band of a pair when the pair has a Conflict on a named Comparison_Signal, such as patient sex.
+
+- **Limited_Information_Flag**: A label applied to a Candidate_Pair whose Evidence_Coverage is below the configured minimum.
+
+- **Screening_Configuration**: The versioned demonstration settings for Comparison_Normalization, Signal_Weights, Conflict_Penalties, similarity thresholds, date tolerances, Band_Thresholds, Critical_Conflict_Rules, the minimum Evidence_Coverage, and the record limit. Each version has a unique Configuration_Version identifier.
+
+- **Screening_Run**: One execution of the Duplicate_Screener, identified by a unique Screening_Run_ID and recorded with its start time, finish time, Configuration_Version, Duplicate_Screener version, and the set of Record_IDs screened.
+
+- **Candidate_Pair**: A Rule_Output record for one Pair_Key from one Screening_Run, containing the Similarity_Score, Similarity_Band, Field_Contributions, Signal_Outcomes, Evidence_Coverage, Pair_Relationship, and any Limited_Information_Flag.
+
+- **Pair_Explanation**: The plain-language list of supporting evidence, conflicting evidence, and information not compared for a Candidate_Pair, generated by fixed rules from the Signal_Outcomes.
+
+- **Candidate_List**: The ranked list of Candidate_Pairs shown to the user.
+
+- **Comparison_View**: The side-by-side display of two records of a Candidate_Pair.
+
+- **Review_Disposition**: A human screening judgment recorded for one Pair_Key, with exactly one of the values "Potential duplicate", "Not a duplicate", or "Insufficient information". A Review_Disposition is not a Human_Decision, not a final medical assessment, and causes no change to either record.
+
+- **Fictional_Reviewer_Identity**: A synthetic reviewer name and role label entered by the person recording a Review_Disposition, such as "Reviewer Alpha, Drug safety physician (demo)".
+
+- **Decision_Entry**: One appended record in the Decision_History, holding a Review_Disposition and its context.
+
+- **Decision_History**: The append-only, timestamped, locally stored list of Decision_Entries. The Decision_History is a demonstration record and is not a regulatory-compliant audit trail.
+
+- **Current_Disposition**: The Review_Disposition in the most recent Decision_Entry for a Pair_Key.
+
+- **Evidence_Changed_Notice**: A label shown when the Current_Disposition for a Pair_Key was recorded against a Screening_Run whose Similarity_Score, Signal_Outcomes, or Configuration_Version differ from the latest Screening_Run for that Pair_Key.
+
+- **PWA**: The Progressive Web App form of the Intake_System, which a supported browser can install and launch like a native application.
+
+- **Offline_State**: The state in which the PWA cannot reach the application server.
+
+- **Offline_Cache**: The browser storage that the PWA uses to keep the application interface and previously viewed screened data for use in the Offline_State.
+
+- **Duplicate_Sample_Set**: The Case_Files added to the Sample_Dataset for duplicate screening, with documented expected outcomes under the default Screening_Configuration.
+
+
+
+## Requirements
+
+
+
+### Requirement 1: Import batch provenance
+
+
+
+**User Story:** As a reviewing physician, I want every stored case to show which import it came from, so that I can tell whether two similar cases arrived together or separately.
+
+
+
+#### Acceptance Criteria
+
+
+
+1. WHEN the Importer stores at least one Synthetic_Case from a Case_File, THE Intake_System SHALL create one Import_Batch with a new Batch_ID and SHALL record the Batch_Provenance on every Synthetic_Case stored from that Case_File.
+
+2. THE Intake_System SHALL keep each Batch_ID unique, SHALL keep each Batch_ID unchanged after creation, and SHALL keep each Batch_ID independent of the Case_File name and the Case_Reference.
+
+3. THE Intake_System SHALL record the Case_File name in Batch_Provenance only after the Privacy_Screener has screened that name, and SHALL store the Redacted_Placeholder in place of a flagged name.
+
+4. WHEN the user opens a case detail view, THE Intake_System SHALL show the Batch_ID and the import timestamp of that case.
+
+5. IF a stored Synthetic_Case has no Batch_ID, THEN THE Intake_System SHALL show "Batch unknown" for that case and SHALL leave the case otherwise unchanged.
+
+6. THE Intake_System SHALL show a list of Import_Batches with each Batch_ID, import timestamp, screened Case_File name, and number of stored cases.
+
+
+
+### Requirement 2: Screening scope and triggering
+
+
+
+**User Story:** As a reviewing physician, I want new cases compared with each other and with all earlier cases, so that I do not miss a potential duplicate that arrived in a different import.
+
+
+
+#### Acceptance Criteria
+
+
+
+1. WHEN the Importer finishes storing an Import_Batch, THE Duplicate_Screener SHALL start a Screening_Run that compares every pair of records within that Import_Batch and every pair formed by one record of that Import_Batch and one previously stored record.
+
+2. WHEN the user starts a full Screening_Run, THE Duplicate_Screener SHALL compare every pair of distinct stored records.
+
+3. THE Duplicate_Screener SHALL identify every compared pair by its Pair_Key and SHALL compare no record with itself.
+
+4. THE Duplicate_Screener SHALL compare records that share a Case_Reference as separate records identified by their Record_IDs.
+
+5. THE Duplicate_Screener SHALL classify each compared pair with exactly one Pair_Relationship of Same_Batch, Cross_Import, or Batch_Unknown.
+
+6. THE Duplicate_Screener SHALL compare all pairs within its scope without skipping pairs through sampling or pre-filtering, so that every pair in scope receives a Similarity_Score.
+
+7. IF the number of stored records exceeds the record limit in the Screening_Configuration, THEN THE Duplicate_Screener SHALL refuse to start the Screening_Run, SHALL keep the previous Screening_Run results, and SHALL show a message stating the limit and the current number of records.
+
+8. IF a Screening_Run fails before completion, THEN THE Duplicate_Screener SHALL discard the partial results of that run, SHALL keep the previous Screening_Run results, and SHALL show a plain-language failure message.
+
+9. WHEN a Screening_Run completes, THE Duplicate_Screener SHALL record the Screening_Run_ID, start time, finish time, Configuration_Version, Duplicate_Screener version, and the number of pairs compared.
+
+10. WHILE a Screening_Run is in progress, THE Intake_System SHALL show a progress status and SHALL keep the previous Screening_Run results available for viewing.
+
+
+
+### Requirement 3: Comparison signals
+
+
+
+**User Story:** As a pharmacovigilance professional, I want each case pair compared on the pieces of information I would check myself, so that the screening reflects how a reviewer looks for duplicates.
+
+
+
+#### Acceptance Criteria
+
+
+
+1. THE Duplicate_Screener SHALL compare each pair on each Comparison_Signal: Case_Reference, patient age group, patient sex, suspect products, event terms, event onset date, other case dates, reporter context, and narrative.
+
+2. THE Duplicate_Screener SHALL assign exactly one Signal_Outcome to each Comparison_Signal for each compared pair.
+
+3. WHEN two records hold the same Case_Reference Comparison_Value, THE Duplicate_Screener SHALL record an Exact_Match for the Case_Reference signal and SHALL score the pair using all other Comparison_Signals as well.
+
+4. THE Duplicate_Screener SHALL treat a shared Case_Reference as supporting evidence only, and THE Pair_Explanation SHALL state that a shared Case_Reference alone does not establish that two records describe the same case.
+
+5. THE Duplicate_Screener SHALL derive the patient age group from the fictional patient age attributes using the age groups defined in the Screening_Configuration, and SHALL record the derivation in the Comparison_View.
+
+6. WHEN two records hold different patient age groups that are adjacent in the Screening_Configuration, THE Duplicate_Screener SHALL record an Approximate_Match or a No_Match as set in the Screening_Configuration.
+
+7. WHEN two records hold different stated patient sex values from the controlled-value list, THE Duplicate_Screener SHALL record a Conflict for the patient sex signal.
+
+8. WHEN records hold more than one suspect product or more than one event term, THE Duplicate_Screener SHALL compare each item of one record with each item of the other record and SHALL record which items matched, which items matched approximately, and which items had no counterpart.
+
+9. WHEN two dates are both complete, THE Duplicate_Screener SHALL record an Exact_Match for identical dates and an Approximate_Match for dates within the date tolerance in days set in the Screening_Configuration.
+
+10. WHEN at least one of two compared dates is a partial date, THE Duplicate_Screener SHALL compare the dates only at the shared stated precision and SHALL record Not_Comparable where the stated precisions do not overlap.
+
+11. THE Duplicate_Screener SHALL compare reporter context using only the fictional reporter attributes stored by the Intake_System.
+
+12. THE Duplicate_Screener SHALL compare narrative text by normalized word overlap and SHALL apply the narrative Signal_Weight set in the Screening_Configuration.
+
+13. IF a compared value is a Redacted_Placeholder, THEN THE Duplicate_Screener SHALL record Not_Comparable for that value and SHALL treat the placeholder text as carrying no information.
+
+
+
+### Requirement 4: Transparent normalization and string matching
+
+
+
+**User Story:** As a reviewing physician, I want to see exactly how text was cleaned before comparison, so that I can judge whether an approximate match is sensible.
+
+
+
+#### Acceptance Criteria
+
+
+
+1. THE Duplicate_Screener SHALL produce each Comparison_Value by applying the documented Comparison_Normalization steps for that Comparison_Signal in the documented order.
+
+2. THE Duplicate_Screener SHALL store each Comparison_Value apart from its Source_Data value and SHALL leave each Source_Data value and each Normalized_Value from the intake feature unchanged.
+
+3. FOR ALL text values, applying Comparison_Normalization to a Comparison_Value SHALL produce the same Comparison_Value (idempotence property).
+
+4. WHEN two Comparison_Values are identical after Comparison_Normalization, including values whose Source_Data differ only in letter case, spacing, or punctuation, THE Duplicate_Screener SHALL record an Exact_Match.
+
+5. THE Duplicate_Screener SHALL compute approximate string similarity with a documented, deterministic method.
+
+6. WHEN two non-identical Comparison_Values reach the approximate string similarity threshold for that Comparison_Signal in the Screening_Configuration, THE Duplicate_Screener SHALL record an Approximate_Match.
+
+7. THE Intake_System SHALL show in the Comparison_View, for each compared text value, the Source_Data value, the Comparison_Value, and the name of the matching method used.
+
+8. THE Duplicate_Screener SHALL compare product names and event terms as written, using no MedDRA coding, synonym list, brand-to-ingredient mapping, or other external terminology.
+
+9. THE Intake_System SHALL document that product names or event terms with the same meaning but different spelling, such as a brand name and an ingredient name, may receive a No_Match, and that the Duplicate_Screener does not code or map terminology.
+
+10. THE Intake_System SHALL omit any statement that the Duplicate_Screener performs MedDRA coding, terminology mapping, or medical concept matching.
+
+
+
+### Requirement 5: Explainable weighted similarity scoring
+
+
+
+**User Story:** As a reviewing physician, I want to see how each piece of information raised or lowered a pair's score, so that I can check the reasoning rather than trust a number.
+
+
+
+#### Acceptance Criteria
+
+
+
+1. THE Duplicate_Screener SHALL compute one Field_Contribution for each Comparison_Signal of each compared pair from the Signal_Outcome, the Signal_Weight, and the Conflict_Penalty set in the Screening_Configuration.
+
+2. THE Duplicate_Screener SHALL give a positive Field_Contribution, not exceeding the Signal_Weight, to an Exact_Match or an Approximate_Match, with an Approximate_Match receiving no more points than an Exact_Match of the same Comparison_Signal.
+
+3. THE Duplicate_Screener SHALL give a negative Field_Contribution equal to the Conflict_Penalty to a Conflict.
+
+4. THE Duplicate_Screener SHALL give a Field_Contribution of zero to a Missing, Unknown_Stated, or Not_Comparable Signal_Outcome, so that absent information neither raises nor lowers the Similarity_Score.
+
+5. THE Duplicate_Screener SHALL compute the Similarity_Score from the Field_Contributions by the documented formula and SHALL limit the result to the range 0 to 100 points.
+
+6. FOR ALL compared pairs, THE Duplicate_Screener SHALL produce a Similarity_Score between 0 and 100 points inclusive (bounds invariant).
+
+7. FOR ALL pairs of records A and B, THE Duplicate_Screener SHALL produce the same Similarity_Score, Signal_Outcomes, and Field_Contributions for the pair (A, B) as for the pair (B, A) (symmetry property).
+
+8. WHEN the same records and the same Screening_Configuration are screened again, THE Duplicate_Screener SHALL produce identical Candidate_Pairs (determinism property).
+
+9. FOR ALL compared pairs, changing a Missing Signal_Outcome into an Exact_Match while keeping every other Signal_Outcome unchanged SHALL produce a Similarity_Score no lower than before (monotonicity property).
+
+10. THE Duplicate_Screener SHALL compute the Evidence_Coverage of each compared pair and SHALL store the Evidence_Coverage with the Candidate_Pair.
+
+11. IF the Evidence_Coverage of a Candidate_Pair is below the minimum set in the Screening_Configuration, THEN THE Duplicate_Screener SHALL apply the Limited_Information_Flag to that Candidate_Pair.
+
+12. THE Intake_System SHALL show the Similarity_Score in points with the label "Heuristic similarity score (not a probability)".
+
+13. THE Intake_System SHALL omit the terms "probability", "likelihood", "confidence", and "percent chance" when describing a Similarity_Score or a Similarity_Band, except in the statement that the score is not a probability.
+
+
+
+### Requirement 6: Similarity bands and configuration
+
+
+
+**User Story:** As the scientific lead, I want the score boundaries and weights to be visible, versioned settings, so that I can review and adjust them and know which settings produced each result.
+
+
+
+#### Acceptance Criteria
+
+
+
+1. THE Duplicate_Screener SHALL assign each Candidate_Pair exactly one Similarity_Band by comparing its Similarity_Score with the Band_Thresholds.
+
+2. WHERE a Critical_Conflict_Rule applies to a Candidate_Pair, THE Duplicate_Screener SHALL assign the Candidate_Pair no higher Similarity_Band than the cap set in that rule and SHALL show the rule in the Pair_Explanation.
+
+3. THE Intake_System SHALL show each Similarity_Band with the statement that bands are demonstration heuristics and are not validated probabilities or classifications.
+
+4. THE Intake_System SHALL show, on a read-only settings page, every Signal_Weight, Conflict_Penalty, similarity threshold, date tolerance, age group, Band_Threshold, Critical_Conflict_Rule, minimum Evidence_Coverage, record limit, and the Configuration_Version.
+
+5. WHEN a maintainer changes the Screening_Configuration file, THE Intake_System SHALL assign a new Configuration_Version before the changed settings are used in a Screening_Run.
+
+6. IF the Screening_Configuration has Band_Thresholds out of ascending order, a negative Signal_Weight, a negative Conflict_Penalty, a threshold outside its documented range, or a missing required setting, THEN THE Intake_System SHALL refuse to use that Screening_Configuration, SHALL keep the last valid Screening_Configuration, and SHALL show each problem in a plain-language message.
+
+7. THE Intake_System SHALL document every default value in the Screening_Configuration as a demonstration default that the scientific lead must review.
+
+8. THE Duplicate_Screener SHALL record the Configuration_Version on every Screening_Run and every Candidate_Pair.
+
+
+
+### Requirement 7: Ranked candidate list
+
+
+
+**User Story:** As a reviewing physician, I want potential duplicates listed in a sensible order with a short reason for each, so that I can review the most similar pairs first.
+
+
+
+#### Acceptance Criteria
+
+
+
+1. THE Intake_System SHALL list as Candidate_Pairs all compared pairs from the latest Screening_Run whose Similarity_Score is at or above the Reporting_Threshold, and all compared pairs that share a Case_Reference.
+
+2. THE Intake_System SHALL order the Candidate_List by Similarity_Score from highest to lowest, then by Evidence_Coverage from highest to lowest, then by the lower Record_ID and the higher Record_ID in ascending order.
+
+3. THE Intake_System SHALL show for each Candidate_Pair both Record_IDs, both Case_References, both Batch_IDs, the Pair_Relationship, the Similarity_Score, the Similarity_Band, the Evidence_Coverage, any Limited_Information_Flag, the Current_Disposition or "Not yet reviewed", and the label "Rule output".
+
+4. THE Intake_System SHALL show for each Candidate_Pair a summary of the three largest positive Field_Contributions and every Conflict.
+
+5. WHEN the user selects a Pair_Relationship filter, THE Intake_System SHALL show only Candidate_Pairs with that Pair_Relationship.
+
+6. WHEN the user selects a Similarity_Band filter, a Current_Disposition filter, or a Limited_Information_Flag filter, THE Intake_System SHALL show only Candidate_Pairs that meet the selected filter.
+
+7. WHEN the user enters a Record_ID or Case_Reference as search text, THE Intake_System SHALL show only Candidate_Pairs that contain a record with a matching Record_ID or Case_Reference, ignoring letter case.
+
+8. WHEN no Candidate_Pair meets the search and filter settings, THE Intake_System SHALL show a message stating that no candidate pairs match.
+
+9. WHEN a Screening_Run completes with no Candidate_Pairs, THE Intake_System SHALL state that no pair reached the Reporting_Threshold under the current Screening_Configuration and that this does not show that no duplicates exist.
+
+10. THE Duplicate_Screener SHALL evaluate each Candidate_Pair independently and SHALL form no group or chain of records from separate Candidate_Pairs.
+
+
+
+### Requirement 8: Pair explanation
+
+
+
+**User Story:** As a reviewing physician, I want each potential match described in plain words, so that I understand the reasons without decoding numbers.
+
+
+
+#### Acceptance Criteria
+
+
+
+1. THE Duplicate_Screener SHALL produce a Pair_Explanation for each Candidate_Pair with three labelled sections: "Supporting evidence", "Conflicting evidence", and "Not compared or missing".
+
+2. THE Pair_Explanation SHALL list each Exact_Match and Approximate_Match under "Supporting evidence" with the Comparison_Signal name, the Signal_Outcome, and the Field_Contribution in points.
+
+3. THE Pair_Explanation SHALL list each Conflict and each No_Match under "Conflicting evidence" with the Comparison_Signal name, the Signal_Outcome, and the Field_Contribution in points.
+
+4. THE Pair_Explanation SHALL list each Missing, Unknown_Stated, and Not_Comparable Signal_Outcome under "Not compared or missing", naming the Comparison_Signal and stating whether the value was blank, stated as unknown, redacted, or not comparable.
+
+5. FOR ALL Candidate_Pairs, every Comparison_Signal SHALL appear in exactly one section of the Pair_Explanation (completeness invariant).
+
+6. THE Pair_Explanation SHALL use neutral wording, such as "values match after normalization" or "values differ", and SHALL contain no statement of causality, clinical judgment, or conclusion that the records describe the same patient or event.
+
+7. THE Pair_Explanation SHALL be generated by fixed rules and SHALL carry the label "Rule output".
+
+
+
+### Requirement 9: Side-by-side comparison view
+
+
+
+**User Story:** As a reviewing physician, I want to see two cases next to each other with matches, differences and gaps marked, so that I can review a potential duplicate efficiently.
+
+
+
+#### Acceptance Criteria
+
+
+
+1. WHEN the user opens a Candidate_Pair, THE Intake_System SHALL show the Comparison_View for the two records identified by the Pair_Key, with each record's Record_ID, Case_Reference, Batch_ID, and import timestamp.
+
+2. THE Comparison_View SHALL show one row per Comparison_Signal with the Source_Data value of each record, the Comparison_Value of each record, the Signal_Outcome, and the Field_Contribution.
+
+3. THE Comparison_View SHALL show each Signal_Outcome as a text label, such as "Exact match", "Approximate match", "Conflict", "Differs", "Blank", "Stated as unknown", or "Not comparable", in addition to any colour or icon.
+
+4. THE Comparison_View SHALL show a blank value as "Blank (no value provided)" and an Explicit_Unknown_Value as "Stated as unknown", keeping the two visibly distinct.
+
+5. WHEN a Comparison_Signal holds more than one item, THE Comparison_View SHALL show the item-level pairing of suspect products and event terms, including items without a counterpart.
+
+6. THE Comparison_View SHALL show the Similarity_Score, Similarity_Band, Evidence_Coverage, Limited_Information_Flag, Pair_Relationship, Screening_Run_ID, and Configuration_Version for the pair.
+
+7. THE Comparison_View SHALL show the narrative text of both records as Source_Data that has passed the Privacy_Screener, escaped as text.
+
+8. THE Comparison_View SHALL show separately labelled sections for "Source data", "Rule output", "AI suggestion: Not available in this version", "Human review disposition (duplicate screening)", and "Final medical assessment: Not available in this version".
+
+9. THE Comparison_View SHALL provide a link from each record to its case detail view by Record_ID.
+
+10. WHILE the viewport is narrower than the documented breakpoint, THE Comparison_View SHALL present the two records in a stacked layout that keeps each Comparison_Signal's two values, Signal_Outcome, and Field_Contribution grouped together.
+
+
+
+### Requirement 10: Human review dispositions
+
+
+
+**User Story:** As a reviewing physician, I want to record my own judgment on each potential duplicate pair, so that the screening result and my review stay clearly separate.
+
+
+
+#### Acceptance Criteria
+
+
+
+1. THE Intake_System SHALL offer exactly three Review_Disposition values for a Candidate_Pair: "Potential duplicate", "Not a duplicate", and "Insufficient information".
+
+2. WHEN the user records a Review_Disposition with a Fictional_Reviewer_Identity and a rationale text, THE Intake_System SHALL append one Decision_Entry to the Decision_History.
+
+3. IF the user submits a Review_Disposition without a disposition value, a Fictional_Reviewer_Identity, or a rationale text, THEN THE Intake_System SHALL store nothing, SHALL show a text message naming each missing item, and SHALL move focus to that message.
+
+4. WHEN the user submits a Fictional_Reviewer_Identity or a rationale text, THE Privacy_Screener SHALL screen it under the same rules as Reviewer_Comments before storage.
+
+5. IF the Privacy_Screener matches a Strong_Identifier_Pattern in a submitted Fictional_Reviewer_Identity or rationale text, THEN THE Intake_System SHALL store nothing of that submission and SHALL show only the field name and pattern category.
+
+6. THE Intake_System SHALL show beside every Review_Disposition the statement "Human screening judgment. Not a final medical assessment. No records were merged or changed."
+
+7. WHEN a Review_Disposition is recorded, THE Intake_System SHALL leave the Source_Data, Normalized_Values, Rule_Output, Batch_Provenance, Record_ID, and Reviewer_Comments of both records unchanged.
+
+8. THE Intake_System SHALL keep the AI_Suggestion and Human_Decision areas of both records empty when a Review_Disposition is recorded.
+
+9. THE Intake_System SHALL keep the Review_Disposition separate from the Candidate_Pair, so that the Similarity_Score and Signal_Outcomes are never changed by a Review_Disposition.
+
+10. THE Intake_System SHALL require no Review_Disposition before a case can be viewed, validated, or screened again.
+
+
+
+### Requirement 11: Append-only decision history
+
+
+
+**User Story:** As the scientific lead, I want every review judgment kept with who recorded it and when, so that changes of opinion remain visible.
+
+
+
+#### Acceptance Criteria
+
+
+
+1. THE Intake_System SHALL store in each Decision_Entry a unique Decision_Entry_ID, the Pair_Key, both Record_IDs, both Case_References, the Review_Disposition, the screened rationale text, the screened Fictional_Reviewer_Identity, a UTC timestamp in ISO 8601 format, the Screening_Run_ID, the Similarity_Score, the Similarity_Band, and the Configuration_Version shown when the disposition was recorded.
+
+2. THE Intake_System SHALL provide no function that edits or deletes a Decision_Entry.
+
+3. WHEN a reviewer records a new Review_Disposition for a Pair_Key that already has Decision_Entries, THE Intake_System SHALL append a new Decision_Entry and SHALL keep every earlier Decision_Entry unchanged.
+
+4. FOR ALL sequences of recorded Review_Dispositions, the Decision_History SHALL contain every earlier Decision_Entry unchanged after each append (append-only invariant).
+
+5. THE Intake_System SHALL determine the Current_Disposition of a Pair_Key from the Decision_Entry with the latest timestamp, using the Decision_Entry_ID order to separate entries with equal timestamps.
+
+6. WHEN the user opens a Comparison_View, THE Intake_System SHALL show the full Decision_History of that Pair_Key in chronological order.
+
+7. WHEN the latest Screening_Run produces, for a Pair_Key, a Similarity_Score, Signal_Outcomes, or Configuration_Version that differ from the values stored in the Current_Disposition's Decision_Entry, THE Intake_System SHALL show the Evidence_Changed_Notice beside the Current_Disposition.
+
+8. THE Intake_System SHALL attach each Decision_Entry to the Pair_Key of Record_IDs and SHALL use no Case_Reference to locate a Decision_Entry.
+
+9. THE Intake_System SHALL state in the user interface and the documentation that the Decision_History is a local demonstration record, is not tamper-proof, and is not a regulatory-compliant audit trail.
+
+
+
+### Requirement 12: No automatic merge, deletion, or conclusion
+
+
+
+**User Story:** As a pharmacovigilance professional, I want assurance that the screening never changes or removes a case on its own, so that no information is lost and every judgment stays with a person.
+
+
+
+#### Acceptance Criteria
+
+
+
+1. THE Duplicate_Screener SHALL leave every stored Synthetic_Case, its Record_ID, and its Batch_Provenance unchanged during and after a Screening_Run.
+
+2. THE Intake_System SHALL provide no function that merges, deletes, hides, or overwrites a Synthetic_Case as a result of a Candidate_Pair or a Review_Disposition.
+
+3. WHEN a Review_Disposition of "Potential duplicate" is recorded, THE Intake_System SHALL keep both records in the case list as separate records with their own Record_IDs.
+
+4. THE Intake_System SHALL show on the Candidate_List and the Comparison_View the statement that duplicate screening is case-level comparison, is not aggregate safety signal detection, and makes no causality or medical conclusion.
+
+5. THE Intake_System SHALL omit any statement that a Candidate_Pair or a Similarity_Band confirms that two records are duplicates.
+
+
+
+### Requirement 13: Readiness for future AI summaries and physician adjudication
+
+
+
+**User Story:** As the project owner, I want the design to leave room for AI-assisted summaries and physician adjudication later, so that these can be added without presenting unfinished work as functional now.
+
+
+
+#### Acceptance Criteria
+
+
+
+1. THE Intake_System SHALL keep, for each Pair_Key, a separate AI_Suggestion area and a separate Human_Decision area that are empty in this version.
+
+2. THE Intake_System SHALL show the AI_Suggestion area of each Comparison_View with the text "Not available in this version".
+
+3. THE Intake_System SHALL show the Human_Decision area of each Comparison_View, labelled as final medical assessment, with the text "Not available in this version".
+
+4. THE Intake_System SHALL make no call to any AI model or AI service in this version.
+
+5. THE Intake_System SHALL provide no control that appears to generate an AI summary or to record a final medical adjudication in this version.
+
+6. THE Intake_System SHALL store Source_Data, Rule_Output, Review_Dispositions, AI_Suggestions, and Human_Decisions in separately identified storage areas, so that each can be read without reading the others.
+
+
+
+### Requirement 14: Desktop and mobile use
+
+
+
+**User Story:** As a reviewing physician who works on a laptop or a phone, I want every duplicate screening function to work on both, so that I can review pairs wherever I am.
+
+
+
+#### Acceptance Criteria
+
+
+
+1. THE Intake_System SHALL provide every function of this feature, including import, starting a Screening_Run, the Candidate_List, the Comparison_View, recording a Review_Disposition, and viewing the Decision_History, on viewports from 320 CSS pixels to 1920 CSS pixels wide.
+
+2. WHEN the viewport is 320 CSS pixels wide, THE Intake_System SHALL show all content and functions without horizontal page scrolling, except for data tables that may scroll within their own container.
+
+3. THE Intake_System SHALL give each touch target of this feature a size of at least 44 by 44 CSS pixels.
+
+4. THE Intake_System SHALL make every function of this feature usable by keyboard alone, with a visible focus indicator.
+
+5. THE Intake_System SHALL provide a contrast ratio of at least 4.5:1 between normal text and its background in every screen of this feature.
+
+6. THE Intake_System SHALL give each form control, button, table, and landmark region of this feature an accessible name that a screen reader can announce.
+
+7. WHEN a Screening_Run completes or fails, or a Review_Disposition is stored or refused, THE Intake_System SHALL announce the outcome to assistive technology.
+
+8. THE Intake_System SHALL support the current stable versions of Chrome, Edge, Firefox, and Safari on desktop and Chrome on Android and Safari on iOS, as listed in the documentation.
+
+
+
+### Requirement 15: Installable Progressive Web App and offline behaviour
+
+
+
+**User Story:** As a reviewing physician, I want to install the application on my device and understand what still works without a connection, so that I am not misled about the state of my data.
+
+
+
+#### Acceptance Criteria
+
+
+
+1. THE PWA SHALL provide a web app manifest with the application name, short name, start address, display mode, theme colour, and icons at 192 by 192 and 512 by 512 pixels.
+
+2. WHEN the PWA is served over HTTPS or from localhost in a browser that supports installation, THE PWA SHALL meet that browser's installability criteria so that the browser offers installation.
+
+3. THE Intake_System SHALL document the installation steps for each supported browser, including that iOS Safari installation uses "Add to Home Screen" and does not show an install prompt.
+
+4. WHEN the PWA has been loaded once with a connection, THE PWA SHALL keep the application interface in the Offline_Cache so that the interface opens in the Offline_State.
+
+5. WHILE in the Offline_State, THE PWA SHALL show a persistent text notice that the application is offline and that cached data may be out of date.
+
+6. WHILE in the Offline_State, THE PWA SHALL show previously viewed Candidate_Lists, Comparison_Views, and Decision_Histories from the Offline_Cache in read-only form, each labelled with the time it was cached.
+
+7. WHILE in the Offline_State, THE PWA SHALL disable import, starting a Screening_Run, and recording a Review_Disposition, and SHALL state beside each disabled control that a connection is required.
+
+8. WHEN the connection returns, THE PWA SHALL remove the offline notice, SHALL enable the disabled controls, and SHALL refresh the displayed data from the application server.
+
+9. WHEN a new version of the PWA is available, THE PWA SHALL show a notice that offers to load the new version.
+
+10. THE PWA SHALL store in the Offline_Cache only data that has passed the Privacy_Screener.
+
+11. THE PWA SHALL provide a "Clear offline data" control that removes all screened data from the Offline_Cache.
+
+12. THE Intake_System SHALL document that browsers may remove Offline_Cache contents at any time, that offline viewing depends on what was viewed before the connection was lost, and that no review work can be recorded while offline.
+
+
+
+### Requirement 16: Duplicate screening sample data
+
+
+
+**User Story:** As a reviewer or competition judge, I want ready-made synthetic cases that show each duplicate screening situation, so that I can see how the screening behaves without any real data.
+
+
+
+#### Acceptance Criteria
+
+
+
+1. THE Duplicate_Sample_Set SHALL include at least one pair of records that are identical in all Comparison_Signals except Record_ID.
+
+2. THE Duplicate_Sample_Set SHALL include at least one near-duplicate pair whose values differ only by spelling variation, letter case, punctuation, a date within the default date tolerance, or a partial date.
+
+3. THE Duplicate_Sample_Set SHALL include at least one misleading pair that shares suspect product and event terms but differs in fictional patient age group, sex, dates, and reporter context.
+
+4. THE Duplicate_Sample_Set SHALL include at least one pair with a Conflict on a signal covered by a Critical_Conflict_Rule.
+
+5. THE Duplicate_Sample_Set SHALL include at least one pair with blank values and at least one pair with Explicit_Unknown_Values in Comparison_Signals.
+
+6. THE Duplicate_Sample_Set SHALL include at least one Case_File with a repeated Case_Reference whose records differ in other Comparison_Signals.
+
+7. THE Duplicate_Sample_Set SHALL include at least two Case_Files intended for import in sequence, so that at least one Cross_Import pair is produced.
+
+8. THE Duplicate_Sample_Set SHALL include at least one pair whose product names have the same meaning but different spelling, to demonstrate the absence of terminology mapping.
+
+9. THE Intake_System SHALL document, for each Duplicate_Sample_Set file, its purpose and the expected Signal_Outcomes and Similarity_Band under the default Screening_Configuration, described as expected rule behaviour and not as a correct duplicate classification.
+
+10. THE Duplicate_Sample_Set SHALL carry a statement that all content is invented and SHALL use no real person, organisation, or product-use record.
+
+
+
+### Requirement 17: Automated tests and reproducibility
+
+
+
+**User Story:** As a project maintainer and competition judge, I want automated tests for each duplicate screening situation that run with one command, so that anyone can check the behaviour.
+
+
+
+#### Acceptance Criteria
+
+
+
+1. THE project SHALL contain automated tests for exact duplicates, near-duplicates, misleading matches, conflicting values, missing data, Explicit_Unknown_Values, repeated Case_References, and Cross_Import comparisons.
+
+2. THE project SHALL contain property-based tests for the bounds invariant, the symmetry property, the determinism property, the monotonicity property, the normalization idempotence property, the Pair_Explanation completeness invariant, and the Decision_History append-only invariant.
+
+3. THE project SHALL contain automated tests showing that a Screening_Run and a Review_Disposition leave every stored Synthetic_Case unchanged.
+
+4. THE project SHALL contain automated tests showing that records sharing a Case_Reference are screened, displayed, and reviewed as separate records by Record_ID.
+
+5. THE project SHALL contain automated tests showing that invalid Screening_Configurations are refused.
+
+6. THE project SHALL run the duplicate screening tests with the same single documented command as the intake tests.
+
+7. THE project SHALL link each acceptance criterion in this document to at least one automated test or to a documented manual test, including manual tests for PWA installation and offline behaviour on each supported browser.
+
+8. THE Intake_System SHALL use only free or open-source technologies for this feature and SHALL call no paid third-party API.
+
+9. THE project documentation SHALL report only test results that a test run produced and SHALL make no claim of a working feature that a test run or a documented manual test has not shown.
+
+
+
+## Out of Scope and Assumptions
+
+
+
+### Out of Scope
+
+
+
+- Automatic merging, linking, deletion, or suppression of cases.
+
+- Grouping records into duplicate clusters across several pairs.
+
+- MedDRA coding, synonym lists, brand-to-ingredient mapping, or any external terminology.
+
+- AI-generated summaries, AI suggestions, or calls to AI services.
+
+- Final medical assessment or physician adjudication.
+
+- Aggregate safety signal detection or case prioritization.
+
+- Editing the Screening_Configuration through the user interface.
+
+- Recording review work while offline, or synchronising offline changes.
+
+- Export of Candidate_Pairs or the Decision_History.
+
+- User accounts, authentication, and real reviewer identities.
+
+- Regulatory audit-trail or electronic-signature features.
+
+
+
+### Assumptions Needing Scientific-Lead Sign-Off
+
+
+
+The following are demonstration defaults or design assumptions. None is a regulatory requirement, and none has been validated.
+
+
+
+1. **Signal weights and penalties.** Every Signal_Weight and Conflict_Penalty is a demonstration default. The defaults are expected to give patient, product, event, and date signals more weight than narrative and reporter context. The design phase will propose numbers for review.
+
+2. **Band thresholds and labels.** The number of Similarity_Bands, their labels, the Band_Thresholds, and the Reporting_Threshold are demonstration defaults. They have not been calibrated against any reference dataset.
+
+3. **Critical conflicts.** The default Critical_Conflict_Rules are expected to cover a conflict in patient sex and a conflict in patient age group beyond adjacent groups. Which signals count as critical is a scientific decision for the lead.
+
+4. **Age groups.** The age groups used to derive patient age group are invented for this prototype and are not taken from a regulatory or clinical standard.
+
+5. **Date tolerance.** The number of days within which two complete dates count as an Approximate_Match is a demonstration default.
+
+6. **Case reference signal.** Only the Case_Reference stored by the intake feature is compared. The intake data model holds no other sender or authority reference numbers, so none are compared.
+
+7. **Missing data.** Blank values, Explicit_Unknown_Values, redacted values, and non-comparable values contribute zero points. Their effect is shown through Evidence_Coverage and the Limited_Information_Flag rather than through the score.
+
+8. **Exhaustive comparison.** All pairs are compared, up to a documented record limit, to avoid silently missed pairs. The limit will be set in design to suit the demonstration dataset and mobile devices.
+
+9. **Architecture.** This document assumes an application server with a browser interface, consistent with the intake feature. Offline use is therefore limited to read-only viewing of cached data. A change to a fully in-browser architecture would be a major architecture change and needs review before adoption.
+
+10. **Rationale required.** A rationale text is required for every Review_Disposition so that each judgment is explained. The scientific lead may relax this.
+
+11. **Import batch extension.** Batch_Provenance (Requirement 1) extends the intake feature's stored data without changing any intake requirement. Records stored before this extension show "Batch unknown".
+
+12. **Supported browsers.** The browser list in Requirement 14 is a demonstration target and will be confirmed by manual testing.
+
+13. **No claims.** This document cites no regulation and makes no validation claim.
