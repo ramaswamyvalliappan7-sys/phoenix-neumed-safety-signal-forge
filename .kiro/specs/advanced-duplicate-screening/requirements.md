@@ -26,7 +26,7 @@ In plain terms, the feature does the following:
 
 
 
-The feature never merges, deletes, or changes a case. It does not decide that two reports describe the same patient or event. It does not infer causality, does not issue a medical conclusion, and is not safety signal detection. Similarity scores are heuristics. They are not validated probabilities, and they have not been calibrated against any reference dataset.
+The feature never merges, deletes, or changes a case. It does not decide that two reports describe the same patient or event. It does not infer causality, does not issue a medical conclusion, and is not safety signal detection. Similarity scores are heuristics. They are not validated probabilities, and they have not been calibrated against any reference dataset. Missing information neither proves nor disproves that two reports are duplicates. A conflict in patient sex or age group is shown as explained, configurable evidence against similarity. Such a conflict does not by itself remove a pair from the list of pairs to review.
 
 
 
@@ -38,7 +38,9 @@ The feature keeps the four kinds of information from the intake specification vi
 
 
 
-The feature also defines how the application works on desktop and mobile devices and as an installable Progressive Web App, including what does and does not work without a network connection.
+The feature also defines how the application works on desktop and mobile devices and as an installable Progressive Web App. Under the scientific lead's local-first decision, the application stores all data in the browser on the user's device and runs import, validation, duplicate screening, comparison, review dispositions, and the decision history without an application server. After the first installation and download of the application files, these functions also work without a network connection, in browsers that support the required capabilities.
+
+Local-first storage has limits that the application states openly. Data stays on one device and one browser, and nothing is synchronised to other devices. Browser data can be lost if the user clears site data, if the browser removes stored data to free space, or if a private browsing window is closed. The application makes no regulated audit-trail or data-integrity claim. The feature therefore adds a user-started export and backup function, and a restore function that only adds missing records and never overwrites, merges, or deletes existing ones.
 
 
 
@@ -100,7 +102,9 @@ Terms reused from the intake specification keep their approved meaning: Intake_S
 
 - **Reporting_Threshold**: The configured lowest Similarity_Score at which a pair is listed as a Candidate_Pair.
 
-- **Critical_Conflict_Rule**: A configured rule that caps the Similarity_Band of a pair when the pair has a Conflict on a named Comparison_Signal, such as patient sex.
+- **Critical_Conflict_Rule**: A configured rule that caps the Similarity_Band of a pair when the pair has a Conflict on a named Comparison_Signal, such as patient sex. A Critical_Conflict_Rule is explained evidence. A Critical_Conflict_Rule never removes a pair from the Candidate_List.
+
+- **Critical_Conflict_Retention**: The rule that a pair with a Conflict on a Comparison_Signal covered by a Critical_Conflict_Rule is listed as a Candidate_Pair whenever its Similarity_Score, recalculated without the Conflict_Penalty of that Comparison_Signal, is at or above the Reporting_Threshold.
 
 - **Limited_Information_Flag**: A label applied to a Candidate_Pair whose Evidence_Coverage is below the configured minimum.
 
@@ -128,11 +132,35 @@ Terms reused from the intake specification keep their approved meaning: Intake_S
 
 - **Evidence_Changed_Notice**: A label shown when the Current_Disposition for a Pair_Key was recorded against a Screening_Run whose Similarity_Score, Signal_Outcomes, or Configuration_Version differ from the latest Screening_Run for that Pair_Key.
 
-- **PWA**: The Progressive Web App form of the Intake_System, which a supported browser can install and launch like a native application.
+- **PWA**: The Progressive Web App form of the Intake_System, which a supported browser can install and launch like a native application. Under the local-first decision, the PWA runs all Core_Operations in the browser.
 
-- **Offline_State**: The state in which the PWA cannot reach the application server.
+- **Core_Operations**: Case_File import, deterministic validation by the Validator, privacy screening by the Privacy_Screener, Screening_Runs, the Candidate_List, the Comparison_View, recording Review_Dispositions, viewing the Decision_History, Local_Backup export, CSV_Export, and Backup_Restore.
 
-- **Offline_Cache**: The browser storage that the PWA uses to keep the application interface and previously viewed screened data for use in the Offline_State.
+- **Local_Store**: The browser-local database on the user's device (IndexedDB) in which the PWA keeps Synthetic_Cases, Batch_Provenance, Screening_Runs, Candidate_Pairs, Screening_Configurations, and the Decision_History. The Local_Store belongs to one browser profile on one device.
+
+- **Service_Worker**: The browser component of the PWA that stores the application files in the Asset_Cache and serves them when no network connection is available.
+
+- **Asset_Cache**: The browser storage in which the Service_Worker keeps the application files, such as pages, scripts, styles, icons, Sample_Dataset files, and the default Screening_Configuration. The Asset_Cache holds no imported case data.
+
+- **Offline_State**: The state in which the device has no network connection.
+
+- **Persistent_Storage**: A browser permission, granted or refused by the browser, that asks the browser not to remove Local_Store data automatically when device storage runs low.
+
+- **Local_Backup**: A user-started export of the Local_Store contents into a Backup_File saved on the user's device.
+
+- **Backup_File**: A file produced by a Local_Backup in the documented backup format, with a format version, an export timestamp, a content checksum, and separately labelled sections.
+
+- **Backup_Validator**: The part of the Intake_System that checks a Backup_File at the trust boundary before any of its contents are stored.
+
+- **Backup_Restore**: The user-started process that adds to the Local_Store the items of a valid Backup_File that are not already present.
+
+- **Restore_Preview**: The summary shown before a Backup_Restore is confirmed, listing how many items are new, how many are already present with identical content, and which identifiers conflict.
+
+- **ID_Conflict**: The situation in which a Backup_File item and a Local_Store item share a Record_ID, Batch_ID, Screening_Run_ID, Configuration_Version, or Decision_Entry_ID but differ in content.
+
+- **CSV_Export**: A user-started export of the Candidate_List or the Decision_History as a comma-separated values file for viewing in a spreadsheet program.
+
+- **Formula_Neutralization**: The documented rule that adds a single apostrophe (') before the content of any CSV_Export cell that begins with "=", "+", "-", "@", a tab character, or a carriage return, so that a spreadsheet program shows the cell as text and does not run the cell as a formula.
 
 - **Duplicate_Sample_Set**: The Case_Files added to the Sample_Dataset for duplicate screening, with documented expected outcomes under the default Screening_Configuration.
 
@@ -330,7 +358,7 @@ Terms reused from the intake specification keep their approved meaning: Intake_S
 
 1. THE Duplicate_Screener SHALL assign each Candidate_Pair exactly one Similarity_Band by comparing its Similarity_Score with the Band_Thresholds.
 
-2. WHERE a Critical_Conflict_Rule applies to a Candidate_Pair, THE Duplicate_Screener SHALL assign the Candidate_Pair no higher Similarity_Band than the cap set in that rule and SHALL show the rule in the Pair_Explanation.
+2. WHERE a Critical_Conflict_Rule applies to a Candidate_Pair, THE Duplicate_Screener SHALL assign the Candidate_Pair no higher Similarity_Band than the cap set in that rule, SHALL keep the Candidate_Pair in the Candidate_List, and SHALL show the rule in the Pair_Explanation.
 
 3. THE Intake_System SHALL show each Similarity_Band with the statement that bands are demonstration heuristics and are not validated probabilities or classifications.
 
@@ -343,6 +371,10 @@ Terms reused from the intake specification keep their approved meaning: Intake_S
 7. THE Intake_System SHALL document every default value in the Screening_Configuration as a demonstration default that the scientific lead must review.
 
 8. THE Duplicate_Screener SHALL record the Configuration_Version on every Screening_Run and every Candidate_Pair.
+
+9. THE Screening_Configuration SHALL set the Conflict_Penalty and the Band cap of each Critical_Conflict_Rule as configurable values, including a Conflict_Penalty of zero and a Band cap equal to the highest Similarity_Band.
+
+10. THE Intake_System SHALL accept only a Screening_Configuration in which every Critical_Conflict_Rule limits the Similarity_Band, and SHALL refuse, under criterion 6, a Screening_Configuration containing a rule that excludes a pair from the Candidate_List because of a Conflict.
 
 
 
@@ -358,7 +390,7 @@ Terms reused from the intake specification keep their approved meaning: Intake_S
 
 
 
-1. THE Intake_System SHALL list as Candidate_Pairs all compared pairs from the latest Screening_Run whose Similarity_Score is at or above the Reporting_Threshold, and all compared pairs that share a Case_Reference.
+1. THE Intake_System SHALL list as Candidate_Pairs all compared pairs from the latest Screening_Run whose Similarity_Score is at or above the Reporting_Threshold, all compared pairs that share a Case_Reference, and all compared pairs that meet Critical_Conflict_Retention.
 
 2. THE Intake_System SHALL order the Candidate_List by Similarity_Score from highest to lowest, then by Evidence_Coverage from highest to lowest, then by the lower Record_ID and the higher Record_ID in ascending order.
 
@@ -377,6 +409,10 @@ Terms reused from the intake specification keep their approved meaning: Intake_S
 9. WHEN a Screening_Run completes with no Candidate_Pairs, THE Intake_System SHALL state that no pair reached the Reporting_Threshold under the current Screening_Configuration and that this does not show that no duplicates exist.
 
 10. THE Duplicate_Screener SHALL evaluate each Candidate_Pair independently and SHALL form no group or chain of records from separate Candidate_Pairs.
+
+11. WHEN a Candidate_Pair is listed under Critical_Conflict_Retention, THE Intake_System SHALL show the Conflict, the Conflict_Penalty in points, and the Band cap in the Candidate_List summary and the Pair_Explanation.
+
+12. FOR ALL compared pairs, changing the Signal_Outcome of a Comparison_Signal covered by a Critical_Conflict_Rule from Missing to Conflict, while keeping every other Signal_Outcome unchanged, SHALL keep a listed pair in the Candidate_List, so that a critical Conflict never removes a pair that would be listed if the value were blank (critical conflict retention property).
 
 
 
@@ -405,6 +441,10 @@ Terms reused from the intake specification keep their approved meaning: Intake_S
 6. THE Pair_Explanation SHALL use neutral wording, such as "values match after normalization" or "values differ", and SHALL contain no statement of causality, clinical judgment, or conclusion that the records describe the same patient or event.
 
 7. THE Pair_Explanation SHALL be generated by fixed rules and SHALL carry the label "Rule output".
+
+8. WHEN the "Not compared or missing" section of a Pair_Explanation lists at least one Comparison_Signal, THE Pair_Explanation SHALL state that missing information neither proves nor disproves that the two records are duplicates.
+
+9. THE Intake_System SHALL show beside each Similarity_Score in the Candidate_List and the Comparison_View the statement that the score is a heuristic and is not a validated probability.
 
 
 
@@ -522,7 +562,7 @@ Terms reused from the intake specification keep their approved meaning: Intake_S
 
 1. THE Duplicate_Screener SHALL leave every stored Synthetic_Case, its Record_ID, and its Batch_Provenance unchanged during and after a Screening_Run.
 
-2. THE Intake_System SHALL provide no function that merges, deletes, hides, or overwrites a Synthetic_Case as a result of a Candidate_Pair or a Review_Disposition.
+2. THE Intake_System SHALL provide no function that merges, deletes, hides, or overwrites a Synthetic_Case as a result of a Candidate_Pair, a Review_Disposition, or a Backup_Restore.
 
 3. WHEN a Review_Disposition of "Potential duplicate" is recorded, THE Intake_System SHALL keep both records in the case list as separate records with their own Record_IDs.
 
@@ -570,7 +610,7 @@ Terms reused from the intake specification keep their approved meaning: Intake_S
 
 
 
-1. THE Intake_System SHALL provide every function of this feature, including import, starting a Screening_Run, the Candidate_List, the Comparison_View, recording a Review_Disposition, and viewing the Decision_History, on viewports from 320 CSS pixels to 1920 CSS pixels wide.
+1. THE Intake_System SHALL provide every function of this feature, including import, starting a Screening_Run, the Candidate_List, the Comparison_View, recording a Review_Disposition, viewing the Decision_History, Local_Backup export, CSV_Export, and Backup_Restore, on viewports from 320 CSS pixels to 1920 CSS pixels wide.
 
 2. WHEN the viewport is 320 CSS pixels wide, THE Intake_System SHALL show all content and functions without horizontal page scrolling, except for data tables that may scroll within their own container.
 
@@ -582,17 +622,19 @@ Terms reused from the intake specification keep their approved meaning: Intake_S
 
 6. THE Intake_System SHALL give each form control, button, table, and landmark region of this feature an accessible name that a screen reader can announce.
 
-7. WHEN a Screening_Run completes or fails, or a Review_Disposition is stored or refused, THE Intake_System SHALL announce the outcome to assistive technology.
+7. WHEN a Screening_Run completes or fails, a Review_Disposition is stored or refused, or a Local_Backup, CSV_Export, or Backup_Restore completes or is refused, THE Intake_System SHALL announce the outcome to assistive technology.
 
 8. THE Intake_System SHALL support the current stable versions of Chrome, Edge, Firefox, and Safari on desktop and Chrome on Android and Safari on iOS, as listed in the documentation.
 
-
-
-### Requirement 15: Installable Progressive Web App and offline behaviour
+9. THE Intake_System SHALL document, for each supported browser, whether installation and offline use of Core_Operations were confirmed by a documented manual test, and SHALL state that installation and offline support are not guaranteed in every browser or browser version.
 
 
 
-**User Story:** As a reviewing physician, I want to install the application on my device and understand what still works without a connection, so that I am not misled about the state of my data.
+### Requirement 15: Local-first installable Progressive Web App and offline behaviour
+
+
+
+**User Story:** As a reviewing physician, I want to install the application on my device and keep working without a connection, and I want to know where my data is kept and how it could be lost, so that I am not misled about the state of my data.
 
 
 
@@ -606,23 +648,37 @@ Terms reused from the intake specification keep their approved meaning: Intake_S
 
 3. THE Intake_System SHALL document the installation steps for each supported browser, including that iOS Safari installation uses "Add to Home Screen" and does not show an install prompt.
 
-4. WHEN the PWA has been loaded once with a connection, THE PWA SHALL keep the application interface in the Offline_Cache so that the interface opens in the Offline_State.
+4. WHEN the PWA has been loaded once with a connection, THE Service_Worker SHALL store every application file needed for the Core_Operations in the Asset_Cache, so that the PWA opens and runs the Core_Operations in the Offline_State.
 
-5. WHILE in the Offline_State, THE PWA SHALL show a persistent text notice that the application is offline and that cached data may be out of date.
+5. THE PWA SHALL run every Core_Operation in the browser on the user's device, using the Local_Store and the Asset_Cache, with no application server and no paid backend service.
 
-6. WHILE in the Offline_State, THE PWA SHALL show previously viewed Candidate_Lists, Comparison_Views, and Decision_Histories from the Offline_Cache in read-only form, each labelled with the time it was cached.
+6. WHILE in the Offline_State, THE PWA SHALL provide every Core_Operation with the same results as with a connection.
 
-7. WHILE in the Offline_State, THE PWA SHALL disable import, starting a Screening_Run, and recording a Review_Disposition, and SHALL state beside each disabled control that a connection is required.
+7. THE PWA SHALL keep Synthetic_Cases, Batch_Provenance, Screening_Runs, Candidate_Pairs, Review_Dispositions, and Decision_Entries in the Local_Store and SHALL send none of them to any server.
 
-8. WHEN the connection returns, THE PWA SHALL remove the offline notice, SHALL enable the disabled controls, and SHALL refresh the displayed data from the application server.
+8. WHILE in the Offline_State, THE PWA SHALL show a text status stating that the device is offline and that work continues to be saved on this device only.
 
-9. WHEN a new version of the PWA is available, THE PWA SHALL show a notice that offers to load the new version.
+9. WHEN the connection returns, THE PWA SHALL remove the offline status and SHALL keep every item in the Local_Store unchanged.
 
-10. THE PWA SHALL store in the Offline_Cache only data that has passed the Privacy_Screener.
+10. WHEN a new version of the PWA is available, THE PWA SHALL show a notice that offers to load the new version.
 
-11. THE PWA SHALL provide a "Clear offline data" control that removes all screened data from the Offline_Cache.
+11. WHEN the user loads a new version of the PWA, THE PWA SHALL keep every Synthetic_Case, Record_ID, Batch_ID, Candidate_Pair, and Decision_Entry in the Local_Store unchanged in content.
 
-12. THE Intake_System SHALL document that browsers may remove Offline_Cache contents at any time, that offline viewing depends on what was viewed before the connection was lost, and that no review work can be recorded while offline.
+12. THE PWA SHALL store in the Local_Store only data that has passed the Privacy_Screener.
+
+13. WHEN the PWA first stores data in the Local_Store, THE PWA SHALL request Persistent_Storage from the browser and SHALL show on the local data page whether the browser granted Persistent_Storage.
+
+14. IF a write to the Local_Store fails, including a failure caused by a full storage quota, THEN THE PWA SHALL store nothing of that operation, SHALL keep the earlier Local_Store contents unchanged, and SHALL show a plain-language message that recommends a Local_Backup.
+
+15. IF the browser lacks IndexedDB or Service_Worker support, THEN THE PWA SHALL show a message naming the missing capability and listing which Core_Operations are unavailable in that browser.
+
+16. THE PWA SHALL show a local data page stating that data is stored only in this browser on this device, that data is not synchronised to other devices or browsers, that clearing site data, browser storage eviction, or closing a private browsing window can permanently remove the data, and that a Local_Backup is the only way to keep a copy.
+
+17. WHILE the PWA runs in a browser mode that the browser reports as non-persistent storage, THE PWA SHALL show a persistent warning that data may be removed when the browser session ends.
+
+18. THE Intake_System SHALL state in the user interface and the documentation that the Local_Store and the Decision_History carry no regulated audit-trail or data-integrity claim.
+
+19. THE Intake_System SHALL document the steps to remove all local data through the browser's site-data settings and SHALL state that this permanently removes the Decision_History unless a Local_Backup was exported.
 
 
 
@@ -672,9 +728,9 @@ Terms reused from the intake specification keep their approved meaning: Intake_S
 
 
 
-1. THE project SHALL contain automated tests for exact duplicates, near-duplicates, misleading matches, conflicting values, missing data, Explicit_Unknown_Values, repeated Case_References, and Cross_Import comparisons.
+1. THE project SHALL contain automated tests for exact duplicates, near-duplicates, misleading matches, conflicting values, critical Conflicts retained in the Candidate_List, missing data, Explicit_Unknown_Values, repeated Case_References, and Cross_Import comparisons.
 
-2. THE project SHALL contain property-based tests for the bounds invariant, the symmetry property, the determinism property, the monotonicity property, the normalization idempotence property, the Pair_Explanation completeness invariant, and the Decision_History append-only invariant.
+2. THE project SHALL contain property-based tests for the bounds invariant, the symmetry property, the determinism property, the monotonicity property, the critical conflict retention property, the normalization idempotence property, the Pair_Explanation completeness invariant, the Decision_History append-only invariant, the backup round-trip property, the restore idempotence property, the restore non-overwrite invariant, and the CSV formula neutralization invariant.
 
 3. THE project SHALL contain automated tests showing that a Screening_Run and a Review_Disposition leave every stored Synthetic_Case unchanged.
 
@@ -689,6 +745,102 @@ Terms reused from the intake specification keep their approved meaning: Intake_S
 8. THE Intake_System SHALL use only free or open-source technologies for this feature and SHALL call no paid third-party API.
 
 9. THE project documentation SHALL report only test results that a test run produced and SHALL make no claim of a working feature that a test run or a documented manual test has not shown.
+
+10. THE project SHALL contain automated tests showing that a Backup_File with an ID_Conflict, a failed structural check, or a Strong_Identifier_Pattern match is refused with nothing stored, and that the Core_Operations run against the Local_Store with no network request to an application server.
+
+
+
+### Requirement 18: Local data export and backup
+
+
+
+**User Story:** As a reviewing physician, I want to save a copy of my synthetic demonstration records and review decisions to a file, so that I do not lose my work if the browser data is removed and so that I can move it to another device.
+
+
+
+#### Acceptance Criteria
+
+
+
+1. WHEN the user starts a Local_Backup, THE Intake_System SHALL create one Backup_File containing every Synthetic_Case with its Record_ID and Batch_Provenance, every Import_Batch, every Screening_Run record, the Candidate_Pairs and Pair_Explanations of every stored Screening_Run, every stored Screening_Configuration with its Configuration_Version, and the complete Decision_History.
+
+2. THE Backup_File SHALL hold Source_Data, Rule_Output, Review_Dispositions, AI_Suggestions, and Human_Decisions in separately labelled sections.
+
+3. THE Backup_File SHALL include the backup format version, the export timestamp as UTC in ISO 8601 format, the application version, the number of items in each section, a content checksum, and the statement "Synthetic demonstration data only. Not a regulatory record."
+
+4. THE Intake_System SHALL create a Local_Backup or a CSV_Export only when the user starts the export, and SHALL save the file only to the user's device through the browser's download function.
+
+5. WHILE in the Offline_State, THE Intake_System SHALL provide Local_Backup and CSV_Export.
+
+6. WHEN the user starts a Local_Backup or a CSV_Export, THE Privacy_Screener SHALL screen every text value in the export under the same rules as the intake feature before the file is created.
+
+7. IF the Privacy_Screener matches a Strong_Identifier_Pattern during an export, THEN THE Intake_System SHALL create no file and SHALL show only the field name, the Record_ID or Decision_Entry_ID, and the pattern category.
+
+8. THE Intake_System SHALL name each export file with the application short name, the export type, and the UTC export timestamp, and SHALL include no Case_Reference and no Case_File name in the file name.
+
+9. WHEN a Local_Backup or a CSV_Export is created, THE Intake_System SHALL leave every item in the Local_Store unchanged.
+
+10. WHEN the user starts a CSV_Export, THE Intake_System SHALL create a CSV file of the Candidate_List or of the Decision_History, with one header row and one row per Candidate_Pair or Decision_Entry.
+
+11. THE Intake_System SHALL apply Formula_Neutralization to every cell of a CSV_Export and SHALL enclose every cell in double quotation marks with any internal double quotation mark doubled.
+
+12. FOR ALL CSV_Export cells, the cell content after the opening quotation mark SHALL begin with none of "=", "+", "-", "@", a tab character, or a carriage return (CSV formula neutralization invariant).
+
+13. THE Intake_System SHALL show before every export, and include in every export file, a statement that the file contains synthetic demonstration data only, is not encrypted, is not a regulatory-compliant audit trail, and must not be used to store real patient information.
+
+14. THE Intake_System SHALL document the Backup_File format, the CSV_Export columns, the Formula_Neutralization rule, that the content checksum detects accidental file damage only and does not prove that a file is unaltered, and that a CSV_Export is for viewing only and cannot be restored.
+
+
+
+### Requirement 19: Restore from a local backup
+
+
+
+**User Story:** As a reviewing physician, I want to restore my synthetic records and review decisions from a backup file without risk of losing or changing what is already stored, so that recovery never damages existing work.
+
+
+
+#### Acceptance Criteria
+
+
+
+1. WHEN the user selects a file for Backup_Restore, THE Backup_Validator SHALL check the file size against the documented limit, the backup format version, the presence of every required section, the content checksum, the type and format of every field, the format of every Record_ID, Batch_ID, Screening_Run_ID, Configuration_Version, and Decision_Entry_ID, and the item counts, before any content is stored.
+
+2. IF the Backup_Validator finds a problem in a Backup_File, THEN THE Intake_System SHALL store nothing from that file and SHALL show each problem in a plain-language message.
+
+3. WHEN a Backup_File passes the Backup_Validator, THE Privacy_Screener SHALL screen every text value in the file under the same rules as the intake feature before any content is stored.
+
+4. IF the Privacy_Screener matches a Strong_Identifier_Pattern in a Backup_File, THEN THE Intake_System SHALL store nothing from that file and SHALL show only the field name, the item identifier, and the pattern category.
+
+5. THE Intake_System SHALL treat every restored text value as untrusted input and SHALL display restored text escaped as text.
+
+6. WHEN a Backup_File passes the Backup_Validator and the Privacy_Screener, THE Intake_System SHALL show a Restore_Preview and SHALL store nothing until the user confirms the Backup_Restore.
+
+7. IF a Backup_File contains at least one ID_Conflict, THEN THE Intake_System SHALL store nothing from that file and SHALL list each conflicting identifier and its item type.
+
+8. IF a Backup_File contains a Decision_Entry or Candidate_Pair that refers to a Record_ID present in neither the Backup_File nor the Local_Store, THEN THE Intake_System SHALL store nothing from that file and SHALL list each missing Record_ID.
+
+9. WHEN the user confirms a Backup_Restore, THE Intake_System SHALL add to the Local_Store only the items whose identifiers are absent from the Local_Store, keeping each restored Record_ID, Batch_ID, Batch_Provenance, Screening_Run_ID, Configuration_Version, Decision_Entry_ID, and timestamp unchanged.
+
+10. WHEN a Backup_File item has the same identifier and identical content as a Local_Store item, THE Intake_System SHALL leave the Local_Store item unchanged and SHALL report the item as already present.
+
+11. THE Intake_System SHALL leave every item already in the Local_Store unchanged by a Backup_Restore, with no overwrite, merge, or deletion.
+
+12. WHEN a Backup_Restore adds Decision_Entries, THE Intake_System SHALL append the restored Decision_Entries to the Decision_History and SHALL determine each Current_Disposition under Requirement 11, criterion 5, from the combined Decision_History.
+
+13. WHEN a Backup_Restore adds a Screening_Configuration whose Configuration_Version differs from the Screening_Configuration in use, THE Intake_System SHALL keep the Screening_Configuration in use and SHALL store the restored Screening_Configuration for reference only.
+
+14. WHEN a Backup_Restore adds at least one Synthetic_Case to a Local_Store that already held Synthetic_Cases, THE Intake_System SHALL state that restored and existing records have not been compared with each other and SHALL offer to start a full Screening_Run.
+
+15. IF a Backup_Restore fails before completion, THEN THE Intake_System SHALL store nothing from that Backup_Restore, SHALL keep the earlier Local_Store contents unchanged, and SHALL show a plain-language failure message.
+
+16. WHILE in the Offline_State, THE Intake_System SHALL provide Backup_Restore.
+
+17. FOR ALL Local_Store contents, creating a Local_Backup and restoring the Backup_File into an empty Local_Store SHALL produce Local_Store contents equivalent to the original, with identical identifiers, timestamps, and Decision_History order (backup round-trip property).
+
+18. FOR ALL valid Backup_Files, restoring the same Backup_File a second time SHALL add no items (restore idempotence property).
+
+19. FOR ALL Local_Store contents and valid Backup_Files, every item present before a Backup_Restore SHALL be present and unchanged after the Backup_Restore (restore non-overwrite invariant).
 
 
 
@@ -714,9 +866,11 @@ Terms reused from the intake specification keep their approved meaning: Intake_S
 
 - Editing the Screening_Configuration through the user interface.
 
-- Recording review work while offline, or synchronising offline changes.
+- Synchronisation of data between devices, browsers, browser profiles, or users, and any cloud storage of data.
 
-- Export of Candidate_Pairs or the Decision_History.
+- An application server or paid backend service for Core_Operations.
+
+- Automatic or scheduled backups, encrypted Backup_Files, and restore from a CSV_Export. User-started Local_Backup, CSV_Export, and Backup_Restore are in scope under Requirements 18 and 19.
 
 - User accounts, authentication, and real reviewer identities.
 
@@ -736,7 +890,7 @@ The following are demonstration defaults or design assumptions. None is a regula
 
 2. **Band thresholds and labels.** The number of Similarity_Bands, their labels, the Band_Thresholds, and the Reporting_Threshold are demonstration defaults. They have not been calibrated against any reference dataset.
 
-3. **Critical conflicts.** The default Critical_Conflict_Rules are expected to cover a conflict in patient sex and a conflict in patient age group beyond adjacent groups. Which signals count as critical is a scientific decision for the lead.
+3. **Critical conflicts.** The default Critical_Conflict_Rules are expected to cover a conflict in patient sex and a conflict in patient age group beyond adjacent groups. Which signals count as critical is a scientific decision for the lead. A critical Conflict is configurable evidence. It can lower the score and cap the Similarity_Band, but it never removes a pair from the Candidate_List (Critical_Conflict_Retention). This keeps a pair visible to a reviewer when one of the conflicting values may have been recorded differently, so that the reviewer, not the rule, judges the conflict.
 
 4. **Age groups.** The age groups used to derive patient age group are invented for this prototype and are not taken from a regulatory or clinical standard.
 
@@ -744,11 +898,11 @@ The following are demonstration defaults or design assumptions. None is a regula
 
 6. **Case reference signal.** Only the Case_Reference stored by the intake feature is compared. The intake data model holds no other sender or authority reference numbers, so none are compared.
 
-7. **Missing data.** Blank values, Explicit_Unknown_Values, redacted values, and non-comparable values contribute zero points. Their effect is shown through Evidence_Coverage and the Limited_Information_Flag rather than through the score.
+7. **Missing data.** Blank values, Explicit_Unknown_Values, redacted values, and non-comparable values contribute zero points. Their effect is shown through Evidence_Coverage and the Limited_Information_Flag rather than through the score. Missing information neither proves nor disproves that two records are duplicates.
 
 8. **Exhaustive comparison.** All pairs are compared, up to a documented record limit, to avoid silently missed pairs. The limit will be set in design to suit the demonstration dataset and mobile devices.
 
-9. **Architecture.** This document assumes an application server with a browser interface, consistent with the intake feature. Offline use is therefore limited to read-only viewing of cached data. A change to a fully in-browser architecture would be a major architecture change and needs review before adoption.
+9. **Architecture (scientific lead decision: local-first).** The application is a local-first, installable Progressive Web App. Core_Operations, including Case_File import and deterministic validation, run in the browser and store data in the Local_Store (IndexedDB). A Service_Worker keeps the application files for offline use. No application server or paid backend is required for Core_Operations. A static web host may serve the application files for the first download and for updates.
 
 10. **Rationale required.** A rationale text is required for every Review_Disposition so that each judgment is explained. The scientific lead may relax this.
 
@@ -757,3 +911,11 @@ The following are demonstration defaults or design assumptions. None is a regula
 12. **Supported browsers.** The browser list in Requirement 14 is a demonstration target and will be confirmed by manual testing.
 
 13. **No claims.** This document cites no regulation and makes no validation claim.
+
+14. **Intake specification architecture.** The approved intake specification (`.kiro/specs/synthetic-safety-case-intake/requirements.md`) is unchanged by this amendment and may use wording that assumes server-side storage or processing. Under the local-first decision, import, privacy screening, and validation run locally in the browser. Any difference between this document and the intake specification's architecture wording will be reconciled at the design stage, with review by the scientific lead.
+
+15. **Browser storage limits.** Browsers set their own storage quotas and may refuse Persistent_Storage. Data in a private browsing window is normally removed when the window closes. The documented record limit and backup file size limit will be set in design to fit these limits on mobile devices.
+
+16. **Identifier uniqueness across devices.** Restoring a Backup_File from another device relies on Record_IDs, Batch_IDs, Screening_Run_IDs, and Decision_Entry_IDs being generated so that collisions between devices are very unlikely. The design phase will propose the identifier scheme. Any collision with different content is refused as an ID_Conflict.
+
+17. **Backup and CSV formats.** The Backup_File format and the CSV_Export columns are demonstration choices. They follow no regulatory exchange standard.
