@@ -1,0 +1,52 @@
+{
+  "name": "phoenix-neumed-safety-signal-forge",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Demonstration pharmacovigilance prototype using synthetic data only. Not clinically validated, not regulatory-approved, not suitable for unsupervised medical decisions.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "lint": "eslint . --max-warnings 0",
+    "test": "vitest --run",
+    "test:e2e": "node scripts/not-implemented.mjs test:e2e \"task 26.1 (Playwright end-to-end suite)\"",
+    "test:privacy-corpus": "node scripts/not-implemented.mjs test:privacy-corpus \"task 2.2 (synthetic privacy test corpus)\"",
+    "bench:screening": "node scripts/not-implemented.mjs bench:screening \"task 14.3 (screening benchmark)\"",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "dependencies": {
+    "idb": "8.0.4",
+    "papaparse": "5.7.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-router": "8.5.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@tailwindcss/vite": "4.3.5",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/jest-dom": "8.0.0",
+    "@testing-library/react": "16.3.3",
+    "@types/node": "26.6.6",
+    "@types/papaparse": "5.5.2",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "eslint": "10.15.0",
+    "eslint-config-prettier": "10.1.8",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "fake-indexeddb": "6.2.8",
+    "fast-check": "4.11.0",
+    "globals": "17.14.0",
+    "jsdom": "31.0.1",
+    "prettier": "3.10.1",
+    "tailwindcss": "4.3.5",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
+    "vite": "8.3.8",
+    "vitest": "5.1.1"
+  }
+}
