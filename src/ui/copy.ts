@@ -1,7 +1,9 @@
 // All user-visible text lives in this module so that automated tests can scan it
-// for forbidden wording (task 1.3 extends this module and adds the scan).
-// Task 1.1 contains only the strings used by the minimal application shell.
-
+// for forbidden wording (tests/unit/copy-scan.test.ts, task 1.3).
+// Requirements: INT-2.9, INT-2.10, INT-6.11, INT-8.1 to INT-8.7, ADS-4.10, ADS-5.13,
+// ADS-8.6, ADS-8.9, ADS-10.6, ADS-11.9, ADS-12.4, ADS-12.5, ADS-13.2, ADS-13.3.
+// Strings for functions that are not built yet are defined here in advance so that
+// they are checked by the scan; defining a string does not make the function available.
 export const copy = {
   appName: 'Phoenix Neumed Safety Signal Forge',
   appTagline: 'Pharmacovigilance demonstration prototype',
@@ -19,4 +21,41 @@ export const copy = {
   notFoundBody: 'The requested page does not exist in this demonstration.',
   notFoundLink: 'Go to the overview',
   footerText: 'Phoenix Neumed. Demonstration prototype using synthetic data only.',
+
+  // Individual limitation notices (INT-8.1 to INT-8.3, ADS-12.4).
+  noticeSyntheticDataOnly: 'Synthetic demonstration data only',
+  noticeNotClinicallyValidated: 'Not clinically validated',
+  noticeNotRegulatoryApproved: 'Not regulatory-approved',
+  noticeNotForUnsupervisedDecisions: 'Not suitable for unsupervised medical decisions',
+  noticeNotAggregateSignalDetection:
+    'Case-level duplicate screening is not aggregate safety signal detection',
+
+  // Import page notice (design 12.4; INT-8.7, INT-2.9).
+  noticeImportPage: 'Only synthetic data may be imported. Screening does not guarantee privacy.',
+  // Privacy screening limitation (INT-2.9, INT-2.10).
+  noticePrivacyScreeningLimit:
+    'Heuristic privacy screening does not guarantee privacy or anonymity',
+  // Decision history limitation (ADS-11.9).
+  noticeDecisionHistoryNotAuditTrail:
+    'Decision history is a local demonstration record, is not tamper-proof, and is not a regulatory-compliant audit trail.',
+
+  // Provenance labels, kept distinct wherever values are shown (design 0; INT-8.5, ADS-9.8).
+  labelSourceData: 'Source data',
+  labelRuleOutput: 'Rule output',
+  labelAiSuggestionNotAvailable: 'AI suggestion: Not available in this version',
+  labelFinalMedicalAssessmentNotAvailable:
+    'Final medical assessment: Not available in this version',
+  labelCaseFinalMedicalAssessmentNotAvailable:
+    'Final medical assessment (human medical review): Not available in this version',
+  labelHumanReviewDisposition: 'Human review disposition (duplicate screening)',
+  labelHumanComment: 'Human comment',
+
+  // Review-disposition statement shown beside every disposition (ADS-10.6).
+  reviewDispositionStatement:
+    'Human screening judgment. Not a final medical assessment. No records were merged or changed.',
+  // Statement shown with human comments (design 12.4; INT-5.5 to INT-5.9).
+  humanCommentStatement: 'Not a final medical assessment',
+
+  // Heuristic score label (ADS-8.9, ADS-5.13).
+  labelHeuristicSimilarityScore: 'Heuristic similarity score (not a probability)',
 } as const;
