@@ -219,3 +219,15 @@ export type MapRowResult =
   | { kind: 'privacy-rejected'; rowNumber: number; matches: PrivacyMatch[] };
 
 export type FindingDraft = Omit<Finding, 'findingId' | 'validationRunId'>;
+
+/**
+ * Input of validateCase (design 1a and 4; task 4.1). `severities` is the
+ * Severity_Configuration (rule id -> severity); `severityConfigurationId` is `sev_`
+ * plus 16 hexadecimal characters of SHA-256 of its canonical JSON. All values are
+ * unvalidated demonstration defaults (design 14, rows S13 and S14).
+ */
+export interface ValidationConfig {
+  severityConfigurationId: SeverityConfigurationId;
+  severities: Record<string, Severity>;
+  minimumInformationProfile: string[]; // field names checked by MIP-* rules
+}

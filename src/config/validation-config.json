@@ -1,0 +1,159 @@
+{
+  "schemaVersion": 1,
+  "label": "Validation demonstration defaults 1 (unvalidated)",
+  "notice": "Unvalidated demonstration default; not a regulatory or clinical standard. Every severity, the Minimum_Information_Profile, and every controlled-value list in this file is an invented demonstration setting for scientific-lead review. An Error means only that the demonstration configuration treats the rule as blocking for review readiness; it is not a statement about the clinical accuracy of the data.",
+  "approvalStatus": "Provisionally accepted for synthetic demonstration development only (scientific lead, 2026-11-23); unvalidated; subject to verification",
+  "rules": [
+    {
+      "id": "MIP-PATIENT-AGE",
+      "description": "Patient age is blank. Patient age is part of the Minimum_Information_Profile, a demonstration completeness check only.",
+      "severity": "Error"
+    },
+    {
+      "id": "MIP-PATIENT-SEX",
+      "description": "Patient sex is blank. Patient sex is part of the Minimum_Information_Profile, a demonstration completeness check only.",
+      "severity": "Error"
+    },
+    {
+      "id": "MIP-REPORTER-QUALIFICATION",
+      "description": "Reporter qualification is blank. Reporter qualification is part of the Minimum_Information_Profile, a demonstration completeness check only.",
+      "severity": "Error"
+    },
+    {
+      "id": "MIP-REPORTER-COUNTRY",
+      "description": "Reporter country is blank. Reporter country is part of the Minimum_Information_Profile, a demonstration completeness check only.",
+      "severity": "Error"
+    },
+    {
+      "id": "BLANK-DOSE",
+      "description": "A suspect product dose is blank.",
+      "severity": "Warning"
+    },
+    {
+      "id": "BLANK-ONSET",
+      "description": "An adverse event onset date is blank.",
+      "severity": "Warning"
+    },
+    {
+      "id": "BLANK-OUTCOME",
+      "description": "The outcome is blank.",
+      "severity": "Warning"
+    },
+    {
+      "id": "BLANK-NARRATIVE",
+      "description": "The narrative is blank.",
+      "severity": "Warning"
+    },
+    {
+      "id": "BLANK-CONCOMITANT",
+      "description": "A concomitant product name is blank.",
+      "severity": "Information"
+    },
+    {
+      "id": "BLANK-LAB",
+      "description": "A laboratory field (test, result, unit, or date) is blank.",
+      "severity": "Information"
+    },
+    {
+      "id": "UNKNOWN-STATED",
+      "description": "A field holds an Explicit_Unknown_Value (unknown, not reported, or not known). It is treated as a stated value, not as a blank field.",
+      "severity": "Information"
+    },
+    {
+      "id": "DATE-PARTIAL",
+      "description": "A date states only the year, or only the year and month.",
+      "severity": "Information"
+    },
+    {
+      "id": "DATE-FORMAT",
+      "description": "A date cannot be read as YYYY, YYYY-MM, or YYYY-MM-DD, or is not a real calendar date (for example 2026-02-30).",
+      "severity": "Error"
+    },
+    {
+      "id": "DATE-SEQ-ONSET-BEFORE-START",
+      "description": "Date sequence differs from the expected order: an adverse event onset date is earlier than a suspect product start date. Partial dates are compared over every possible day of the stated period.",
+      "severity": "Warning"
+    },
+    {
+      "id": "DATE-SEQ-STOP-BEFORE-START",
+      "description": "Date sequence differs from the expected order: a suspect product stop date is earlier than the start date of the same product. Partial dates are compared over every possible day of the stated period.",
+      "severity": "Warning"
+    },
+    {
+      "id": "DATE-SEQ-AFTER-REFERENCE",
+      "description": "Date sequence differs from the expected order: a case date is later than the reference date stated for the validation run. Partial dates are compared over every possible day of the stated period.",
+      "severity": "Warning"
+    },
+    {
+      "id": "DATE-SEQ-RECEIPT-BEFORE-ONSET",
+      "description": "Date sequence differs from the expected order: the receipt date is earlier than an adverse event onset date. Partial dates are compared over every possible day of the stated period.",
+      "severity": "Information"
+    },
+    {
+      "id": "CV-REPORT-TYPE",
+      "description": "The report type is not in the invented demonstration list. Values are compared ignoring letter case and surrounding spaces.",
+      "severity": "Error"
+    },
+    {
+      "id": "CV-SERIOUSNESS",
+      "description": "The seriousness value is not in the invented demonstration list. Values are compared ignoring letter case and surrounding spaces.",
+      "severity": "Error"
+    },
+    {
+      "id": "CV-PATIENT-AGE-UNIT",
+      "description": "The patient age unit is not in the invented demonstration list. Values are compared ignoring letter case and surrounding spaces.",
+      "severity": "Error"
+    },
+    {
+      "id": "CV-PATIENT-SEX",
+      "description": "The patient sex value is not in the invented demonstration list. Values are compared ignoring letter case and surrounding spaces.",
+      "severity": "Error"
+    },
+    {
+      "id": "CV-REPORTER-QUALIFICATION",
+      "description": "The reporter qualification is not in the invented demonstration list. Values are compared ignoring letter case and surrounding spaces.",
+      "severity": "Error"
+    },
+    {
+      "id": "CV-REPORTER-COUNTRY",
+      "description": "The reporter country code is not in the invented demonstration list. Values are compared ignoring letter case and surrounding spaces.",
+      "severity": "Error"
+    },
+    {
+      "id": "CV-OUTCOME",
+      "description": "The outcome is not in the invented demonstration list. Values are compared ignoring letter case and surrounding spaces.",
+      "severity": "Error"
+    },
+    {
+      "id": "IMPORT-DUP-REFERENCE",
+      "description": "The case reference appears in more than one row of the same file. Each row is kept as a separate record and nothing is merged. Recorded at import.",
+      "severity": "Warning"
+    },
+    {
+      "id": "PRIVACY-WEAK-REDACTED",
+      "description": "A value matched a weak name-like pattern and was replaced by [REDACTED] before storage. Recorded at import.",
+      "severity": "Warning"
+    },
+    {
+      "id": "NORMALIZATION-FAILED",
+      "description": "A value could not be normalized, for example read as a number or a date. The source value is kept unchanged. Recorded at import.",
+      "severity": "Warning"
+    }
+  ],
+  "minimumInformationProfile": [
+    "patient_age",
+    "patient_sex",
+    "reporter_qualification",
+    "reporter_country"
+  ],
+  "controlledValues": {
+    "report_type": ["spontaneous", "study", "literature", "other"],
+    "seriousness": ["serious", "non-serious"],
+    "patient_age_unit": ["years", "months", "weeks", "days"],
+    "patient_sex": ["female", "male"],
+    "reporter_qualification": ["physician", "pharmacist", "other health professional", "consumer"],
+    "reporter_country": ["XA", "XB", "XC", "XD", "ZZ"],
+    "outcome": ["recovered", "recovering", "not recovered", "recovered with sequelae", "fatal"]
+  },
+  "explicitUnknownValues": ["unknown", "not reported", "not known"]
+}

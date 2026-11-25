@@ -1,0 +1,25 @@
+// Deterministic validation (task 4.1; design 4).
+export {
+  ALL_RULE_IDS,
+  CASE_RULE_IDS,
+  CONTROLLED_FIELDS,
+  DEFAULT_VALIDATION_CONFIG_FILE,
+  IMPORT_RULE_IDS,
+  MIP_FIELDS,
+  RULE_IDS,
+  SEVERITIES,
+  SEVERITY_CONFIGURATION_ID_PATTERN,
+  checkValidationConfigFile,
+  controlledValueRuleId,
+  createValidationConfig,
+  isSeverityConfigurationId,
+  mipRuleId,
+  severityConfigurationId,
+  severityConfigurationOf,
+  type ControlledField,
+  type MipField,
+  type ValidationConfigCheck,
+  type ValidationConfigFile,
+  type ValidationRuleEntry,
+} from './config.ts';
+export { validateCase } from './validate-case.ts';
