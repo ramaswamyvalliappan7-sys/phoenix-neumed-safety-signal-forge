@@ -110,6 +110,46 @@ export type SignalOutcome =
   | 'Unknown_Stated'
   | 'Not_Comparable';
 
+// Comparable records (design 1a and 5.7; task 6.2). Built in memory by
+// toComparable from Source_Data; never stored in place of Source_Data or intake
+// Normalized_Values (ADS-4.2).
+export type AbsentReason = 'blank' | 'stated-unknown' | 'redacted' | 'not-comparable';
+/**
+ * One source field (or one list position) used by a signal, with its own state.
+ * Added during task 6.2 so that every absent or non-comparable part of a list or
+ * composite signal keeps its own reason (blank, stated as unknown, redacted, not
+ * comparable) for the Comparison_View, even when the rest of the signal is usable.
+ */
+export interface SourceFieldInput {
+  field: string; // documented column name, for example "suspect_2_name"
+  sourceText: string; // Source_Data text exactly as stored ("[REDACTED]" when redacted)
+  comparisonValue: string; // "" whenever `absent` is set
+  absent: AbsentReason | null;
+  date?: NormalizedDate; // date fields that could be read
+}
+/** How the patient age group was derived (ADS-3.5); shown in the Comparison_View. */
+export interface AgeDerivation {
+  unit: 'years' | 'months' | 'weeks' | 'days';
+  conversion: string; // for example "weeks ÷ 52.1775" (design 5.2)
+  ageYears: number; // for display only; the group is chosen with exact arithmetic
+  groupId: string;
+  groupLabel: string;
+}
+export interface SignalInput {
+  sourceText: string[]; // one entry per item; single-value signals have one entry
+  comparisonValue: string[]; // after Comparison_Normalization, same order as sourceText
+  absent: AbsentReason | null; // set when the whole signal is blank, unknown, redacted, or not parseable
+  dates?: NormalizedDate[]; // date signals only
+  ageGroupIndex?: number | null; // ageGroup only
+  sourceFields: SourceFieldInput[]; // every source field or list position used, in column order
+  age?: AgeDerivation; // ageGroup only, when a group was derived
+}
+export interface ComparableRecord {
+  recordId: RecordId;
+  caseReference: string;
+  batchId: BatchId | null;
+  signals: Record<SignalId, SignalInput>;
+}
 // Screening_Configuration (design 6; task 5.1). Every value in a configuration is
 // an unvalidated demonstration default for scientific-lead review (design 5.5 and 14).
 export interface CriticalConflictRule {
