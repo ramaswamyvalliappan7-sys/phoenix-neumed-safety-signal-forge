@@ -1,0 +1,31 @@
+{
+  "group": "benign-narratives",
+  "purpose": "false-positive-check",
+  "description": "Invented narrative text. Expected to pass unchanged (design 2.1).",
+  "items": [
+    {
+      "id": "PC-NAR-001",
+      "field": "narrative",
+      "text": "Patient developed a generalised rash 2 days after starting Zentravir. Recovered after withdrawal.",
+      "expectedOutcome": "no-match",
+      "expectedCategories": [],
+      "reason": "\"Patient\" starts the value and \"Recovered\" starts a sentence; no capitalised pair mid-sentence."
+    },
+    {
+      "id": "PC-NAR-002",
+      "field": "narrative",
+      "text": "The patient reported mild nausea on day 3 of treatment. No action was taken with the suspect product.",
+      "expectedOutcome": "no-match",
+      "expectedCategories": [],
+      "reason": "No capitalised pair mid-sentence; \"3 of treatment\" has no street-type word."
+    },
+    {
+      "id": "PC-NAR-003",
+      "field": "narrative",
+      "text": "Onset of headache 2026-03-04, resolved without treatment 2026-03-06.",
+      "expectedOutcome": "no-match",
+      "expectedCategories": [],
+      "reason": "Each ISO date has eight digits, below the nine-digit telephone-like threshold."
+    }
+  ]
+}

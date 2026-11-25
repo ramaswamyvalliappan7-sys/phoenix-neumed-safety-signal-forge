@@ -1,0 +1,31 @@
+{
+  "group": "benign-reviewer-identities",
+  "purpose": "false-positive-check",
+  "description": "Invented reviewer identities that match no pattern, as evaluated in design 2.",
+  "items": [
+    {
+      "id": "PC-REV-001",
+      "field": "reviewer_identity",
+      "text": "Reviewer Alpha",
+      "expectedOutcome": "no-match",
+      "expectedCategories": [],
+      "reason": "\"Reviewer\" is the first word of the value."
+    },
+    {
+      "id": "PC-REV-002",
+      "field": "reviewer_identity",
+      "text": "Reviewer A (demo), drug safety physician",
+      "expectedOutcome": "no-match",
+      "expectedCategories": [],
+      "reason": "\"A\" is not a capitalised word."
+    },
+    {
+      "id": "PC-REV-003",
+      "field": "reviewer_identity",
+      "text": "Reviewer Alpha, Drug safety physician (demo)",
+      "expectedOutcome": "no-match",
+      "expectedCategories": [],
+      "reason": "The comma breaks adjacency after \"Alpha\" and \"safety\" is not capitalised."
+    }
+  ]
+}

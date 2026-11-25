@@ -1,0 +1,39 @@
+{
+  "group": "benign-dates-and-doses",
+  "purpose": "false-positive-check",
+  "description": "Invented dates and doses. Expected to pass unchanged (design 2.1).",
+  "items": [
+    {
+      "id": "PC-DAT-001",
+      "field": "receipt_date",
+      "text": "2026-03-01",
+      "expectedOutcome": "no-match",
+      "expectedCategories": [],
+      "reason": "An ISO date has eight digits, below the nine-digit telephone-like threshold."
+    },
+    {
+      "id": "PC-DAT-002",
+      "field": "suspect_1_dose",
+      "text": "20 mg twice daily",
+      "expectedOutcome": "no-match",
+      "expectedCategories": [],
+      "reason": "No street-type word follows the number."
+    },
+    {
+      "id": "PC-DAT-003",
+      "field": "event_1_onset_date",
+      "text": "2026-03",
+      "expectedOutcome": "no-match",
+      "expectedCategories": [],
+      "reason": "A partial date has six digits."
+    },
+    {
+      "id": "PC-DAT-004",
+      "field": "suspect_1_start_date",
+      "text": "2026",
+      "expectedOutcome": "no-match",
+      "expectedCategories": [],
+      "reason": "A year-only partial date has four digits."
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "group": "benign-product-names",
+  "purpose": "false-positive-check",
+  "description": "Invented product names. Expected to pass unchanged (design 2.1).",
+  "items": [
+    {
+      "id": "PC-PRD-001",
+      "field": "suspect_1_name",
+      "text": "Zentravir",
+      "expectedOutcome": "no-match",
+      "expectedCategories": [],
+      "reason": "A single capitalised word is not a name-like pair."
+    },
+    {
+      "id": "PC-PRD-002",
+      "field": "suspect_1_name",
+      "text": "zentravire",
+      "expectedOutcome": "no-match",
+      "expectedCategories": [],
+      "reason": "Lower case; no pattern applies."
+    },
+    {
+      "id": "PC-PRD-003",
+      "field": "suspect_1_name",
+      "text": "Nolaxitan 20 mg",
+      "expectedOutcome": "no-match",
+      "expectedCategories": [],
+      "reason": "A number followed by a unit is not a street-address-like pattern."
+    },
+    {
+      "id": "PC-PRD-004",
+      "field": "concomitant_1_name",
+      "text": "Corvamib",
+      "expectedOutcome": "no-match",
+      "expectedCategories": [],
+      "reason": "A single capitalised word is not a name-like pair."
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "group": "benign-case-references",
+  "purpose": "false-positive-check",
+  "description": "Invented Case_References in the recommended short form. Expected to pass unchanged (design 2.1).",
+  "items": [
+    {
+      "id": "PC-REF-001",
+      "field": "case_reference",
+      "text": "SYN-0123",
+      "expectedOutcome": "no-match",
+      "expectedCategories": [],
+      "reason": "Four digits; no pattern applies."
+    },
+    {
+      "id": "PC-REF-002",
+      "field": "case_reference",
+      "text": "SYN-0124-B",
+      "expectedOutcome": "no-match",
+      "expectedCategories": [],
+      "reason": "Four digits and a letter suffix; no pattern applies."
+    },
+    {
+      "id": "PC-REF-003",
+      "field": "case_reference",
+      "text": "DEMO-2026-0007",
+      "expectedOutcome": "no-match",
+      "expectedCategories": [],
+      "reason": "Eight digits in total, below the nine-digit telephone-like threshold."
+    },
+    {
+      "id": "PC-REF-004",
+      "field": "case_reference",
+      "text": "SYN-0001",
+      "expectedOutcome": "no-match",
+      "expectedCategories": [],
+      "reason": "Four digits; no pattern applies."
+    }
+  ]
+}

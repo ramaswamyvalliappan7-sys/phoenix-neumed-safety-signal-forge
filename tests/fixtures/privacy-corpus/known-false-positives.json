@@ -1,0 +1,55 @@
+{
+  "group": "known-false-positives",
+  "purpose": "known-false-positive",
+  "description": "Invented legitimate text that the patterns flag. Asserted as flagged so that a change in behaviour is noticed; listed as known limitations (design 2.1).",
+  "items": [
+    {
+      "id": "PC-KFP-001",
+      "field": "narrative",
+      "text": "Treated with Zentravir Retard after the rash",
+      "expectedOutcome": "weak",
+      "expectedCategories": ["personal-name-like"],
+      "reason": "Two capitalised words mid-sentence; the value is redacted."
+    },
+    {
+      "id": "PC-KFP-002",
+      "field": "narrative",
+      "text": "Seen at the clinic by Reviewer Alpha",
+      "expectedOutcome": "weak",
+      "expectedCategories": ["personal-name-like"],
+      "reason": "Capitalised pair not at a sentence start; the value is redacted."
+    },
+    {
+      "id": "PC-KFP-003",
+      "field": "narrative",
+      "text": "Readings 120 118 122 over three visits",
+      "expectedOutcome": "strong",
+      "expectedCategories": ["telephone-like"],
+      "reason": "Nine digits separated only by spaces; the case is rejected."
+    },
+    {
+      "id": "PC-KFP-004",
+      "field": "narrative",
+      "text": "Received 2 doses at the Main Street clinic",
+      "expectedOutcome": "strong",
+      "expectedCategories": ["street-address-like", "personal-name-like"],
+      "reason": "A number followed by up to four words and a street-type word; \"Main Street\" is also a capitalised pair mid-sentence. The case is rejected."
+    },
+    {
+      "id": "PC-KFP-005",
+      "field": "narrative",
+      "text": "LOT 2026110345",
+      "expectedOutcome": "strong",
+      "expectedCategories": ["telephone-like"],
+      "reason": "A lot number with ten unbroken digits; the case is rejected."
+    },
+    {
+      "id": "PC-KFP-006",
+      "field": "case_reference",
+      "text": "SYN-202611020001",
+      "expectedOutcome": "strong",
+      "expectedCategories": ["telephone-like"],
+      "reason": "A long Case_Reference with twelve unbroken digits; the case is rejected. Case_References are kept short for this reason."
+    }
+  ]
+}

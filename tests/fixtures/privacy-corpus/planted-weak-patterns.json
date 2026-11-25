@@ -1,0 +1,95 @@
+{
+  "group": "planted-weak-patterns",
+  "purpose": "true-positive",
+  "description": "Obviously fake name-like strings planted in each free-text field type. Each is expected to match only the weak pattern, so the value is redacted and the case is kept (design 2.1).",
+  "items": [
+    {
+      "id": "PC-WEK-001",
+      "field": "narrative",
+      "text": "Mrs Example",
+      "expectedOutcome": "weak",
+      "expectedCategories": ["personal-name-like"],
+      "reason": "Honorific followed by a capitalised word."
+    },
+    {
+      "id": "PC-WEK-002",
+      "field": "reviewer_identity",
+      "text": "Dr Alpha",
+      "expectedOutcome": "weak",
+      "expectedCategories": ["personal-name-like"],
+      "reason": "Honorific followed by a capitalised word."
+    },
+    {
+      "id": "PC-WEK-003",
+      "field": "reviewer_identity",
+      "text": "Dr. Alpha",
+      "expectedOutcome": "weak",
+      "expectedCategories": ["personal-name-like"],
+      "reason": "Honorific with a full stop followed by a capitalised word."
+    },
+    {
+      "id": "PC-WEK-004",
+      "field": "reviewer_identity",
+      "text": "Seen by Reviewer Alpha",
+      "expectedOutcome": "weak",
+      "expectedCategories": ["personal-name-like"],
+      "reason": "Capitalised pair not at the start of the value."
+    },
+    {
+      "id": "PC-WEK-005",
+      "field": "reporter_qualification",
+      "text": "physician Prof Example",
+      "expectedOutcome": "weak",
+      "expectedCategories": ["personal-name-like"],
+      "reason": "Honorific followed by a capitalised word."
+    },
+    {
+      "id": "PC-WEK-006",
+      "field": "narrative",
+      "text": "The event was reported by Example Person on day 2.",
+      "expectedOutcome": "weak",
+      "expectedCategories": ["personal-name-like"],
+      "reason": "Capitalised pair mid-sentence."
+    },
+    {
+      "id": "PC-WEK-007",
+      "field": "reviewer_comment",
+      "text": "Discussed with Ms Example",
+      "expectedOutcome": "weak",
+      "expectedCategories": ["personal-name-like"],
+      "reason": "Honorific followed by a capitalised word."
+    },
+    {
+      "id": "PC-WEK-008",
+      "field": "decision_rationale",
+      "text": "Agreed with Mr. Example after review",
+      "expectedOutcome": "weak",
+      "expectedCategories": ["personal-name-like"],
+      "reason": "Honorific with a full stop followed by a capitalised word."
+    },
+    {
+      "id": "PC-WEK-009",
+      "field": "case_file_name",
+      "text": "cases from Mr Example.csv",
+      "expectedOutcome": "weak",
+      "expectedCategories": ["personal-name-like"],
+      "reason": "Honorific followed by a capitalised word; the full stop ends the word."
+    },
+    {
+      "id": "PC-WEK-010",
+      "field": "event_1_term",
+      "text": "Rash noted by Dr Example",
+      "expectedOutcome": "weak",
+      "expectedCategories": ["personal-name-like"],
+      "reason": "Honorific followed by a capitalised word."
+    },
+    {
+      "id": "PC-WEK-011",
+      "field": "suspect_1_name",
+      "text": "Zentravir supplied by Example Pharmacy",
+      "expectedOutcome": "weak",
+      "expectedCategories": ["personal-name-like"],
+      "reason": "Capitalised pair mid-sentence."
+    }
+  ]
+}

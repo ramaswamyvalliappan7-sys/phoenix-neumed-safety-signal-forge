@@ -1,0 +1,39 @@
+{
+  "group": "benign-event-terms",
+  "purpose": "false-positive-check",
+  "description": "Invented adverse event term wording. Expected to pass unchanged (design 2.1).",
+  "items": [
+    {
+      "id": "PC-EVT-001",
+      "field": "event_1_term",
+      "text": "Rash generalised",
+      "expectedOutcome": "no-match",
+      "expectedCategories": [],
+      "reason": "Only the first word is capitalised."
+    },
+    {
+      "id": "PC-EVT-002",
+      "field": "event_1_term",
+      "text": "Hepatic enzyme increased",
+      "expectedOutcome": "no-match",
+      "expectedCategories": [],
+      "reason": "Only the first word is capitalised."
+    },
+    {
+      "id": "PC-EVT-003",
+      "field": "event_1_term",
+      "text": "Stevens-Johnson syndrome",
+      "expectedOutcome": "no-match",
+      "expectedCategories": [],
+      "reason": "The hyphen breaks adjacency between the two capitalised words."
+    },
+    {
+      "id": "PC-EVT-004",
+      "field": "event_2_term",
+      "text": "Alanine aminotransferase increased",
+      "expectedOutcome": "no-match",
+      "expectedCategories": [],
+      "reason": "Only the first word is capitalised."
+    }
+  ]
+}

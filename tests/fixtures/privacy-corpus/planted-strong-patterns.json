@@ -1,0 +1,119 @@
+{
+  "group": "planted-strong-patterns",
+  "purpose": "true-positive",
+  "description": "Obviously fake identifier-like strings planted in each free-text field type. Each is expected to match a strong pattern, so the case is rejected (design 2.1).",
+  "items": [
+    {
+      "id": "PC-STR-001",
+      "field": "narrative",
+      "text": "contact demo.person@example.invalid",
+      "expectedOutcome": "strong",
+      "expectedCategories": ["email-like"],
+      "reason": "text@text.text shape."
+    },
+    {
+      "id": "PC-STR-002",
+      "field": "reporter_qualification",
+      "text": "+00 000 000 0000",
+      "expectedOutcome": "strong",
+      "expectedCategories": ["telephone-like"],
+      "reason": "Twelve digits separated by spaces, with a leading \"+\"."
+    },
+    {
+      "id": "PC-STR-003",
+      "field": "narrative",
+      "text": "DOB: 1900-01-01",
+      "expectedOutcome": "strong",
+      "expectedCategories": ["labelled-identifier"],
+      "reason": "The label \"DOB\" followed by a value containing digits."
+    },
+    {
+      "id": "PC-STR-004",
+      "field": "event_1_term",
+      "text": "Rash reported by 000-00-0000",
+      "expectedOutcome": "strong",
+      "expectedCategories": ["telephone-like", "national-id-like"],
+      "reason": "A 3-2-4 digit group; its nine digits also meet the telephone-like threshold."
+    },
+    {
+      "id": "PC-STR-005",
+      "field": "suspect_1_name",
+      "text": "Zentravir collected at 12 example road",
+      "expectedOutcome": "strong",
+      "expectedCategories": ["street-address-like"],
+      "reason": "A house number, one word, and the street-type word \"road\"."
+    },
+    {
+      "id": "PC-STR-006",
+      "field": "decision_rationale",
+      "text": "Patient MRN 0000000",
+      "expectedOutcome": "strong",
+      "expectedCategories": ["labelled-identifier"],
+      "reason": "The label \"MRN\" followed by a value containing digits."
+    },
+    {
+      "id": "PC-STR-007",
+      "field": "reviewer_identity",
+      "text": "Reviewer at reviewer.demo@example.invalid",
+      "expectedOutcome": "strong",
+      "expectedCategories": ["email-like"],
+      "reason": "text@text.text shape."
+    },
+    {
+      "id": "PC-STR-008",
+      "field": "case_file_name",
+      "text": "synthetic-cases-+00-000-000-0000.csv",
+      "expectedOutcome": "strong",
+      "expectedCategories": ["telephone-like"],
+      "reason": "Twelve digits separated by dashes."
+    },
+    {
+      "id": "PC-STR-009",
+      "field": "reviewer_comment",
+      "text": "Call back on 000.000.0000 if needed",
+      "expectedOutcome": "strong",
+      "expectedCategories": ["telephone-like"],
+      "reason": "Ten digits separated by dots."
+    },
+    {
+      "id": "PC-STR-010",
+      "field": "narrative",
+      "text": "Passport number X0000000 recorded in the notes",
+      "expectedOutcome": "strong",
+      "expectedCategories": ["labelled-identifier"],
+      "reason": "The label \"passport number\" followed by a value containing digits."
+    },
+    {
+      "id": "PC-STR-011",
+      "field": "narrative",
+      "text": "Date of birth 1900-01-01 noted",
+      "expectedOutcome": "strong",
+      "expectedCategories": ["labelled-identifier"],
+      "reason": "The label \"date of birth\" followed by a value containing digits."
+    },
+    {
+      "id": "PC-STR-012",
+      "field": "narrative",
+      "text": "Address 7 example lane on file",
+      "expectedOutcome": "strong",
+      "expectedCategories": ["street-address-like"],
+      "reason": "A house number, one word, and the street-type word \"lane\"."
+    },
+    {
+      "id": "PC-STR-013",
+      "field": "narrative",
+      "text": "Identifier 000000-0000 in source",
+      "expectedOutcome": "strong",
+      "expectedCategories": ["telephone-like", "national-id-like"],
+      "reason": "A 6-4 digit group; its ten digits also meet the telephone-like threshold."
+    },
+    {
+      "id": "PC-STR-014",
+      "field": "narrative",
+      "text": "Mrs Example, contact demo.person@example.invalid",
+      "expectedOutcome": "strong",
+      "expectedCategories": ["email-like", "personal-name-like"],
+      "reason": "An email-like string and an honorific name in the same value; the strong match rejects the case."
+    }
+  ]
+}

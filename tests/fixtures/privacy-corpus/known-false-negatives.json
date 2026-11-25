@@ -1,0 +1,103 @@
+{
+  "group": "known-false-negatives",
+  "purpose": "known-false-negative",
+  "description": "Obviously fake identifier-like strings that the patterns are expected to miss. Asserted as missed to make the gaps visible, not to approve them (design 2.1).",
+  "items": [
+    {
+      "id": "PC-KFN-001",
+      "field": "narrative",
+      "text": "demo dot person at example dot invalid",
+      "expectedOutcome": "no-match",
+      "expectedCategories": [],
+      "reason": "An email address spelled out in words has no \"@\"."
+    },
+    {
+      "id": "PC-KFN-002",
+      "field": "reporter_qualification",
+      "text": "zero zero zero one two three",
+      "expectedOutcome": "no-match",
+      "expectedCategories": [],
+      "reason": "A number spelled out in words has no digits."
+    },
+    {
+      "id": "PC-KFN-003",
+      "field": "narrative",
+      "text": "Maria Example reported the event",
+      "expectedOutcome": "no-match",
+      "expectedCategories": [],
+      "reason": "A name at the start of the value is not checked by the capitalised-pair rule."
+    },
+    {
+      "id": "PC-KFN-004",
+      "field": "narrative",
+      "text": "Rash resolved. Maria Example reported it.",
+      "expectedOutcome": "no-match",
+      "expectedCategories": [],
+      "reason": "A name at the start of a sentence is not checked by the capitalised-pair rule."
+    },
+    {
+      "id": "PC-KFN-005",
+      "field": "reviewer_comment",
+      "text": "Contact 000 000 00",
+      "expectedOutcome": "no-match",
+      "expectedCategories": [],
+      "reason": "Eight digits are below the nine-digit telephone-like threshold."
+    },
+    {
+      "id": "PC-KFN-006",
+      "field": "decision_rationale",
+      "text": "demo.person(at)example.invalid",
+      "expectedOutcome": "no-match",
+      "expectedCategories": [],
+      "reason": "An email address with \"(at)\" instead of \"@\"."
+    },
+    {
+      "id": "PC-KFN-007",
+      "field": "narrative",
+      "text": "Address: flat 3, example street",
+      "expectedOutcome": "no-match",
+      "expectedCategories": [],
+      "reason": "The comma after the house number breaks the street-address-like pattern."
+    },
+    {
+      "id": "PC-KFN-008",
+      "field": "narrative",
+      "text": "seen by maria example",
+      "expectedOutcome": "no-match",
+      "expectedCategories": [],
+      "reason": "A name written in lower case is not a capitalised word."
+    },
+    {
+      "id": "PC-KFN-009",
+      "field": "narrative",
+      "text": "Reported by Maria.",
+      "expectedOutcome": "no-match",
+      "expectedCategories": [],
+      "reason": "A single given name without an honorific is not checked."
+    },
+    {
+      "id": "PC-KFN-010",
+      "field": "narrative",
+      "text": "Born 1 January 1900",
+      "expectedOutcome": "no-match",
+      "expectedCategories": [],
+      "reason": "A birth date without a recognised label is not checked."
+    },
+    {
+      "id": "PC-KFN-011",
+      "field": "case_file_name",
+      "text": "maria-example-cases.csv",
+      "expectedOutcome": "no-match",
+      "expectedCategories": [],
+      "reason": "A name in lower case joined by hyphens is not checked."
+    },
+    {
+      "id": "PC-KFN-012",
+      "field": "reviewer_identity",
+      "text": "Reviewer Maria",
+      "expectedOutcome": "no-match",
+      "expectedCategories": [],
+      "reason": "A capitalised pair at the start of the value is not checked."
+    }
+  ]
+}
