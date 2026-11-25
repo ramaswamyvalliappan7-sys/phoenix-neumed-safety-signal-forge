@@ -100,6 +100,15 @@ export type SignalId =
   | 'otherDates'
   | 'reporterContext'
   | 'narrative';
+// Signal_Outcomes (design 5.3 and 5.7; task 6.1)
+export type SignalOutcome =
+  | 'Exact_Match'
+  | 'Approximate_Match'
+  | 'Conflict'
+  | 'No_Match'
+  | 'Missing'
+  | 'Unknown_Stated'
+  | 'Not_Comparable';
 
 // Screening_Configuration (design 6; task 5.1). Every value in a configuration is
 // an unvalidated demonstration default for scientific-lead review (design 5.5 and 14).
