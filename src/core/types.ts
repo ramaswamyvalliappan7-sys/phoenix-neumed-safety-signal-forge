@@ -5,6 +5,8 @@
 // through the injected IdGenerator, Clock, and Hasher interfaces declared here
 // (design, Layers; INT-3.11, ADS-1.2).
 
+import type { PrivacyMatch } from './privacy/screen.ts';
+
 // ---------------------------------------------------------------------------
 // Section 1. Identifiers and injected services
 // ---------------------------------------------------------------------------
@@ -37,7 +39,7 @@ export interface Hasher {
 // Severity, PrivacyMatch, SignalId, AbsentReason, CandidatePair, Disposition,
 // DecisionEntry, ScreeningConfig, ImportBatch, ImportReport, ValidationRun,
 // ReviewerComment, ScreeningRun, StoredCandidatePair, or WriterCoordinator
-// (CaseDraft, MapRowResult, FindingDraft, ValidationConfig, SignalInput,
+// (ValidationConfig, SignalInput,
 // RetentionReason, CandidateFilter, CandidatePairSnapshot, DispositionForm,
 // WriteResult, BackupFile) are added by the tasks that implement those sections.
 // ---------------------------------------------------------------------------
@@ -62,6 +64,9 @@ export type StructuralReason =
   | 'missing-required-header'
   | 'unrecognised-header'
   | 'duplicated-header';
+// CaseDraft, MapRowResult, and FindingDraft are declared below with the data
+// models they refer to (task 3.2).
+
 export interface IntakeLimits {
   maxBytes: number;
   maxRows: number;
@@ -134,3 +139,83 @@ export interface RestorePlan {
   startRevision: number;
   adds: { store: StoreName; items: unknown[] }[];
 }
+
+// ---------------------------------------------------------------------------
+// Data models used by intake (design, "Data Models"; task 3.2)
+// ---------------------------------------------------------------------------
+
+/**
+ * One Source_Data value exactly as screened (INT-3.4 to INT-3.6).
+ * - blank: the value has no content (empty or only spaces); `text` is kept as given.
+ * - explicitUnknown: the trimmed value is "unknown", "not reported", or "not known",
+ *   ignoring letter case; `text` keeps the original wording.
+ * - redacted: the privacy screener replaced the value; `text` is "[REDACTED]".
+ */
+export interface SourceValue {
+  text: string;
+  blank: boolean;
+  explicitUnknown: boolean;
+  redacted: boolean;
+}
+
+/** A Normalized_Value, kept apart from its Source_Data value (INT-3.5, INT-3.7). */
+export interface Normalization {
+  field: string;
+  sourceText: string;
+  normalized: string | number;
+  method: string;
+}
+
+export interface StoredCase {
+  recordId: RecordId;
+  caseReference: SourceValue;
+  batchId?: BatchId; // absent only for legacy records -> "Batch unknown"
+  importedAt?: IsoUtc;
+  rowNumber: number;
+  source: {
+    // Source_Data, exactly as screened
+    receiptDate: SourceValue;
+    reportType: SourceValue;
+    seriousness: SourceValue;
+    patient: { age: SourceValue; ageUnit: SourceValue; sex: SourceValue; weightKg: SourceValue };
+    reporter: { qualification: SourceValue; country: SourceValue };
+    suspects: {
+      name: SourceValue;
+      dose: SourceValue;
+      doseUnit: SourceValue;
+      route: SourceValue;
+      startDate: SourceValue;
+      stopDate: SourceValue;
+    }[];
+    events: { term: SourceValue; onsetDate: SourceValue }[];
+    concomitants: { name: SourceValue }[];
+    labs: { test: SourceValue; result: SourceValue; unit: SourceValue; date: SourceValue }[];
+    outcome: SourceValue;
+    narrative: SourceValue;
+  };
+  normalizations: Normalization[]; // kept apart from source (INT-3.5, INT-3.7)
+}
+
+export type Severity = 'Error' | 'Warning' | 'Information';
+
+export interface Finding {
+  findingId: string;
+  validationRunId: ValidationRunId | null; // null for import-time privacy/duplicate-reference findings
+  recordId: RecordId | null;
+  rowNumber: number | null;
+  caseReference: string | null;
+  ruleId: string;
+  severity: Severity;
+  field: string;
+  message: string;
+  source: 'Rule output';
+}
+
+export type CaseDraft = Omit<StoredCase, 'recordId' | 'batchId' | 'importedAt' | 'normalizations'>;
+
+export type MapRowResult =
+  | { kind: 'case'; draft: CaseDraft }
+  | { kind: 'row-error'; error: RowError }
+  | { kind: 'privacy-rejected'; rowNumber: number; matches: PrivacyMatch[] };
+
+export type FindingDraft = Omit<Finding, 'findingId' | 'validationRunId'>;
