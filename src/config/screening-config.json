@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "label": "Demonstration defaults 1 (unvalidated)",
+  "signals": {
+    "caseReference": { "weight": 10 },
+    "ageGroup": { "weight": 10, "approximateCredit": 0.5, "conflictPenalty": 10 },
+    "sex": { "weight": 10, "conflictPenalty": 15 },
+    "suspectProducts": { "weight": 20, "approximateCredit": 0.6, "approximateThreshold": 0.85 },
+    "eventTerms": { "weight": 20, "approximateCredit": 0.6, "approximateThreshold": 0.85 },
+    "onsetDate": {
+      "weight": 12,
+      "approximateCredit": 0.6,
+      "toleranceDays": 3,
+      "conflictPenalty": 5,
+      "conflictDays": 180
+    },
+    "otherDates": { "weight": 6, "approximateCredit": 0.6, "toleranceDays": 3 },
+    "reporterContext": { "weight": 6 },
+    "narrative": { "weight": 6, "approximateCredit": 0.6 }
+  },
+  "adjacentAgeGroups": "approximate",
+  "ageGroups": [
+    { "id": "age-0-2", "label": "0 to <2 years", "minYears": 0, "maxYearsExclusive": 2 },
+    { "id": "age-2-12", "label": "2 to <12 years", "minYears": 2, "maxYearsExclusive": 12 },
+    { "id": "age-12-18", "label": "12 to <18 years", "minYears": 12, "maxYearsExclusive": 18 },
+    { "id": "age-18-45", "label": "18 to <45 years", "minYears": 18, "maxYearsExclusive": 45 },
+    { "id": "age-45-65", "label": "45 to <65 years", "minYears": 45, "maxYearsExclusive": 65 },
+    { "id": "age-65-plus", "label": "65 years and over", "minYears": 65, "maxYearsExclusive": null }
+  ],
+  "narrativeThreshold": 0.5,
+  "bands": [
+    { "id": "lower", "label": "Lower similarity", "minScore": 0 },
+    { "id": "moderate", "label": "Moderate similarity", "minScore": 40 },
+    { "id": "higher", "label": "Higher similarity", "minScore": 65 }
+  ],
+  "reportingThreshold": 40,
+  "criticalConflictRules": [
+    { "signal": "sex", "capBand": "moderate" },
+    { "signal": "ageGroup", "capBand": "moderate" }
+  ],
+  "minEvidenceCoverage": 50,
+  "recordLimit": 500
+}

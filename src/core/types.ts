@@ -36,8 +36,8 @@ export interface Hasher {
 //
 // Only the supporting types whose shapes do not depend on types from later
 // design sections are declared here. Types that refer to StoredCase, Finding,
-// Severity, PrivacyMatch, SignalId, AbsentReason, CandidatePair, Disposition,
-// DecisionEntry, ScreeningConfig, ImportBatch, ImportReport, ValidationRun,
+// Severity, PrivacyMatch, AbsentReason, CandidatePair, Disposition,
+// DecisionEntry, ImportBatch, ImportReport, ValidationRun,
 // ReviewerComment, ScreeningRun, StoredCandidatePair, or WriterCoordinator
 // (ValidationConfig, SignalInput,
 // RetentionReason, CandidateFilter, CandidatePairSnapshot, DispositionForm,
@@ -87,6 +87,49 @@ export interface NormalizedDate {
   earliest: number;
   latest: number;
   text: string;
+}
+
+// Comparison signals (design 5.1 and 5.7; task 5.1)
+export type SignalId =
+  | 'caseReference'
+  | 'ageGroup'
+  | 'sex'
+  | 'suspectProducts'
+  | 'eventTerms'
+  | 'onsetDate'
+  | 'otherDates'
+  | 'reporterContext'
+  | 'narrative';
+
+// Screening_Configuration (design 6; task 5.1). Every value in a configuration is
+// an unvalidated demonstration default for scientific-lead review (design 5.5 and 14).
+export interface CriticalConflictRule {
+  signal: 'sex' | 'ageGroup' | 'onsetDate';
+  capBand: BandId;
+}
+
+export interface ScreeningConfig {
+  schemaVersion: 1;
+  label: string; // e.g. "Demonstration defaults 1 (unvalidated)"
+  signals: Record<
+    SignalId,
+    {
+      weight: number;
+      approximateCredit?: number;
+      approximateThreshold?: number;
+      conflictPenalty?: number;
+      toleranceDays?: number;
+      conflictDays?: number | null;
+    }
+  >;
+  adjacentAgeGroups: 'approximate' | 'no_match';
+  ageGroups: { id: string; label: string; minYears: number; maxYearsExclusive: number | null }[];
+  narrativeThreshold: number;
+  bands: { id: BandId; label: string; minScore: number }[];
+  reportingThreshold: number;
+  criticalConflictRules: CriticalConflictRule[];
+  minEvidenceCoverage: number;
+  recordLimit: number;
 }
 
 // Writes (design 8)
