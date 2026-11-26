@@ -150,6 +150,68 @@ export interface ComparableRecord {
   batchId: BatchId | null;
   signals: Record<SignalId, SignalInput>;
 }
+// Signal results (design 5.7; task 6.3). Rule output of comparePair. A result says
+// only how two Comparison_Values compare under the configured, unvalidated rules;
+// it is not a finding that two records describe the same case or the same patient.
+/** One list item and its counterpart, if any (design 5.3, list pairing; ADS-3.8). */
+export interface ItemPairing {
+  a?: string; // Comparison_Value of the item of the record with the lower Record_ID
+  b?: string; // Comparison_Value of the item of the record with the higher Record_ID
+  outcome: 'exact' | 'approximate' | 'no-counterpart';
+  similarity?: number; // Levenshtein similarity; 1 for exact pairings
+  // Added during task 6.3 for item-level provenance in the Comparison_View:
+  fieldA?: string; // column of the item, for example "suspect_2_name"
+  fieldB?: string;
+  sourceA?: string; // Source_Data text of the item
+  sourceB?: string;
+}
+/**
+ * Item counts of a list signal (suspectProducts, eventTerms) or of the onset-date
+ * positions. Added during task 6.3. "Excluded" positions are stated but unusable
+ * (stated as unknown, redacted, or not readable); blank positions are ignored
+ * (design 5.3). Excluded positions are left out of the list-credit denominator
+ * (scientific-lead interpretation, task 6.3), which does not make the evidence
+ * complete: they stay visible in sourceFieldsA and sourceFieldsB with their reasons.
+ */
+export interface ItemCounts {
+  usableA: number;
+  usableB: number;
+  excludedA: number;
+  excludedB: number;
+  exact: number;
+  approximate: number;
+  unmatchedA: number;
+  unmatchedB: number;
+}
+export interface SignalResult {
+  signal: SignalId;
+  outcome: SignalOutcome;
+  credit: number; // 0 to 1; 0 for Conflict, No_Match, and every absent outcome
+  absentReason?: AbsentReason;
+  method:
+    | 'exact'
+    | 'levenshtein'
+    | 'jaccard'
+    | 'date-tolerance'
+    | 'age-group'
+    | 'controlled-value'
+    | 'composite';
+  sourceA: string; // record with the lower Record_ID (inputs are ordered first)
+  sourceB: string;
+  comparisonA: string;
+  comparisonB: string;
+  items?: ItemPairing[];
+  subResults?: SignalResult[];
+  // Added during task 6.3:
+  field?: string; // sub-attribute column of a composite sub-result, for example "receipt_date"
+  similarity?: number; // narrative Jaccard overlap, when both narratives are stated
+  sourceFieldsA: SourceFieldInput[]; // every source field or position used, with its state
+  sourceFieldsB: SourceFieldInput[];
+  itemCounts?: ItemCounts; // suspectProducts, eventTerms, onsetDate
+  // Lists and onsetDate: a stated position was excluded on either side. Composites: a
+  // sub-attribute was left out (blank, unknown, redacted, unreadable, or not resolvable).
+  incompleteEvidence?: boolean;
+}
 // Screening_Configuration (design 6; task 5.1). Every value in a configuration is
 // an unvalidated demonstration default for scientific-lead review (design 5.5 and 14).
 export interface CriticalConflictRule {
