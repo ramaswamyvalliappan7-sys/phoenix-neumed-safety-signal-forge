@@ -40,7 +40,7 @@ export interface Hasher {
 // DecisionEntry, ImportBatch, ImportReport, ValidationRun,
 // ReviewerComment, ScreeningRun, StoredCandidatePair, or WriterCoordinator
 // (ValidationConfig, SignalInput,
-// RetentionReason, CandidateFilter, CandidatePairSnapshot, DispositionForm,
+// RetentionReason (added by task 6.4), CandidateFilter, CandidatePairSnapshot, DispositionForm,
 // WriteResult, BackupFile) are added by the tasks that implement those sections.
 // ---------------------------------------------------------------------------
 
@@ -211,6 +211,32 @@ export interface SignalResult {
   // Lists and onsetDate: a stated position was excluded on either side. Composites: a
   // sub-attribute was left out (blank, unknown, redacted, unreadable, or not resolvable).
   incompleteEvidence?: boolean;
+}
+// Scores (design 5.4 and 5.7; task 6.4). Rule output of scoreOutcomes: heuristic
+// demonstration scores from unvalidated weights and penalties. A score is not a
+// probability that two records describe the same case or patient, and a score of 100
+// does not show that the underlying case information is identical or complete.
+export interface ScoreBreakdown {
+  contributionsTenths: Record<SignalId, number>; // Field_Contributions, integer tenths of a point
+  similarityTenths: number; // Similarity_Score, integer tenths, 0 to 1000
+  prePenaltyTenths: number; // Pre_Penalty_Score, integer tenths, 0 to 1000
+  // Evidence_Coverage (design 5.4): sum of the weights of signals whose outcome is
+  // Exact_Match, Approximate_Match, Conflict, or No_Match. It counts compared signals
+  // only; it does not measure how complete the underlying source fields are (a list or
+  // composite signal can be compared while some of its items are unavailable, see
+  // SignalResult.incompleteEvidence).
+  coverage: number;
+  // Added during task 6.4: Limited_Information_Flag (design 5.4; ADS-5.11),
+  // coverage < minEvidenceCoverage.
+  limitedInformation: boolean;
+}
+// Retention_Reason of a pair listed under Conflict_Retention (design 1a and 5.4; task 6.4).
+export interface RetentionReason {
+  prePenaltyTenths: number;
+  reportingThreshold: number;
+  similarityTenths: number;
+  conflicts: { signal: SignalId; penaltyPoints: number }[];
+  text: string; // fixed-template sentence, design 5.4
 }
 // Screening_Configuration (design 6; task 5.1). Every value in a configuration is
 // an unvalidated demonstration default for scientific-lead review (design 5.5 and 14).
