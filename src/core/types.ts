@@ -40,7 +40,7 @@ export interface Hasher {
 // DecisionEntry, ImportBatch, ImportReport, ValidationRun,
 // ReviewerComment, ScreeningRun, StoredCandidatePair, or WriterCoordinator
 // (ValidationConfig, SignalInput,
-// RetentionReason (added by task 6.4), CandidateFilter, CandidatePairSnapshot, DispositionForm,
+// RetentionReason (added by task 6.4), CandidatePair (added by task 6.5), CandidateFilter, CandidatePairSnapshot, DispositionForm,
 // WriteResult, BackupFile) are added by the tasks that implement those sections.
 // ---------------------------------------------------------------------------
 
@@ -269,6 +269,48 @@ export interface ScreeningConfig {
   recordLimit: number;
 }
 
+// Candidate pairs and Pair_Explanations (design 5.7 and 5.9; task 6.5). Declared here so
+// that explainPair can take Omit<CandidatePair, 'explanation'> as documented; building
+// candidate pairs for a Screening_Run belongs to later tasks. A Candidate_Pair is rule
+// output: it is not a finding that two records describe the same case or patient.
+export interface CandidatePair {
+  runId: ScreeningRunId;
+  pairKey: PairKey;
+  lowerId: RecordId;
+  higherId: RecordId;
+  relationship: PairRelationship;
+  signals: SignalResult[];
+  score: ScoreBreakdown;
+  band: BandId;
+  uncappedBand: BandId;
+  appliedCaps: CriticalConflictRule[];
+  limitedInformation: boolean;
+  listed: boolean;
+  conflictRetention: boolean;
+  sharedReference: boolean;
+  retentionReason?: RetentionReason;
+  explanation: PairExplanation;
+  configurationVersion: ConfigurationVersion;
+  screenerVersion: string;
+  normalizationVersion: string;
+  runFinishedAt: IsoUtc; // copied from the Screening_Run for freshness display (design 5.12)
+}
+/** One line of a Pair_Explanation: one signal, its outcome, its Field_Contribution in points. */
+export interface ExplanationLine {
+  signal: SignalId;
+  outcome: SignalOutcome;
+  points: number; // Field_Contribution in points (tenths / 10); never -0
+  text: string; // fixed-template sentence; contains no Source_Data
+}
+export interface PairExplanation {
+  label: 'Rule output';
+  supporting: ExplanationLine[]; // Exact_Match, Approximate_Match
+  conflicting: { conflicts: ExplanationLine[]; differences: ExplanationLine[] }; // Conflict | No_Match
+  notCompared: ExplanationLine[]; // Missing, Unknown_Stated, Not_Comparable
+  notes: string[]; // fixed caveats (shared reference, missing information, heuristic score)
+  retention?: RetentionReason;
+  caps: CriticalConflictRule[];
+}
 // Writes (design 8)
 export type WriteKind =
   | 'import'

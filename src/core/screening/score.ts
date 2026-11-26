@@ -200,8 +200,11 @@ export interface ListingDecision {
   retentionReason?: RetentionReason; // present exactly when conflictRetention is true
 }
 
-/** 748 -> "74.8", 400 -> "40", -150 -> "\u221215" (minus sign), 0 -> "0". */
-function pointsText(tenths: number): string {
+/**
+ * Points text from integer tenths: 748 -> "74.8", 400 -> "40", -150 -> "\u221215" (minus sign),
+ * 0 -> "0". Also used by explainPair (task 6.5).
+ */
+export function pointsText(tenths: number): string {
   const abs = Math.abs(tenths);
   const whole = Math.floor(abs / 10);
   const rest = abs % 10;
