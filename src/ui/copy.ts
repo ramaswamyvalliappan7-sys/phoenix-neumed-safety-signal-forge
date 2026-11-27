@@ -58,4 +58,9 @@ export const copy = {
 
   // Heuristic score label (ADS-8.9, ADS-5.13).
   labelHeuristicSimilarityScore: 'Heuristic similarity score (not a probability)',
+  // Shown when another tab opens a newer schema version (design, "Schema versioning and
+  // migration"; ADS-15.11). The storage connection closes itself (task 8.1); the notice is
+  // shown by task 18.2.
+  versionChangeNotice:
+    'A newer version of the application was opened in another tab. Reload this tab.',
 } as const;

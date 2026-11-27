@@ -526,3 +526,98 @@ export interface ValidationConfig {
   severities: Record<string, Severity>;
   minimumInformationProfile: string[]; // field names checked by MIP-* rules
 }
+
+// ---------------------------------------------------------------------------
+// Stored main records (design, "Data Models"; task 8.1). These are the record
+// shapes kept in the IndexedDB stores of src/storage. Every one is written once
+// with IndexedDB add() and never overwritten or deleted (ADS-20.11).
+// ---------------------------------------------------------------------------
+
+/** One Import_Batch: the cases stored by one accepted Case_File import. */
+export interface ImportBatch {
+  batchId: BatchId;
+  fileName: string; // screened; "[REDACTED]" if flagged
+  importedAt: IsoUtc;
+  storedCaseCount: number;
+  importReportId: string;
+}
+
+/** The sanitized Import_Report of one import attempt (INT-1.5, INT-1.9). */
+export interface ImportReport {
+  reportId: string;
+  createdAt: IsoUtc;
+  fileName: string;
+  batchId: BatchId | null;
+  referenceDate: IsoDate;
+  severityConfigurationId: SeverityConfigurationId;
+  severityConfiguration: Record<string, Severity>;
+  structuralRejections: { reason: StructuralReason; message: string }[]; // separate from findings (INT-1.5)
+  counts: {
+    rowsRead: number;
+    casesStored: number;
+    casesRejected: number;
+    rowsUnparseable: number;
+    findingsBySeverity: Record<Severity, number>;
+  };
+  rowFindings: Finding[]; // privacy findings carry field, row or reference, category, and a mask only
+  notice: string;
+}
+
+/** A Reviewer_Comment: free text by a person, kept apart from Review_Dispositions (INT-3.10). */
+export interface ReviewerComment {
+  commentId: CommentId;
+  recordId: RecordId;
+  reviewerName: string;
+  roleLabel: string;
+  text: string;
+  redacted: boolean;
+  recordedAt: IsoUtc;
+  label: 'Human comment';
+}
+
+/** One validation run: the Reference_Date and Severity_Configuration it used. */
+export interface ValidationRun {
+  validationRunId: ValidationRunId;
+  createdAt: IsoUtc;
+  referenceDate: IsoDate;
+  severityConfigurationId: SeverityConfigurationId;
+  severityConfiguration: Record<string, Severity>;
+  recordIds: RecordId[];
+}
+
+/** One completed Screening_Run; stored only when pairsCompared === expectedPairs (design 5.10). */
+export interface ScreeningRun {
+  screeningRunId: ScreeningRunId;
+  scopeKind: ScreeningScope['kind'];
+  batchId?: BatchId;
+  recordIdsScreened: RecordId[];
+  newRecordIds?: RecordId[]; // newRecordIds only for scopeKind 'batch'
+  pairsCompared: number;
+  expectedPairs: number;
+  candidateCount: number;
+  startedAt: IsoUtc;
+  finishedAt: IsoUtc;
+  configurationVersion: ConfigurationVersion;
+  screenerVersion: string;
+  normalizationVersion: string;
+}
+
+/**
+ * A stored Candidate_Pair. `kind` tells a pair kept by the run ('candidate') from a copy
+ * stored because the Pair_Key already has Decision_Entries ('decision-snapshot').
+ * Both are rule output of one Screening_Run and are identified by [runId, pairKey];
+ * a snapshot is a new item, never an overwrite of an earlier stored pair.
+ */
+export type StoredCandidatePair = CandidatePair & { kind: 'candidate' | 'decision-snapshot' };
+
+/**
+ * A stored Screening_Configuration (scientific lead decision Q7 of task 8.1). The
+ * `screeningConfigs` store uses the key path `configurationVersion`, which is not a field
+ * of ScreeningConfig, so the configuration is kept unchanged inside an envelope next to
+ * its Configuration_Version. The version identifies the settings only; it is not an
+ * approval, and the settings remain unvalidated demonstration defaults.
+ */
+export interface StoredScreeningConfig {
+  configurationVersion: ConfigurationVersion;
+  config: ScreeningConfig;
+}
