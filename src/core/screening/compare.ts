@@ -39,7 +39,19 @@
 // - Composite sub-attributes (reporter qualification and country) that differ give
 //   No_Match, not Conflict, because a composite signal never gives a Conflict
 //   (design 5.1 and 5.3).
-import { matchNarratives, matchTextItems, normalizeForComparison } from '../text/index.ts';
+//
+// Shared rules (task 6.7): the outcome, credit, and absent reason of every signal are
+// decided by one set of rule functions (the "...Decision" functions below). comparePair
+// wraps each decision with display detail (source texts, Comparison_Values, item
+// pairings, sub-results); decideSignals returns the decisions alone for scorePairFast.
+// Both paths therefore apply the same rules with the same arithmetic.
+import { SIGNAL_IDS } from '../config/index.ts';
+import {
+  matchNarratives,
+  matchTextItems,
+  normalizeForComparison,
+  type TextMatch,
+} from '../text/index.ts';
 import type {
   AbsentReason,
   ComparableRecord,
@@ -147,13 +159,33 @@ function result(
   return out;
 }
 
-function absentResult(
+/**
+ * The scoring part of one signal or sub-attribute comparison (task 6.7): its
+ * Signal_Outcome, its credit (0 to 1, full precision), and its absent reason (set for
+ * Missing, Unknown_Stated, and Not_Comparable). Rule output only.
+ */
+export interface SignalDecision {
+  outcome: SignalOutcome;
+  credit: number;
+  reason: AbsentReason | null;
+}
+
+function absentDecision(reason: AbsentReason): SignalDecision {
+  return { outcome: ABSENT_OUTCOME[reason], credit: 0, reason };
+}
+
+function statedDecision(outcome: SignalOutcome, credit: number): SignalDecision {
+  return { outcome, credit, reason: null };
+}
+
+/** A SignalResult from a decision; the same object shape as before task 6.7. */
+function fromDecision(
   signal: SignalId,
   method: Method,
-  reason: AbsentReason,
+  decision: SignalDecision,
   sides: Sides,
 ): SignalResult {
-  return result(signal, method, ABSENT_OUTCOME[reason], 0, sides, reason);
+  return result(signal, method, decision.outcome, decision.credit, sides, decision.reason);
 }
 
 // ---------------------------------------------------------------------------
@@ -252,6 +284,14 @@ function compareOnset(a: SignalInput, b: SignalInput, cfg: ScreeningConfig): Sig
     itemCounts: counts,
     incompleteEvidence: counts.excludedA > 0 || counts.excludedB > 0,
   };
+  return {
+    ...fromDecision('onsetDate', 'date-tolerance', onsetDecision(a, b, cfg), sides),
+    ...extra,
+  };
+}
+
+/** Onset date (earliest readable onset date of each record; task 6.2 and 6.3). */
+function onsetDecision(a: SignalInput, b: SignalInput, cfg: ScreeningConfig): SignalDecision {
   const dateA = a.dates?.[0];
   const dateB = b.dates?.[0];
   const reason = strongest([
@@ -259,15 +299,11 @@ function compareOnset(a: SignalInput, b: SignalInput, cfg: ScreeningConfig): Sig
     b.absent ?? (dateB === undefined ? 'not-comparable' : null),
   ]);
   if (reason !== null || dateA === undefined || dateB === undefined) {
-    return {
-      ...absentResult('onsetDate', 'date-tolerance', reason ?? 'not-comparable', sides),
-      ...extra,
-    };
+    return absentDecision(reason ?? 'not-comparable');
   }
   const outcome = compareDateValues(dateA, dateB, dateRuleOf(cfg, 'onsetDate'));
   const credit = dateCredit(outcome, setting(cfg, 'onsetDate', 'approximateCredit'));
-  const absent = outcome === 'Not_Comparable' ? 'not-comparable' : null;
-  return { ...result('onsetDate', 'date-tolerance', outcome, credit, sides, absent), ...extra };
+  return { outcome, credit, reason: outcome === 'Not_Comparable' ? 'not-comparable' : null };
 }
 
 // ---------------------------------------------------------------------------
@@ -285,13 +321,69 @@ function codeUnitOrder(x: string, y: string): number {
 }
 
 /** Item indices in sorted Comparison_Value order, then by position. */
-function sortedIndices(items: readonly ListItem[]): number[] {
-  return items
+function sortedIndices(values: readonly string[]): number[] {
+  return values
     .map((_, index) => index)
-    .sort(
-      (i, j) =>
-        codeUnitOrder(items[i]?.comparisonValue ?? '', items[j]?.comparisonValue ?? '') || i - j,
-    );
+    .sort((i, j) => codeUnitOrder(values[i] ?? '', values[j] ?? '') || i - j);
+}
+
+/** Item positions paired by pairIndices. */
+interface IndexPairing {
+  exact: [number, number][];
+  approximate: { i: number; j: number; similarity: number }[];
+  orderA: number[];
+  orderB: number[];
+  usedA: Set<number>;
+  usedB: Set<number>;
+}
+
+/**
+ * The one-to-one pairing algorithm of design 5.3 on Comparison_Values, by position.
+ * Shared by pairListItems (detailed path) and the list decision of scorePairFast
+ * (task 6.7), so both paths pair items identically.
+ */
+function pairIndices(a: readonly string[], b: readonly string[], threshold: number): IndexPairing {
+  const usedA = new Set<number>();
+  const usedB = new Set<number>();
+  const orderA = sortedIndices(a);
+  const orderB = sortedIndices(b);
+  const exact: [number, number][] = [];
+
+  for (const i of orderA) {
+    const valueA = a[i];
+    const j = orderB.find((k) => !usedB.has(k) && b[k] === valueA);
+    if (valueA === undefined || j === undefined) continue;
+    usedA.add(i);
+    usedB.add(j);
+    exact.push([i, j]);
+  }
+
+  const candidates: { i: number; j: number; similarity: number }[] = [];
+  for (const i of orderA) {
+    if (usedA.has(i)) continue;
+    for (const j of orderB) {
+      if (usedB.has(j)) continue;
+      const match = matchTextItems(a[i] ?? '', b[j] ?? '', threshold);
+      if (match.outcome === 'Approximate_Match')
+        candidates.push({ i, j, similarity: match.similarity });
+    }
+  }
+  candidates.sort(
+    (x, y) =>
+      y.similarity - x.similarity ||
+      codeUnitOrder(a[x.i] ?? '', a[y.i] ?? '') ||
+      codeUnitOrder(b[x.j] ?? '', b[y.j] ?? '') ||
+      x.i - y.i ||
+      x.j - y.j,
+  );
+  const approximate: { i: number; j: number; similarity: number }[] = [];
+  for (const candidate of candidates) {
+    if (usedA.has(candidate.i) || usedB.has(candidate.j)) continue;
+    usedA.add(candidate.i);
+    usedB.add(candidate.j);
+    approximate.push(candidate);
+  }
+  return { exact, approximate, orderA, orderB, usedA, usedB };
 }
 
 function pairing(
@@ -329,55 +421,38 @@ export function pairListItems(
   b: readonly ListItem[],
   threshold: number,
 ): ItemPairing[] {
-  const usedA = new Set<number>();
-  const usedB = new Set<number>();
-  const pairings: ItemPairing[] = [];
-  const orderA = sortedIndices(a);
-  const orderB = sortedIndices(b);
-
-  for (const i of orderA) {
-    const itemA = a[i];
-    const j = orderB.find((k) => !usedB.has(k) && b[k]?.comparisonValue === itemA?.comparisonValue);
-    if (itemA === undefined || j === undefined) continue;
-    usedA.add(i);
-    usedB.add(j);
-    pairings.push(pairing('exact', itemA, b[j], 1));
-  }
-
-  const candidates: { i: number; j: number; similarity: number }[] = [];
-  for (const i of orderA) {
-    if (usedA.has(i)) continue;
-    for (const j of orderB) {
-      if (usedB.has(j)) continue;
-      const match = matchTextItems(
-        a[i]?.comparisonValue ?? '',
-        b[j]?.comparisonValue ?? '',
-        threshold,
-      );
-      if (match.outcome === 'Approximate_Match')
-        candidates.push({ i, j, similarity: match.similarity });
-    }
-  }
-  candidates.sort(
-    (x, y) =>
-      y.similarity - x.similarity ||
-      codeUnitOrder(a[x.i]?.comparisonValue ?? '', a[y.i]?.comparisonValue ?? '') ||
-      codeUnitOrder(b[x.j]?.comparisonValue ?? '', b[y.j]?.comparisonValue ?? '') ||
-      x.i - y.i ||
-      x.j - y.j,
+  const matched = pairIndices(
+    a.map((item) => item.comparisonValue),
+    b.map((item) => item.comparisonValue),
+    threshold,
   );
-  for (const candidate of candidates) {
-    if (usedA.has(candidate.i) || usedB.has(candidate.j)) continue;
-    usedA.add(candidate.i);
-    usedB.add(candidate.j);
-    pairings.push(pairing('approximate', a[candidate.i], b[candidate.j], candidate.similarity));
+  const pairings: ItemPairing[] = [];
+  for (const [i, j] of matched.exact) pairings.push(pairing('exact', a[i], b[j], 1));
+  for (const { i, j, similarity } of matched.approximate) {
+    pairings.push(pairing('approximate', a[i], b[j], similarity));
   }
-
-  for (const i of orderA)
-    if (!usedA.has(i)) pairings.push(pairing('no-counterpart', a[i], undefined));
-  for (const j of orderB)
-    if (!usedB.has(j)) pairings.push(pairing('no-counterpart', undefined, b[j]));
+  for (const i of matched.orderA)
+    if (!matched.usedA.has(i)) pairings.push(pairing('no-counterpart', a[i], undefined));
+  for (const j of matched.orderB)
+    if (!matched.usedB.has(j)) pairings.push(pairing('no-counterpart', undefined, b[j]));
   return pairings;
+}
+
+/**
+ * List credit from pairing counts (design 5.3): (exact + approximateCredit ×
+ * approximate) ÷ max(usableA, usableB); 0 when either list has no usable item. The
+ * credit is kept at full precision; it is never rounded before scoring.
+ */
+export function listCreditFromCounts(
+  exact: number,
+  approximate: number,
+  usableA: number,
+  usableB: number,
+  approximateCredit: number,
+): number {
+  const denominator = Math.max(usableA, usableB);
+  if (usableA === 0 || usableB === 0 || denominator === 0) return 0;
+  return (exact + approximateCredit * approximate) / denominator;
 }
 
 /**
@@ -390,11 +465,9 @@ export function listCredit(
   usableB: number,
   approximateCredit: number,
 ): number {
-  const denominator = Math.max(usableA, usableB);
-  if (usableA === 0 || usableB === 0 || denominator === 0) return 0;
   const exact = pairings.filter((p) => p.outcome === 'exact').length;
   const approximate = pairings.filter((p) => p.outcome === 'approximate').length;
-  return (exact + approximateCredit * approximate) / denominator;
+  return listCreditFromCounts(exact, approximate, usableA, usableB, approximateCredit);
 }
 
 function usableItems(signal: SignalInput): ListItem[] {
@@ -407,6 +480,70 @@ function usableItems(signal: SignalInput): ListItem[] {
     }));
 }
 
+function usableValues(signal: SignalInput): string[] {
+  const values: string[] = [];
+  for (const field of signal.sourceFields) {
+    if (field.absent === null) values.push(field.comparisonValue);
+  }
+  return values;
+}
+
+/** Absent reason of a list signal: a list with no usable item is blank (design 5.3). */
+function listReason(
+  a: SignalInput,
+  b: SignalInput,
+  usableA: number,
+  usableB: number,
+): AbsentReason | null {
+  return strongest([
+    a.absent ?? (usableA === 0 ? 'blank' : null),
+    b.absent ?? (usableB === 0 ? 'blank' : null),
+  ]);
+}
+
+/** Outcome and credit of a compared list from its pairing counts. */
+function listCountsDecision(
+  id: 'suspectProducts' | 'eventTerms',
+  exact: number,
+  approximate: number,
+  usableA: number,
+  usableB: number,
+  cfg: ScreeningConfig,
+): SignalDecision {
+  const credit = listCreditFromCounts(
+    exact,
+    approximate,
+    usableA,
+    usableB,
+    setting(cfg, id, 'approximateCredit'),
+  );
+  const outcome: SignalOutcome =
+    credit >= 1 ? 'Exact_Match' : credit > 0 ? 'Approximate_Match' : 'No_Match';
+  return statedDecision(outcome, outcome === 'Exact_Match' ? 1 : credit);
+}
+
+/** List decision without item display detail (scorePairFast). */
+function listDecision(
+  id: 'suspectProducts' | 'eventTerms',
+  a: SignalInput,
+  b: SignalInput,
+  cfg: ScreeningConfig,
+): SignalDecision {
+  const valuesA = usableValues(a);
+  const valuesB = usableValues(b);
+  const reason = listReason(a, b, valuesA.length, valuesB.length);
+  if (reason !== null) return absentDecision(reason);
+  const matched = pairIndices(valuesA, valuesB, setting(cfg, id, 'approximateThreshold'));
+  return listCountsDecision(
+    id,
+    matched.exact.length,
+    matched.approximate.length,
+    valuesA.length,
+    valuesB.length,
+    cfg,
+  );
+}
+
 function compareList(
   id: 'suspectProducts' | 'eventTerms',
   a: SignalInput,
@@ -416,10 +553,7 @@ function compareList(
   const sides = sidesOf(a, b);
   const itemsA = usableItems(a);
   const itemsB = usableItems(b);
-  const reason = strongest([
-    a.absent ?? (itemsA.length === 0 ? 'blank' : null),
-    b.absent ?? (itemsB.length === 0 ? 'blank' : null),
-  ]);
+  const reason = listReason(a, b, itemsA.length, itemsB.length);
   const pairings =
     reason === null ? pairListItems(itemsA, itemsB, setting(cfg, id, 'approximateThreshold')) : [];
   const counts: ItemCounts = {
@@ -437,33 +571,28 @@ function compareList(
     itemCounts: counts,
     incompleteEvidence: counts.excludedA > 0 || counts.excludedB > 0,
   };
-  if (reason !== null) return { ...absentResult(id, 'levenshtein', reason, sides), ...extra };
-  const credit = listCredit(
-    pairings,
-    itemsA.length,
-    itemsB.length,
-    setting(cfg, id, 'approximateCredit'),
-  );
-  const outcome: SignalOutcome =
-    credit >= 1 ? 'Exact_Match' : credit > 0 ? 'Approximate_Match' : 'No_Match';
-  return {
-    ...result(id, 'levenshtein', outcome, outcome === 'Exact_Match' ? 1 : credit, sides),
-    ...extra,
-  };
+  const decision =
+    reason !== null
+      ? absentDecision(reason)
+      : listCountsDecision(id, counts.exact, counts.approximate, itemsA.length, itemsB.length, cfg);
+  return { ...fromDecision(id, 'levenshtein', decision, sides), ...extra };
 }
 
 // ---------------------------------------------------------------------------
 // Single-value signals
 
-function compareCaseReference(a: SignalInput, b: SignalInput): SignalResult {
-  const sides = sidesOf(a, b);
+function caseReferenceDecision(a: SignalInput, b: SignalInput): SignalDecision {
   const reason = strongest([a.absent, b.absent]);
-  if (reason !== null) return absentResult('caseReference', 'exact', reason, sides);
+  if (reason !== null) return absentDecision(reason);
   // An identical reference is supporting evidence only (ADS-3.3, ADS-3.4); every
   // other signal is still compared independently.
-  return sides.comparisonA === sides.comparisonB
-    ? result('caseReference', 'exact', 'Exact_Match', 1, sides)
-    : result('caseReference', 'exact', 'No_Match', 0, sides);
+  return joinComparison(a.comparisonValue) === joinComparison(b.comparisonValue)
+    ? statedDecision('Exact_Match', 1)
+    : statedDecision('No_Match', 0);
+}
+
+function compareCaseReference(a: SignalInput, b: SignalInput): SignalResult {
+  return fromDecision('caseReference', 'exact', caseReferenceDecision(a, b), sidesOf(a, b));
 }
 
 /** Absent reason of one controlled value, including a value outside its list. */
@@ -476,21 +605,23 @@ function controlledReason(
   return CONTROLLED_LISTS[list].has(field.comparisonValue) ? null : 'not-comparable';
 }
 
-function compareSex(a: SignalInput, b: SignalInput): SignalResult {
-  const sides = sidesOf(a, b);
+function sexDecision(a: SignalInput, b: SignalInput): SignalDecision {
   const reason = strongest([
     a.absent ?? controlledReason(a.sourceFields[0], 'patient_sex'),
     b.absent ?? controlledReason(b.sourceFields[0], 'patient_sex'),
   ]);
-  if (reason !== null) return absentResult('sex', 'controlled-value', reason, sides);
+  if (reason !== null) return absentDecision(reason);
   // Different stated values that are both in the list are a Conflict (ADS-3.7).
-  return sides.comparisonA === sides.comparisonB
-    ? result('sex', 'controlled-value', 'Exact_Match', 1, sides)
-    : result('sex', 'controlled-value', 'Conflict', 0, sides);
+  return joinComparison(a.comparisonValue) === joinComparison(b.comparisonValue)
+    ? statedDecision('Exact_Match', 1)
+    : statedDecision('Conflict', 0);
 }
 
-function compareAgeGroup(a: SignalInput, b: SignalInput, cfg: ScreeningConfig): SignalResult {
-  const sides = sidesOf(a, b);
+function compareSex(a: SignalInput, b: SignalInput): SignalResult {
+  return fromDecision('sex', 'controlled-value', sexDecision(a, b), sidesOf(a, b));
+}
+
+function ageGroupDecision(a: SignalInput, b: SignalInput, cfg: ScreeningConfig): SignalDecision {
   const indexA = a.ageGroupIndex ?? null;
   const indexB = b.ageGroupIndex ?? null;
   const reason = strongest([
@@ -498,42 +629,55 @@ function compareAgeGroup(a: SignalInput, b: SignalInput, cfg: ScreeningConfig): 
     b.absent ?? (indexB === null ? 'not-comparable' : null),
   ]);
   if (reason !== null || indexA === null || indexB === null) {
-    return absentResult('ageGroup', 'age-group', reason ?? 'not-comparable', sides);
+    return absentDecision(reason ?? 'not-comparable');
   }
+  const steps = Math.abs(indexA - indexB);
+  if (steps === 0) return statedDecision('Exact_Match', 1);
+  if (steps >= 2) return statedDecision('Conflict', 0);
+  return cfg.adjacentAgeGroups === 'approximate'
+    ? statedDecision('Approximate_Match', setting(cfg, 'ageGroup', 'approximateCredit'))
+    : statedDecision('No_Match', 0);
+}
+
+function compareAgeGroup(a: SignalInput, b: SignalInput, cfg: ScreeningConfig): SignalResult {
+  const sides = sidesOf(a, b);
+  const decision = ageGroupDecision(a, b, cfg);
+  if (decision.reason !== null) return fromDecision('ageGroup', 'age-group', decision, sides);
   const withGroups: Sides = {
     ...sides,
     comparisonA: a.age?.groupId ?? '',
     comparisonB: b.age?.groupId ?? '',
   };
-  const steps = Math.abs(indexA - indexB);
-  if (steps === 0) return result('ageGroup', 'age-group', 'Exact_Match', 1, withGroups);
-  if (steps >= 2) return result('ageGroup', 'age-group', 'Conflict', 0, withGroups);
-  return cfg.adjacentAgeGroups === 'approximate'
-    ? result(
-        'ageGroup',
-        'age-group',
-        'Approximate_Match',
-        setting(cfg, 'ageGroup', 'approximateCredit'),
-        withGroups,
-      )
-    : result('ageGroup', 'age-group', 'No_Match', 0, withGroups);
+  return fromDecision('ageGroup', 'age-group', decision, withGroups);
 }
 
-function compareNarrative(a: SignalInput, b: SignalInput, cfg: ScreeningConfig): SignalResult {
-  const sides = sidesOf(a, b);
+function narrativeMatch(
+  a: SignalInput,
+  b: SignalInput,
+  cfg: ScreeningConfig,
+): { decision: SignalDecision; match: TextMatch | null } {
   const reason = strongest([a.absent, b.absent]);
-  if (reason !== null || sides.comparisonA === '' || sides.comparisonB === '') {
-    return absentResult('narrative', 'jaccard', reason ?? 'not-comparable', sides);
+  const comparisonA = joinComparison(a.comparisonValue);
+  const comparisonB = joinComparison(b.comparisonValue);
+  if (reason !== null || comparisonA === '' || comparisonB === '') {
+    return { decision: absentDecision(reason ?? 'not-comparable'), match: null };
   }
-  const match = matchNarratives(sides.comparisonA, sides.comparisonB, cfg.narrativeThreshold);
+  const match = matchNarratives(comparisonA, comparisonB, cfg.narrativeThreshold);
   const credit =
     match.outcome === 'Exact_Match'
       ? 1
       : match.outcome === 'Approximate_Match'
         ? setting(cfg, 'narrative', 'approximateCredit')
         : 0;
+  return { decision: statedDecision(match.outcome, credit), match };
+}
+
+function compareNarrative(a: SignalInput, b: SignalInput, cfg: ScreeningConfig): SignalResult {
+  const sides = sidesOf(a, b);
+  const { decision, match } = narrativeMatch(a, b, cfg);
+  if (match === null) return fromDecision('narrative', 'jaccard', decision, sides);
   return {
-    ...result('narrative', match.method, match.outcome, credit, sides),
+    ...fromDecision('narrative', match.method, decision, sides),
     similarity: match.similarity,
   };
 }
@@ -552,28 +696,46 @@ function subSides(a: SourceFieldInput, b: SourceFieldInput): Sides {
   };
 }
 
+function subDateDecision(
+  a: SourceFieldInput,
+  b: SourceFieldInput,
+  cfg: ScreeningConfig,
+): SignalDecision {
+  const reason = strongest([
+    a.absent ?? (a.date === undefined ? 'not-comparable' : null),
+    b.absent ?? (b.date === undefined ? 'not-comparable' : null),
+  ]);
+  if (reason !== null || a.date === undefined || b.date === undefined) {
+    return absentDecision(reason ?? 'not-comparable');
+  }
+  // A composite signal never gives a Conflict, so the conflict rule is off here.
+  const outcome = compareDateValues(a.date, b.date, dateRuleOf(cfg, 'otherDates'));
+  const credit = dateCredit(outcome, setting(cfg, 'otherDates', 'approximateCredit'));
+  return { outcome, credit, reason: outcome === 'Not_Comparable' ? 'not-comparable' : null };
+}
+
 function compareSubDate(
   signal: 'otherDates',
   a: SourceFieldInput,
   b: SourceFieldInput,
   cfg: ScreeningConfig,
 ): SignalResult {
-  const sides = subSides(a, b);
-  const reason = strongest([
-    a.absent ?? (a.date === undefined ? 'not-comparable' : null),
-    b.absent ?? (b.date === undefined ? 'not-comparable' : null),
-  ]);
-  if (reason !== null || a.date === undefined || b.date === undefined) {
-    return {
-      ...absentResult(signal, 'date-tolerance', reason ?? 'not-comparable', sides),
-      field: a.field,
-    };
-  }
-  // A composite signal never gives a Conflict, so the conflict rule is off here.
-  const outcome = compareDateValues(a.date, b.date, dateRuleOf(cfg, signal));
-  const credit = dateCredit(outcome, setting(cfg, signal, 'approximateCredit'));
-  const absent = outcome === 'Not_Comparable' ? 'not-comparable' : null;
-  return { ...result(signal, 'date-tolerance', outcome, credit, sides, absent), field: a.field };
+  return {
+    ...fromDecision(signal, 'date-tolerance', subDateDecision(a, b, cfg), subSides(a, b)),
+    field: a.field,
+  };
+}
+
+function subControlledDecision(
+  a: SourceFieldInput,
+  b: SourceFieldInput,
+  list: ControlledField,
+): SignalDecision {
+  const reason = strongest([controlledReason(a, list), controlledReason(b, list)]);
+  if (reason !== null) return absentDecision(reason);
+  return a.comparisonValue === b.comparisonValue
+    ? statedDecision('Exact_Match', 1)
+    : statedDecision('No_Match', 0);
 }
 
 function compareSubControlled(
@@ -582,15 +744,8 @@ function compareSubControlled(
   b: SourceFieldInput,
   list: ControlledField,
 ): SignalResult {
-  const sides = subSides(a, b);
-  const reason = strongest([controlledReason(a, list), controlledReason(b, list)]);
-  if (reason !== null) {
-    return { ...absentResult(signal, 'controlled-value', reason, sides), field: a.field };
-  }
-  const outcome: SignalOutcome =
-    a.comparisonValue === b.comparisonValue ? 'Exact_Match' : 'No_Match';
   return {
-    ...result(signal, 'controlled-value', outcome, outcome === 'Exact_Match' ? 1 : 0, sides),
+    ...fromDecision(signal, 'controlled-value', subControlledDecision(a, b, list), subSides(a, b)),
     field: a.field,
   };
 }
@@ -606,21 +761,12 @@ const COMPARED: ReadonlySet<SignalOutcome> = new Set([
  * out. When none remains, the outcome is the highest-precedence absent outcome among
  * the sub-attributes; otherwise the credit is the mean sub-attribute credit and the
  * outcome is Exact_Match (credit 1), Approximate_Match (between 0 and 1), or No_Match (0).
+ * The mean is kept at full precision; it is never rounded before scoring.
  */
-function composite(
-  signal: 'otherDates' | 'reporterContext',
-  a: SignalInput,
-  b: SignalInput,
-  subResults: SignalResult[],
-): SignalResult {
-  const sides = sidesOf(a, b);
-  const compared = subResults.filter((sub) => COMPARED.has(sub.outcome));
-  // A left-out sub-attribute (blank, unknown, redacted, unreadable, or not resolvable)
-  // never adds credit, and the result says that the evidence is incomplete.
-  const incompleteEvidence = compared.length < subResults.length;
+function compositeDecision(subs: readonly SignalDecision[]): SignalDecision {
+  const compared = subs.filter((sub) => COMPARED.has(sub.outcome));
   if (compared.length === 0) {
-    const reason = strongest(subResults.map((sub) => sub.absentReason)) ?? 'not-comparable';
-    return { ...absentResult(signal, 'composite', reason, sides), subResults, incompleteEvidence };
+    return absentDecision(strongest(subs.map((sub) => sub.reason)) ?? 'not-comparable');
   }
   const credit = compared.reduce((sum, sub) => sum + sub.credit, 0) / compared.length;
   const allExact = compared.every((sub) => sub.outcome === 'Exact_Match');
@@ -629,29 +775,59 @@ function composite(
     : credit > 0
       ? 'Approximate_Match'
       : 'No_Match';
-  return {
-    ...result(signal, 'composite', outcome, allExact ? 1 : credit, sides),
-    subResults,
-    incompleteEvidence,
-  };
+  return statedDecision(outcome, allExact ? 1 : credit);
+}
+
+function composite(
+  signal: 'otherDates' | 'reporterContext',
+  a: SignalInput,
+  b: SignalInput,
+  subResults: SignalResult[],
+): SignalResult {
+  const sides = sidesOf(a, b);
+  const decision = compositeDecision(
+    subResults.map((sub) => ({
+      outcome: sub.outcome,
+      credit: sub.credit,
+      reason: sub.absentReason ?? null,
+    })),
+  );
+  // A left-out sub-attribute (blank, unknown, redacted, unreadable, or not resolvable)
+  // never adds credit, and the result says that the evidence is incomplete.
+  const incompleteEvidence =
+    subResults.filter((sub) => COMPARED.has(sub.outcome)).length < subResults.length;
+  return { ...fromDecision(signal, 'composite', decision, sides), subResults, incompleteEvidence };
+}
+
+/** Sub-attribute pairs of a composite signal: the same column position on both sides. */
+function subPairs<T>(
+  a: SignalInput,
+  b: SignalInput,
+  compare: (fieldA: SourceFieldInput, fieldB: SourceFieldInput) => T,
+): T[] {
+  const out: T[] = [];
+  a.sourceFields.forEach((fieldA, index) => {
+    const fieldB = b.sourceFields[index];
+    if (fieldB !== undefined) out.push(compare(fieldA, fieldB));
+  });
+  return out;
+}
+
+function reporterList(field: SourceFieldInput): ControlledField {
+  return field.field === 'reporter_country' ? 'reporter_country' : 'reporter_qualification';
 }
 
 function compareOtherDates(a: SignalInput, b: SignalInput, cfg: ScreeningConfig): SignalResult {
-  const subResults = a.sourceFields.flatMap((fieldA, index) => {
-    const fieldB = b.sourceFields[index];
-    return fieldB === undefined ? [] : [compareSubDate('otherDates', fieldA, fieldB, cfg)];
-  });
+  const subResults = subPairs(a, b, (fieldA, fieldB) =>
+    compareSubDate('otherDates', fieldA, fieldB, cfg),
+  );
   return composite('otherDates', a, b, subResults);
 }
 
 function compareReporter(a: SignalInput, b: SignalInput): SignalResult {
-  const subResults = a.sourceFields.flatMap((fieldA, index) => {
-    const fieldB = b.sourceFields[index];
-    if (fieldB === undefined) return [];
-    const list: ControlledField =
-      fieldA.field === 'reporter_country' ? 'reporter_country' : 'reporter_qualification';
-    return [compareSubControlled('reporterContext', fieldA, fieldB, list)];
-  });
+  const subResults = subPairs(a, b, (fieldA, fieldB) =>
+    compareSubControlled('reporterContext', fieldA, fieldB, reporterList(fieldA)),
+  );
   return composite('reporterContext', a, b, subResults);
 }
 
@@ -690,4 +866,41 @@ export function comparePair(
     compareReporter(sa.reporterContext, sb.reporterContext),
     compareNarrative(sa.narrative, sb.narrative, cfg),
   ];
+}
+
+type Decider = (a: SignalInput, b: SignalInput, cfg: ScreeningConfig) => SignalDecision;
+
+/** The decision rule of each signal; the same rules comparePair wraps with detail. */
+const DECIDERS: Readonly<Record<SignalId, Decider>> = Object.freeze({
+  caseReference: (a, b) => caseReferenceDecision(a, b),
+  ageGroup: ageGroupDecision,
+  sex: (a, b) => sexDecision(a, b),
+  suspectProducts: (a, b, cfg) => listDecision('suspectProducts', a, b, cfg),
+  eventTerms: (a, b, cfg) => listDecision('eventTerms', a, b, cfg),
+  onsetDate: onsetDecision,
+  otherDates: (a, b, cfg) =>
+    compositeDecision(subPairs(a, b, (fieldA, fieldB) => subDateDecision(fieldA, fieldB, cfg))),
+  reporterContext: (a, b) =>
+    compositeDecision(
+      subPairs(a, b, (fieldA, fieldB) =>
+        subControlledDecision(fieldA, fieldB, reporterList(fieldA)),
+      ),
+    ),
+  narrative: (a, b, cfg) => narrativeMatch(a, b, cfg).decision,
+});
+
+/**
+ * The nine signal decisions of a pair (outcome, full-precision credit, absent reason),
+ * in documented signal order (SIGNAL_IDS), without any display detail (task 6.7). Inputs
+ * are ordered by Record_ID first, exactly as in comparePair, and the same rule functions
+ * are used, so outcomes and credits are identical to those of comparePair. Used by
+ * scorePairFast; nothing else is computed or returned.
+ */
+export function decideSignals(
+  first: ComparableRecord,
+  second: ComparableRecord,
+  cfg: ScreeningConfig,
+): SignalDecision[] {
+  const [a, b] = orderByRecordId(first, second);
+  return SIGNAL_IDS.map((id) => DECIDERS[id](a.signals[id], b.signals[id], cfg));
 }

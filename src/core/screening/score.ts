@@ -58,6 +58,14 @@ function clamp(x: number, lo: number, hi: number): number {
   return Math.min(Math.max(x, lo), hi);
 }
 
+/**
+ * A summed score in integer tenths clamped to 0 to 100 points (design 5.4). Shared by
+ * scoreOutcomes and scorePairFast (task 6.7).
+ */
+export function clampScoreTenths(tenths: number): number {
+  return clamp(tenths, 0, MAX_TENTHS);
+}
+
 /** One outcome per signal, in documented signal order; refuses missing or repeated signals. */
 function bySignal(results: readonly ScoredOutcome[]): Map<SignalId, ScoredOutcome> {
   const map = new Map<SignalId, ScoredOutcome>();
@@ -84,33 +92,47 @@ function bySignal(results: readonly ScoredOutcome[]): Map<SignalId, ScoredOutcom
  * refused rather than scored as zero.
  */
 function contributionTenths(r: ScoredOutcome, cfg: ScreeningConfig): number {
-  const settings = cfg.signals[r.signal];
+  return fieldContributionTenths(r.signal, r.outcome, r.credit, cfg);
+}
+
+/**
+ * Field_Contribution in integer tenths (design 5.4) of one signal from its outcome and
+ * its full-precision credit. Shared by scoreOutcomes and scorePairFast (task 6.7), so
+ * both compute Math.round(W x c x 10) from the same, unrounded credit.
+ */
+export function fieldContributionTenths(
+  signal: SignalId,
+  outcome: SignalOutcome,
+  credit: number,
+  cfg: ScreeningConfig,
+): number {
+  const settings = cfg.signals[signal];
   const weight = settings.weight;
-  switch (r.outcome) {
+  switch (outcome) {
     case 'Exact_Match':
-      if (r.credit !== 1) {
-        throw new RangeError(`${r.signal}: an Exact_Match must have credit 1.`);
+      if (credit !== 1) {
+        throw new RangeError(`${signal}: an Exact_Match must have credit 1.`);
       }
       return Math.round(weight * 1 * 10);
     case 'Approximate_Match':
-      if (!(Number.isFinite(r.credit) && r.credit > 0 && r.credit < 1)) {
+      if (!(Number.isFinite(credit) && credit > 0 && credit < 1)) {
         throw new RangeError(
-          `${r.signal}: an Approximate_Match must have a credit greater than 0 and less than 1.`,
+          `${signal}: an Approximate_Match must have a credit greater than 0 and less than 1.`,
         );
       }
-      return Math.round(weight * r.credit * 10);
+      return Math.round(weight * credit * 10);
     case 'Conflict': {
       const penalty = settings.conflictPenalty;
       if (typeof penalty !== 'number' || !Number.isFinite(penalty)) {
-        throw new RangeError(`${r.signal}: a Conflict needs a configured conflict penalty.`);
+        throw new RangeError(`${signal}: a Conflict needs a configured conflict penalty.`);
       }
-      if (r.credit !== 0) throw new RangeError(`${r.signal}: a Conflict must have credit 0.`);
+      if (credit !== 0) throw new RangeError(`${signal}: a Conflict must have credit 0.`);
       // A configured penalty of 0 gives 0 (never -0).
       return penalty === 0 ? 0 : -penalty * 10;
     }
     default:
-      if (r.credit !== 0) {
-        throw new RangeError(`${r.signal}: the outcome ${r.outcome} must have credit 0.`);
+      if (credit !== 0) {
+        throw new RangeError(`${signal}: the outcome ${outcome} must have credit 0.`);
       }
       return 0;
   }
@@ -141,8 +163,8 @@ export function scoreOutcomes(
   }
   return {
     contributionsTenths,
-    similarityTenths: clamp(sum, 0, MAX_TENTHS),
-    prePenaltyTenths: clamp(positive, 0, MAX_TENTHS),
+    similarityTenths: clampScoreTenths(sum),
+    prePenaltyTenths: clampScoreTenths(positive),
     coverage,
     limitedInformation: coverage < cfg.minEvidenceCoverage,
   };
@@ -229,6 +251,24 @@ function retentionText(
 }
 
 /**
+ * The listing rule of design 5.4 on scores in tenths. Shared by decideListing and the
+ * compact listing decision of scorePairFast results (task 6.7).
+ */
+export function listingRule(
+  similarityTenths: number,
+  prePenaltyTenths: number,
+  sharedReference: boolean,
+  reportingThreshold: number,
+): { listed: boolean; conflictRetention: boolean } {
+  const rt = reportingThreshold;
+  const similarity = similarityTenths / 10;
+  const prePenalty = prePenaltyTenths / 10;
+  const listed = similarity >= rt || prePenalty >= rt || sharedReference;
+  const conflictRetention = listed && similarity < rt && rt <= prePenalty;
+  return { listed, conflictRetention };
+}
+
+/**
  * Listing and Conflict_Retention (design 5.4; ADS-7.1, ADS-7.11 to ADS-7.14):
  *   sharedReference   = caseReference outcome is Exact_Match
  *   listed            = Similarity >= RT or PrePenalty >= RT or sharedReference
@@ -245,11 +285,13 @@ export function decideListing(
 ): ListingDecision {
   const map = bySignal(results);
   const rt = cfg.reportingThreshold;
-  const similarity = score.similarityTenths / 10;
-  const prePenalty = score.prePenaltyTenths / 10;
   const sharedReference = map.get('caseReference')?.outcome === 'Exact_Match';
-  const listed = similarity >= rt || prePenalty >= rt || sharedReference;
-  const conflictRetention = listed && similarity < rt && rt <= prePenalty;
+  const { listed, conflictRetention } = listingRule(
+    score.similarityTenths,
+    score.prePenaltyTenths,
+    sharedReference,
+    rt,
+  );
   const decision: ListingDecision = { listed, conflictRetention, sharedReference };
   if (conflictRetention) {
     const conflicts = SIGNAL_IDS.filter((id) => map.get(id)?.outcome === 'Conflict')

@@ -238,6 +238,20 @@ export interface RetentionReason {
   conflicts: { signal: SignalId; penaltyPoints: number }[];
   text: string; // fixed-template sentence, design 5.4
 }
+// Compact pair result (design 5.7 and 5.10; task 6.7). Returned by scorePairFast for
+// every pair of a run: codes and integers only, no display text, no Source_Data, and no
+// Comparison_Value. Rule output, with the same outcomes and scores as the detailed path
+// (comparePair, scoreOutcomes); full detail is built only for kept pairs.
+export interface CompactPairResult {
+  lowerIndex: number; // smaller of the two positions in the run's record array (not a Record_ID order)
+  higherIndex: number; // larger of the two positions
+  outcomes: Uint8Array; // nine outcome codes (SIGNAL_OUTCOME_CODES), in SIGNAL_IDS order
+  creditsThousandths: Uint16Array; // nine values Math.round(credit x 1000), 0 to 1000, in SIGNAL_IDS order; for display and storage only, never used to compute scores
+  similarityTenths: number; // Similarity_Score, integer tenths, 0 to 1000
+  prePenaltyTenths: number; // Pre_Penalty_Score, integer tenths, 0 to 1000
+  coverage: number; // Evidence_Coverage, 0 to 100 points
+  sharedReference: boolean; // caseReference outcome is Exact_Match
+}
 // Screening_Configuration (design 6; task 5.1). Every value in a configuration is
 // an unvalidated demonstration default for scientific-lead review (design 5.5 and 14).
 export interface CriticalConflictRule {

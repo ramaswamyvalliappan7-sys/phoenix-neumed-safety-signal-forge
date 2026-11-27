@@ -4,8 +4,8 @@
 // Scope note: a run here is the test harness in tests/support/candidate.ts, which chains
 // enumeratePairs, comparePair, scoreOutcomes, assignBand, decideListing, explainPair,
 // classifyRelationship, the listing filter, and rankCandidates. The screening worker and
-// ScreeningService (task 9.2) and scorePairFast (task 6.7) do not exist yet, so these
-// tests check the pure core only. Records come from the invented baseline row with a few
+// ScreeningService (task 9.2) do not exist yet, so these tests check the pure core only;
+// scorePairFast (task 6.7) is checked against this detailed path by Property 30. Records come from the invented baseline row with a few
 // columns changed, through the real screenRow, mapRow, normalizeIntake, and toComparable
 // steps. fast-check prints the seed and the shrunk counterexample of any failure.
 import fc from 'fast-check';
