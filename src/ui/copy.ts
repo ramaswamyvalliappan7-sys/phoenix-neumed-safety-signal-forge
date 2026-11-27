@@ -63,4 +63,18 @@ export const copy = {
   // shown by task 18.2.
   versionChangeNotice:
     'A newer version of the application was opened in another tab. Reload this tab.',
+  // Outcomes of a Write_Operation that was not saved (design 8.2, 8.4, Error Handling;
+  // task 8.2). The messages never include a stored or submitted value.
+  // Stale_Write (ADS-20.9); the "Reload and repeat" control is added with the views.
+  writeStaleNotice:
+    'Stored data changed elsewhere, so this operation was not saved. Reload the data and try again.',
+  // Quota error (design 8.4; ADS-15.14).
+  writeQuotaNotice:
+    'The browser refused to store this data, possibly because device storage is full. Nothing from this operation was saved. Consider creating a backup.',
+  writeConstraintNotice:
+    'This operation was not saved because an item with the same identifier is already stored. Nothing from this operation was saved, and the stored data is unchanged.',
+  writeCancelledNotice:
+    'The operation was cancelled. Nothing from this operation was saved, and the stored data is unchanged.',
+  writeFailedNotice:
+    'This operation could not be saved. Nothing from this operation was saved, and the stored data is unchanged.',
 } as const;

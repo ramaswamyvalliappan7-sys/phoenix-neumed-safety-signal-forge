@@ -17,6 +17,7 @@ import * as reserved from '../../src/storage/reserved.ts';
 import * as reviewDispositions from '../../src/storage/review-dispositions.ts';
 import * as reviewerComments from '../../src/storage/reviewer-comments.ts';
 import * as ruleOutput from '../../src/storage/rule-output.ts';
+import * as runWrite from '../../src/storage/run-write.ts';
 import * as schema from '../../src/storage/schema.ts';
 import * as screeningConfigs from '../../src/storage/screening-configs.ts';
 import * as sourceData from '../../src/storage/source-data.ts';
@@ -34,6 +35,7 @@ const MODULES: Record<string, Record<string, unknown>> = {
   'review-dispositions.ts': reviewDispositions,
   'reviewer-comments.ts': reviewerComments,
   'rule-output.ts': ruleOutput,
+  'run-write.ts': runWrite,
   'schema.ts': schema,
   'screening-configs.ts': screeningConfigs,
   'source-data.ts': sourceData,
@@ -87,6 +89,12 @@ const EXPECTED_EXPORTS: Record<string, string[]> = {
     'listScreeningRuns',
     'listValidationRuns',
   ],
+  'run-write.ts': [
+    'COMMIT_STORE_SCOPES',
+    'PreparationCancelled',
+    'PreparationFailed',
+    'createRunWrite',
+  ],
   'schema.ts': ['PNSSF_DB_NAME', 'PNSSF_SCHEMA_VERSION'],
   'screening-configs.ts': [
     'addScreeningConfig',
@@ -110,7 +118,8 @@ const EXPECTED_EXPORTS: Record<string, string[]> = {
 /** Words that would name an edit, overwrite, deletion, merge, suppression, or bulk clear. */
 const FORBIDDEN =
   /put|update|edit|modify|change|set|patch|write|save|delete|remove|clear|purge|wipe|erase|drop|reset|truncate|destroy|merge|combine|link|replace|overwrite|upsert|suppress|hide|exclude|bulk|all$|^all|deleteall/i;
-const ALLOWED_EXCEPTION = 'updateOperationStatus';
+// updateOperationStatus (marker status) and createRunWrite (the single commit path, task 8.2).
+const ALLOWED_EXCEPTIONS: readonly string[] = ['updateOperationStatus', 'createRunWrite'];
 
 function sourceFiles(): string[] {
   return readdirSync(storageDir).filter((f) => f.endsWith('.ts'));
@@ -141,7 +150,7 @@ describe('storage API surface (task 8.1)', () => {
 
   it('no export names an edit, overwrite, deletion, merge, suppression, or bulk clear', () => {
     const offending = allExportNames().filter(
-      (name) => FORBIDDEN.test(name) && name !== ALLOWED_EXCEPTION,
+      (name) => FORBIDDEN.test(name) && !ALLOWED_EXCEPTIONS.includes(name),
     );
     expect(offending).toEqual([]);
   });
@@ -162,7 +171,10 @@ describe('storage API surface (task 8.1)', () => {
           .filter((n) => FORBIDDEN.test(n))
           .map((n) => `${file}:${n}`),
       );
-    expect(updaters).toEqual(['operations.ts:updateOperationStatus']);
+    expect(updaters).toEqual([
+      'operations.ts:updateOperationStatus',
+      'run-write.ts:createRunWrite',
+    ]);
   });
 
   it('every write is add-only and takes the caller transaction as its first parameter', () => {
@@ -207,8 +219,11 @@ describe('storage source code (task 8.1)', () => {
         .filter(([, n]) => n > 0),
     );
 
-  it('uses put() exactly once, on the operations store, in operations.ts', () => {
-    expect(count(/\.put\(/g)).toEqual({ 'operations.ts': 1 });
+  it('uses put() only for the marker status (operations.ts) and the Store_Revision (run-write.ts)', () => {
+    expect(count(/\.put\(/g)).toEqual({ 'operations.ts': 1, 'run-write.ts': 1 });
+    expect(sources['run-write.ts']).toContain(
+      "await tx.objectStore('meta').put({ key: 'storeRevision', value });",
+    );
     expect(sources['operations.ts']).toContain("const store = tx.objectStore('operations');");
   });
 
@@ -220,9 +235,9 @@ describe('storage source code (task 8.1)', () => {
     ).toEqual({});
   });
 
-  it('opens no read-write transaction itself; writes use the caller transaction', () => {
-    expect(count(/\.transaction\(/g)).toEqual({});
-    expect(count(/'readwrite'/g)).toEqual({ 'schema.ts': 1 });
+  it('opens read-write transactions only in run-write.ts; repositories use the caller transaction', () => {
+    expect(count(/\.transaction\(/g)).toEqual({ 'run-write.ts': 1 });
+    expect(count(/'readwrite'/g)).toEqual({ 'schema.ts': 1, 'run-write.ts': 1 });
   });
 
   it('has no network, other persistent storage, cache, service worker, or logging code', () => {

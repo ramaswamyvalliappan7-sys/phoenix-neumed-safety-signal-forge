@@ -42,7 +42,8 @@ export interface Hasher {
 // (ValidationConfig, SignalInput,
 // RetentionReason (added by task 6.4), CandidatePair (added by task 6.5), CandidateFilter,
 // CandidatePairSnapshot and DispositionForm (added by task 7.1),
-// WriteResult, BackupFile) are added by the tasks that implement those sections.
+// WriteContext and WriteResult (added by task 8.2, after PreparedWrite), BackupFile) are
+// added by the tasks that implement those sections.
 // ---------------------------------------------------------------------------
 
 export type IsoDate = string; // YYYY-MM-DD, used for the Reference_Date
@@ -413,6 +414,55 @@ export interface PreparedWrite<T> {
   adds: { store: StoreName; items: unknown[] }[];
   result: T;
 }
+/** Values captured by runWrite's first transaction (T1) and given to `prepare` (design 8.2). */
+export interface WriteContext {
+  startRevision: number;
+  operationId: string;
+}
+/** Role of this Browser_Tab (design 8.1). */
+export type TabRole = 'writer' | 'read-only';
+/** Why a tab is a Read_Only_Tab (design 8.1, WriterCoordinator.readOnlyReason, non-null). */
+export type ReadOnlyReason =
+  'no-web-locks' | 'lock-held-elsewhere' | 'lock-request-failed' | 'no-indexeddb';
+/** Causes a `prepare` function may report for a failed preparation (design 8.2 failure causes). */
+export type PreparationFailureCause =
+  'worker-error' | 'stall' | 'count-mismatch' | 'pair-limit' | 'unknown';
+/**
+ * Outcome of runWrite (design 8.2, section 1a). The variants 'committed', 'stale',
+ * 'not-writer', and 'aborted' are those of the design; 'cancelled' and 'preparation-failed'
+ * are task 8.2 additions so that a cancellation or a failed preparation is not reported as
+ * a storage abort. `failureRecorded` says whether the separate marker transaction (T3)
+ * recorded the failure; when false, the marker may still be 'started' (or, if the first
+ * transaction failed, no marker exists). In every variant except 'committed', nothing of
+ * the operation was stored and the Store_Revision did not change. `notified` says whether
+ * the post-commit notification callback returned without an exception; it never changes
+ * the fact that the operation committed.
+ */
+export type WriteResult<T> =
+  | { kind: 'committed'; revision: number; result: T; notified: boolean }
+  | {
+      kind: 'stale';
+      expectedRevision: number;
+      foundRevision: number;
+      message: string;
+      failureRecorded: boolean;
+    }
+  // failureRecorded is present only when the writer role was lost after T1 (a marker exists);
+  // it is absent when runWrite refused before T1, when no marker was created.
+  | { kind: 'not-writer'; reason: ReadOnlyReason; failureRecorded?: boolean }
+  | {
+      kind: 'aborted';
+      cause: 'quota' | 'constraint' | 'unknown';
+      message: string;
+      failureRecorded: boolean;
+    }
+  | { kind: 'cancelled'; message: string; failureRecorded: boolean }
+  | {
+      kind: 'preparation-failed';
+      failureCause: PreparationFailureCause;
+      message: string;
+      failureRecorded: boolean;
+    };
 
 // Backup and restore (design 9)
 export type ItemType =
