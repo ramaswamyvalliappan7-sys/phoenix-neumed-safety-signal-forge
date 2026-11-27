@@ -2,8 +2,16 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { isRecordId, makePairKey } from '../../src/core/ids.ts';
-import type { RecordId } from '../../src/core/types.ts';
+import { classifyRelationship } from '../../src/core/screening/index.ts';
+import type {
+  BatchId,
+  ComparableRecord,
+  PairRelationship,
+  RecordId,
+} from '../../src/core/types.ts';
+import { record } from '../support/compare-pair.ts';
 import { createSequentialIdGenerator } from '../support/fakes.ts';
+import { deepFreeze } from '../support/stored-case.ts';
 
 const NUM_RUNS = 200;
 
@@ -39,7 +47,7 @@ describe('identifier validity', () => {
 
 describe('Pair_Key', () => {
   // Feature: advanced-duplicate-screening, Property 3: Pair keys and relationships are well defined
-  // (pair-key part; classifyRelationship is added in task 6.6).
+  // (pair-key part; the relationship part is in the Pair_Relationship block below).
   // Validates: ADS-2.3, ADS-2.5
   it('makePairKey(a, b) = makePairKey(b, a) for any two distinct Record_IDs', () => {
     fc.assert(
@@ -81,5 +89,65 @@ describe('Pair_Key', () => {
       }),
       { numRuns: NUM_RUNS },
     );
+  });
+});
+
+describe('Pair_Relationship', () => {
+  const NUM_RUNS_RELATIONSHIP = 500; // pure function (design, Testing Strategy; task 6.6)
+  const base = record(); // invented baseline record; only its identity fields are varied
+  const BATCH_POOL: BatchId[] = [
+    'bat_00000000-0000-4000-8000-0000000000c1',
+    'bat_00000000-0000-4000-8000-0000000000c2',
+  ];
+  // Present (from a small pool, so equal values are common, or any UUID), null, a
+  // legacy record without the property, or an empty value.
+  const batchValue = fc.oneof(
+    { weight: 4, arbitrary: fc.constantFrom(...BATCH_POOL) },
+    { weight: 2, arbitrary: fc.uuid({ version: 4 }).map((u) => `bat_${u}` as BatchId) },
+    { weight: 2, arbitrary: fc.constant(null) },
+    { weight: 1, arbitrary: fc.constant(undefined) },
+    { weight: 1, arbitrary: fc.constant('' as BatchId) },
+  );
+  const caseReference = fc.constantFrom('SYN-0001', 'SYN-0002', 'syn-0001', '');
+  const comparable = fc
+    .record({ id: validRecordId, batch: batchValue, ref: caseReference })
+    .map(({ id, batch, ref }) => {
+      const r: Record<string, unknown> = {
+        ...base,
+        recordId: id,
+        caseReference: ref,
+        batchId: batch,
+      };
+      if (batch === undefined) delete r['batchId']; // legacy record: no Batch_ID at all
+      return deepFreeze(r as unknown as ComparableRecord);
+    });
+
+  /** Oracle from design Property 3, written independently of classifyRelationship. */
+  function expected(a: ComparableRecord, b: ComparableRecord): PairRelationship {
+    const pa = typeof a.batchId === 'string' && a.batchId.length > 0;
+    const pb = typeof b.batchId === 'string' && b.batchId.length > 0;
+    if (pa && pb) return a.batchId === b.batchId ? 'Same_Batch' : 'Cross_Import';
+    return 'Batch_Unknown';
+  }
+
+  // Feature: advanced-duplicate-screening, Property 3: Pair keys and relationships are well defined
+  // (relationship part, added in task 6.6).
+  // Validates: ADS-2.3, ADS-2.5
+  it('classifyRelationship returns exactly one relationship from Batch_ID provenance, for either argument order', () => {
+    const seen = new Set<PairRelationship>();
+    fc.assert(
+      fc.property(comparable, comparable, (a, b) => {
+        const before = JSON.stringify([a, b]);
+        const got = classifyRelationship(a, b);
+        seen.add(got);
+        expect(['Same_Batch', 'Cross_Import', 'Batch_Unknown']).toContain(got);
+        expect(got).toBe(expected(a, b));
+        expect(classifyRelationship(b, a)).toBe(got);
+        expect(JSON.stringify([a, b])).toBe(before); // no Batch_ID filled in, nothing changed
+      }),
+      { numRuns: NUM_RUNS_RELATIONSHIP },
+    );
+    // All three relationships were generated.
+    expect([...seen].sort()).toEqual(['Batch_Unknown', 'Cross_Import', 'Same_Batch']);
   });
 });

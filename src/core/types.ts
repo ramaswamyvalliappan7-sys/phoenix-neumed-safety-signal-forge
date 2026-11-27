@@ -269,6 +269,13 @@ export interface ScreeningConfig {
   recordLimit: number;
 }
 
+// Screening scope (design 5.8; task 6.6; ADS-2.1, ADS-2.2). Batch scope: every pair
+// within newIds and every pair of one new and one existing record. Full scope: every
+// unordered pair of distinct records. Record_IDs must be distinct within and across
+// the lists; enumeratePairs and expectedPairCount refuse a repeated Record_ID.
+export type ScreeningScope =
+  | { kind: 'batch'; newIds: RecordId[]; existingIds: RecordId[] }
+  | { kind: 'full'; ids: RecordId[] };
 // Candidate pairs and Pair_Explanations (design 5.7 and 5.9; task 6.5). Declared here so
 // that explainPair can take Omit<CandidatePair, 'explanation'> as documented; building
 // candidate pairs for a Screening_Run belongs to later tasks. A Candidate_Pair is rule
