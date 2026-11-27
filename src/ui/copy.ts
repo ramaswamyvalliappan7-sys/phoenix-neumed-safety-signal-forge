@@ -90,4 +90,23 @@ export const copy = {
   readOnlyStatus: 'Read-only in this tab',
   readOnlyExplanation:
     'Editing is unavailable in this tab because exclusive access could not be confirmed.',
+  // Duplicate screening runs (design 5.8, 5.10, 5.11; ADS-2.7, ADS-2.8, ADS-2.10; task 9.2).
+  // {placeholders} are filled with whole numbers only, never with stored values.
+  startFullScreeningRun: 'Start full screening run',
+  screeningProgress: 'Compared {evaluated} of {expected} pairs',
+  screeningRecordLimit:
+    'Duplicate screening is limited to {limit} stored records in this demonstration. There are {count} stored records. No screening was run, and earlier results are unchanged.',
+  screeningIncomplete: 'Screening did not compare every pair, so no result was saved.',
+  screeningConfigurationUnavailable:
+    'The screening configuration could not be used. No screening was run, and earlier results are unchanged.',
+  screeningAlreadyRunning:
+    'A screening run is already in progress in this tab. No second run was started.',
+  screeningNotStartedImportNotSaved:
+    'Duplicate screening was not started because the import was not saved.',
+  screeningNotStartedNoCases:
+    'Duplicate screening was not started because the import stored no cases.',
+  screeningAlreadyStartedForImport:
+    'Duplicate screening was already started once for this import. Screening is not retried automatically. Use Retry screening.',
+  screeningCompleted:
+    'Screening finished. Every pair in scope was compared. Listed pairs are rule output for human review, not a conclusion.',
 } as const;

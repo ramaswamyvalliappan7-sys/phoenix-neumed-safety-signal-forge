@@ -4,3 +4,4 @@
 export { createBrowserIdGenerator, type RandomUuidSource } from './browser-id-generator.ts';
 export { createBrowserHasher, type DigestSource } from './browser-hasher.ts';
 export { createBrowserClock } from './browser-clock.ts';
+export { createBrowserScreeningWorker } from './browser-screening-worker.ts';
