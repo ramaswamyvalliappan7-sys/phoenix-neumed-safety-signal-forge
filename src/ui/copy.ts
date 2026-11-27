@@ -77,4 +77,9 @@ export const copy = {
     'The operation was cancelled. Nothing from this operation was saved, and the stored data is unchanged.',
   writeFailedNotice:
     'This operation could not be saved. Nothing from this operation was saved, and the stored data is unchanged.',
+  // Read_Only_Tab status (design 8.1; ADS-20.4, ADS-20.5; task 8.3). Shown whenever this tab
+  // is not confirmed as the Writer_Tab. The handover offer is added by task 18.1.
+  readOnlyStatus: 'Read-only in this tab',
+  readOnlyExplanation:
+    'Editing is unavailable in this tab because exclusive access could not be confirmed.',
 } as const;
