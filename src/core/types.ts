@@ -40,7 +40,8 @@ export interface Hasher {
 // DecisionEntry, ImportBatch, ImportReport, ValidationRun,
 // ReviewerComment, ScreeningRun, StoredCandidatePair, or WriterCoordinator
 // (ValidationConfig, SignalInput,
-// RetentionReason (added by task 6.4), CandidatePair (added by task 6.5), CandidateFilter, CandidatePairSnapshot, DispositionForm,
+// RetentionReason (added by task 6.4), CandidatePair (added by task 6.5), CandidateFilter,
+// CandidatePairSnapshot and DispositionForm (added by task 7.1),
 // WriteResult, BackupFile) are added by the tasks that implement those sections.
 // ---------------------------------------------------------------------------
 
@@ -331,6 +332,57 @@ export interface PairExplanation {
   notes: string[]; // fixed caveats (shared reference, missing information, heuristic score)
   retention?: RetentionReason;
   caps: CriticalConflictRule[];
+}
+/**
+ * The evidence of one Candidate_Pair from one Screening_Run that a Review_Disposition is
+ * compared with (design 1a, 5.12, and 7; task 7.1). Rule output, copied unchanged from the
+ * stored Candidate_Pair or decision snapshot.
+ */
+export type CandidatePairSnapshot = Pick<
+  CandidatePair,
+  | 'runId'
+  | 'pairKey'
+  | 'score'
+  | 'band'
+  | 'signals'
+  | 'configurationVersion'
+  | 'screenerVersion'
+  | 'normalizationVersion'
+  | 'listed'
+>;
+// Human review dispositions and decision history (design 7; task 7.1). A Review_Disposition
+// is a human screening judgment about one Candidate_Pair, recorded by a person. It is not a
+// final medical assessment and not an AI suggestion, it is never derived from the score,
+// band, or Signal_Outcomes, and recording it never changes either record or the rule output
+// (ADS-10, ADS-12).
+export type Disposition = 'Potential duplicate' | 'Not a duplicate' | 'Insufficient information';
+/** The review form as entered; text is checked as given and never trimmed or changed. */
+export interface DispositionForm {
+  disposition: Disposition | null;
+  reviewerIdentity: string;
+  rationale: string;
+}
+/**
+ * One entry of the local, demonstration Decision_History (design 7; ADS-11.1). Entries are
+ * located only by Pair_Key (ADS-11.8). The evidence fields record what the reviewer saw
+ * (design 5.12; Conflicts C9).
+ */
+export interface DecisionEntry {
+  decisionEntryId: DecisionEntryId;
+  pairKey: PairKey;
+  recordIds: [RecordId, RecordId];
+  caseReferences: [string, string];
+  disposition: Disposition;
+  rationale: string; // screened text (privacy screening happens at the save boundary, task 9.3)
+  reviewerIdentity: string; // screened Fictional_Reviewer_Identity
+  recordedAt: IsoUtc;
+  screeningRunId: ScreeningRunId;
+  similarityTenths: number;
+  band: BandId;
+  configurationVersion: ConfigurationVersion;
+  signalOutcomes: Record<SignalId, SignalOutcome>;
+  screenerVersion: string;
+  normalizationVersion: string;
 }
 // Writes (design 8)
 export type WriteKind =
