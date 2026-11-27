@@ -77,6 +77,14 @@ export const copy = {
     'The operation was cancelled. Nothing from this operation was saved, and the stored data is unchanged.',
   writeFailedNotice:
     'This operation could not be saved. Nothing from this operation was saved, and the stored data is unchanged.',
+  // Import_Report notice and import refusals (design 3 and Data Models; INT-1.2, INT-2.8 to
+  // INT-2.10, INT-6.13, INT-8.4; task 9.1). The notice is stored in every Import_Report.
+  importReportNotice:
+    'Synthetic demonstration data only. Not clinically validated, not regulatory-approved, and not suitable for unsupervised medical decisions. Case-level checks are not aggregate safety signal detection. Only synthetic data may be imported. Heuristic privacy screening does not guarantee privacy or anonymity: it can miss personal information, can flag harmless text, and does not replace human review. Findings are rule output from unvalidated demonstration settings, not clinical conclusions.',
+  importReferenceDateInvalid:
+    'The reference date must be a real calendar date written as YYYY-MM-DD. The file was not read and nothing was saved.',
+  importConfigurationInvalid:
+    'The validation configuration could not be used. The file was not read and nothing was saved.',
   // Read_Only_Tab status (design 8.1; ADS-20.4, ADS-20.5; task 8.3). Shown whenever this tab
   // is not confirmed as the Writer_Tab. The handover offer is added by task 18.1.
   readOnlyStatus: 'Read-only in this tab',
