@@ -1,6 +1,7 @@
 // Browser composition of the ImportService and the ScreeningService for the Import page
-// (task 11.2; design 3 step 6, 5.11, 8.1, 8.2; ADS-2.1). It adds no import, validation,
-// privacy, screening, or storage logic: it opens the Local_Store on first use (never while
+// (task 11.2; design 3 step 6, 5.11, 8.1, 8.2; ADS-2.1), and of the ReviewService for the
+// Comparison_View (task 11.5; design 7). It adds no import, validation, privacy, screening,
+// review, or storage logic: it opens the Local_Store on first use (never while
 // a page is only rendered), creates one runWrite with this tab's one WriterCoordinator, and
 // delegates to the accepted services.
 //
@@ -22,6 +23,12 @@ import {
   type WriterRole,
 } from '../storage/index.ts';
 import { createImportService, type ImportOutcome, type ImportService } from './import-service.ts';
+import {
+  createReviewService,
+  type DispositionSubmission,
+  type ReviewOutcome,
+  type ReviewService,
+} from './review-service.ts';
 import {
   createScreeningService,
   type AutomaticScreeningOutcome,
@@ -49,6 +56,9 @@ export type ScreenAfterImport = (
   options?: ScreeningRunOptions,
 ) => Promise<AutomaticScreeningOutcome>;
 
+/** Records one Review_Disposition through the accepted ReviewService (task 11.5). */
+export type SubmitDisposition = (submission: DispositionSubmission) => Promise<ReviewOutcome>;
+
 /** Starts a full Screening_Run ("Start full screening run", ADS-2.2). */
 export type StartFullScreeningRun = (options?: ScreeningRunOptions) => Promise<ScreeningOutcome>;
 
@@ -57,6 +67,8 @@ export interface BrowserServices {
   screenAfterImport: ScreenAfterImport;
   /** The accepted ScreeningService.startFullScreeningRun of this tab (task 11.4). */
   startFullScreeningRun: StartFullScreeningRun;
+  /** The accepted ReviewService.submitDisposition of this tab (task 11.5). */
+  submitDisposition: SubmitDisposition;
 }
 
 /** True only for an import that stored cases (WriteKind 'import'); see design 5.11. */
@@ -73,9 +85,14 @@ export function isScreeningEligible(outcome: ImportOutcome): boolean {
 export function createBrowserServices(deps: BrowserServicesDependencies): BrowserServices {
   const open = deps.openDatabase ?? (() => openPnssfDatabase());
   const tabSession = deps.ids.next('tab');
-  let services: Promise<{ importer: ImportService; screening: ScreeningService }> | null = null;
+  type TabServices = {
+    importer: ImportService;
+    screening: ScreeningService;
+    review: ReviewService;
+  };
+  let services: Promise<TabServices> | null = null;
 
-  function ready(): Promise<{ importer: ImportService; screening: ScreeningService }> {
+  function ready(): Promise<TabServices> {
     if (services === null) {
       services = open().then((db) => {
         const runWrite = createRunWrite({
@@ -93,6 +110,15 @@ export function createBrowserServices(deps: BrowserServicesDependencies): Browse
             db,
             writer: deps.writer,
             startWorker: deps.startWorker,
+          }),
+          // The same runWrite and writer role, so a disposition is saved only in the
+          // confirmed Writer_Tab (design 7, 8.2).
+          review: createReviewService({
+            db,
+            runWrite,
+            writer: deps.writer,
+            clock: deps.clock,
+            ids: deps.ids,
           }),
         };
       });
@@ -134,5 +160,13 @@ export function createBrowserServices(deps: BrowserServicesDependencies): Browse
     return attempt;
   };
 
-  return Object.freeze({ importService, screenAfterImport, startFullScreeningRun });
+  const submitDisposition: SubmitDisposition = async (submission) =>
+    (await ready()).review.submitDisposition(submission);
+
+  return Object.freeze({
+    importService,
+    screenAfterImport,
+    startFullScreeningRun,
+    submitDisposition,
+  });
 }

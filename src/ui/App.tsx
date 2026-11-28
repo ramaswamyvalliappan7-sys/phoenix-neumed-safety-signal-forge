@@ -10,12 +10,15 @@ import { Link, NavLink, Route, Routes, useLocation } from 'react-router';
 import type {
   ScreenAfterImport,
   StartFullScreeningRun,
+  SubmitDisposition,
 } from '../services/browser-import-service.ts';
 import type { CandidateReader } from '../services/candidate-reader.ts';
 import type { CaseReader } from '../services/case-reader.ts';
+import type { ComparisonReader } from '../services/comparison-reader.ts';
 import type { ImportService } from '../services/import-service.ts';
 import { AnnouncerProvider, type Announcement } from './announcer.ts';
 import { CaseDetailPage, CaseListPage } from './CasesPage.tsx';
+import { ComparisonPage } from './ComparisonPage.tsx';
 import { copy } from './copy.ts';
 import { DuplicateCandidatesPage } from './DuplicateCandidatesPage.tsx';
 import { PageErrorBoundary } from './ErrorBoundary.tsx';
@@ -57,6 +60,8 @@ export function App({
   caseReader = null,
   candidateReader = null,
   startFullScreeningRun = null,
+  comparisonReader = null,
+  submitDisposition = null,
 }: {
   writer: WriterStatusSource;
   /** The accepted ImportService of this tab (task 11.2); without it, import is unavailable. */
@@ -69,6 +74,10 @@ export function App({
   candidateReader?: CandidateReader | null;
   /** The accepted ScreeningService.startFullScreeningRun of this tab (task 11.4). */
   startFullScreeningRun?: StartFullScreeningRun | null;
+  /** Read-only access to one stored Candidate_Pair for the Comparison_View (task 11.5). */
+  comparisonReader?: ComparisonReader | null;
+  /** The accepted ReviewService.submitDisposition of this tab (task 11.5). */
+  submitDisposition?: SubmitDisposition | null;
 }) {
   return (
     <AppShell writer={writer}>
@@ -93,6 +102,16 @@ export function App({
               writer={writer}
               reader={candidateReader}
               startFullScreeningRun={startFullScreeningRun}
+            />
+          }
+        />
+        <Route
+          path="/duplicate-candidates/:runId/:pairKey"
+          element={
+            <ComparisonPage
+              writer={writer}
+              reader={comparisonReader}
+              submitDisposition={submitDisposition}
             />
           }
         />

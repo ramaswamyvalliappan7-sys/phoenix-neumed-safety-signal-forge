@@ -5,6 +5,7 @@ import { browserWriterLockManager, createWriterCoordinator } from './coordinatio
 import { createBrowserServices, type BrowserServices } from './services/browser-import-service.ts';
 import { createCandidateReader } from './services/candidate-reader.ts';
 import { createCaseReader } from './services/case-reader.ts';
+import { createComparisonReader } from './services/comparison-reader.ts';
 import {
   createBrowserClock,
   createBrowserHasher,
@@ -81,6 +82,11 @@ const candidateReader = createCandidateReader({
   hasher: createBrowserHasher(),
 });
 
+// Read-only access to one stored Candidate_Pair and its Decision_History for the
+// Comparison_View (task 11.5), also available in a Read_Only_Tab. Saving a disposition goes
+// through the accepted ReviewService, which uses this tab's one runWrite and writer role.
+const comparisonReader = createComparisonReader({ openDatabase: openLocalStore });
+
 createRoot(rootElement).render(
   <StrictMode>
     <HashRouter>
@@ -91,6 +97,8 @@ createRoot(rootElement).render(
         caseReader={caseReader}
         candidateReader={candidateReader}
         startFullScreeningRun={services?.startFullScreeningRun ?? null}
+        comparisonReader={comparisonReader}
+        submitDisposition={services?.submitDisposition ?? null}
       />
     </HashRouter>
   </StrictMode>,

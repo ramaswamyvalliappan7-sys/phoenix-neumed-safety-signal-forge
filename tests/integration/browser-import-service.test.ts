@@ -20,6 +20,7 @@ import {
 } from '../support/fakes.ts';
 import { REFERENCE_DATE, WRITER, fakeFile, gate } from '../support/import.ts';
 import { createStubWorker, type StubWorker } from '../support/screening.ts';
+import { form, reviewFixture } from '../support/review.ts';
 import { countAll, withFreshIndexedDb } from '../support/storage.ts';
 
 const fresh = withFreshIndexedDb();
@@ -223,5 +224,35 @@ describe('browser services: full screening run (task 11.4)', () => {
     expect(outcome).toMatchObject({ kind: 'refused', reason: 'not-writer' });
     expect(worker.startedCount()).toBe(0);
     expect(await db.count('operations')).toBe(0);
+  });
+});
+
+describe('browser services composition: Review_Disposition (task 11.5)', () => {
+  it('saves a disposition through the accepted ReviewService only in the confirmed Writer_Tab', async () => {
+    const db = await fresh.open();
+    const fx = await reviewFixture(db);
+    const pairKey = fx.pairKeys[0];
+    if (pairKey === undefined) throw new Error('no pair');
+    const target = { runId: fx.runId, pairKey };
+    const readOnly: WriterRole = {
+      role: () => 'read-only',
+      readOnlyReason: () => 'lock-held-elsewhere',
+    };
+    const refused = await services(readOnly, () => Promise.resolve(db)).submitDisposition({
+      target,
+      form: form(),
+    });
+    expect(refused.kind).toBe('refused');
+    expect(await db.count('decisionEntries')).toBe(0);
+
+    const saved = await services(WRITER, () => Promise.resolve(db)).submitDisposition({
+      target,
+      form: form({ disposition: 'Not a duplicate' }),
+    });
+    expect(saved.kind).toBe('committed');
+    const entries = await db.getAll('decisionEntries');
+    expect(entries.map((e) => [e.pairKey, e.screeningRunId, e.disposition])).toEqual([
+      [target.pairKey, fx.runId, 'Not a duplicate'],
+    ]);
   });
 });

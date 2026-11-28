@@ -444,4 +444,127 @@ export const copy = {
   fullRunNotSaved: 'Full screening run failed. {message} Earlier results are unchanged.',
   fullRunUnexpected:
     'Full screening run failed because of an unexpected problem in this tab. No save of a screening result was confirmed. Earlier results are unchanged.',
+  // Comparison_View (task 11.5; design 5.9, 5.12, 7, 12.5, 12.6, 13; ADS-4.7, ADS-9.1 to
+  // ADS-9.4, ADS-9.6 to ADS-9.9, ADS-10.1, ADS-10.3, ADS-10.6, ADS-11.6, ADS-13.2, ADS-13.3,
+  // ADS-13.5, ADS-14.7).
+  candidateOpenComparison: 'Open the Comparison_View of candidate pair {rank}',
+  comparisonHeading: 'Comparison_View of two records',
+  comparisonBackToList: 'Back to the Duplicate candidates list',
+  comparisonIntro:
+    'This view shows the stored rule output of one Candidate_Pair from one Screening_Run, next to the Source_Data of both records, for human review. A listed pair is not a conclusion that the two records describe the same case. No record is merged, changed, or removed.',
+  comparisonLoading: 'Reading the stored comparison in this browser.',
+  comparisonUnavailable:
+    'The Comparison_View cannot be shown because local browser storage is not available in this tab.',
+  comparisonReadFailed:
+    'The stored comparison could not be read in this tab. Nothing was changed. Reload the application and try again.',
+  comparisonNotFoundHeading: 'Comparison not found',
+  comparisonNotFoundBody:
+    'No stored screening result matches this Screening_Run_ID and Pair_Key in this browser. Nothing was changed. Open a pair from the Duplicate candidates list.',
+  comparisonCurrent:
+    'This is the current result for this pair: the most recent completed Screening_Run that compared these two records listed it for human review.',
+  comparisonSuperseded:
+    'Earlier result. A later Screening_Run ({latestRunId}) compared the same two records, so this is not the current result for this pair. Every value below, including the score, comes from Screening_Run {runId} and its versions. A disposition recorded here is stored with this earlier evidence.',
+  comparisonNotListed:
+    'This stored result was not listed at the Reporting_Threshold in its Screening_Run, so it does not appear in the Duplicate candidates list. Every value below comes from Screening_Run {runId}. A disposition recorded here is stored with this evidence.',
+  comparisonScopeUnverified:
+    'The stored record of Screening_Run {runId} does not show that this run compared these two records, so this result cannot be confirmed as current. It is shown exactly as stored and nothing was changed. A disposition recorded here is stored with this evidence.',
+  comparisonRecordsHeading: 'Records compared',
+  comparisonRecordA: 'Record A (lower Record_ID)',
+  comparisonRecordB: 'Record B (higher Record_ID)',
+  comparisonImportedAt: 'Imported at (UTC)',
+  comparisonImportTimeUnknown: 'Import time unknown',
+  comparisonRecordMissing:
+    'Stored case not found. Its Source_Data cannot be shown, and a disposition for this pair cannot be saved.',
+  comparisonOpenCaseA: 'Open the case detail of Record A',
+  comparisonOpenCaseB: 'Open the case detail of Record B',
+  comparisonPairSummaryHeading: 'Pair summary (rule output)',
+  comparisonPairKey: 'Pair_Key',
+  comparisonScreeningRun: 'Screening_Run_ID',
+  comparisonRunFinished: 'Finished {finishedAt} (UTC).',
+  comparisonConfigurationVersion: 'Configuration_Version',
+  comparisonVersions: 'Screener and normalization versions',
+  comparisonVersionsValue: 'screener {screenerVersion}, normalization {normalizationVersion}',
+  comparisonSourceIntro:
+    'Narratives are shown exactly as stored after privacy screening, as plain text. The complete Source_Data of each record is on its case detail page.',
+  comparisonNarrativeA: 'Narrative of Record A',
+  comparisonNarrativeB: 'Narrative of Record B',
+  comparisonSignalsHeading: 'Signal-by-signal comparison',
+  comparisonSignalsCaption: 'Signal-by-signal comparison (Rule output)',
+  comparisonSignalsCardsLabel: 'Signal-by-signal comparison (Rule output), one card per signal',
+  comparisonSignalsIntro:
+    'Each of the nine comparison signals is shown with the stored Source_Data value of both records, the Comparison_Values that the screener compared, the method, the Signal_Outcome, and the points it contributed, as stored for this Screening_Run. Nothing here is computed again.',
+  comparisonColumnSignal: 'Signal',
+  comparisonColumnSourceA: 'Record A source value',
+  comparisonColumnSourceB: 'Record B source value',
+  comparisonColumnComparisonValues: 'Comparison values',
+  comparisonColumnOutcome: 'Outcome',
+  comparisonColumnPoints: 'Points',
+  comparisonValueBlank: 'Blank (no value provided)',
+  comparisonValueStatedUnknown: 'Stated as unknown',
+  comparisonValueRedacted: '[REDACTED] (not compared)',
+  comparisonValueNotComparable: 'Not comparable',
+  comparisonValueA: 'A:',
+  comparisonValueB: 'B:',
+  comparisonValueNone: 'None (not compared)',
+  comparisonMethod: 'Method: {method}',
+  comparisonMethodExact: 'exact comparison of Comparison_Values',
+  comparisonMethodLevenshtein: 'Levenshtein string similarity',
+  comparisonMethodJaccard: 'Jaccard word overlap',
+  comparisonMethodDateTolerance: 'date comparison with the configured tolerance',
+  comparisonMethodAgeGroup: 'age-group comparison',
+  comparisonMethodControlledValue: 'controlled-value comparison',
+  comparisonMethodComposite: 'composite of sub-attributes',
+  comparisonOutcomeExact: 'Exact match',
+  comparisonOutcomeApproximate: 'Approximate match',
+  comparisonOutcomeConflict: 'Conflict',
+  comparisonOutcomeDiffers: 'Differs',
+  comparisonOutcomeBlank: 'Blank',
+  comparisonOutcomeUnknown: 'Stated as unknown',
+  comparisonOutcomeNotComparable: 'Not comparable',
+  comparisonIncompleteEvidence:
+    'Some source fields of this signal were not available and were left out of the comparison.',
+  comparisonSignalMissing: 'No stored result for this signal.',
+  comparisonPointsValue: '{points} points',
+  comparisonExplanationHeading: 'Pair_Explanation',
+  comparisonExplanationNone: 'None.',
+  comparisonCapsHeading: 'Critical_Conflict_Rule band caps',
+  comparisonCapsNone: 'No Critical_Conflict_Rule band cap was applied.',
+  comparisonReviewIntro:
+    'A Review_Disposition is a person\u2019s duplicate-screening judgment about this pair. Each saved disposition is added as a new entry to the local Decision history; earlier entries are kept unchanged. A disposition is never derived from the score and is not a final medical assessment.',
+  comparisonCurrentHeading: 'Current_Disposition',
+  comparisonCurrentRecorded:
+    'Recorded {recordedAt} (UTC) with the evidence of Screening_Run {runId}. Decision_Entry_ID: {decisionEntryId}.',
+  comparisonFormHeading: 'Record a Review_Disposition',
+  comparisonFormInstructions:
+    'All three items are required: choose one disposition, enter a fictional reviewer identity, and enter a rationale. The identity and the rationale are checked by the privacy screener before anything is saved. The disposition is stored with the evidence of Screening_Run {runId}.',
+  comparisonRationaleHint:
+    'Describe the reasons for your screening judgment. Do not enter personal information.',
+  comparisonIdentityExamples: 'Examples: {examples}.',
+  comparisonSubmit: 'Save disposition',
+  comparisonSubmitting: 'Saving the disposition. Wait for the result.',
+  comparisonWriterPending:
+    'A disposition cannot be saved yet. This tab is still checking whether it can have exclusive access to save data.',
+  comparisonReadOnly:
+    'A disposition cannot be saved in this tab because it does not have exclusive access to save data. The comparison and the history can still be read here.',
+  comparisonServiceUnavailable:
+    'A disposition cannot be saved because local storage could not be prepared in this tab.',
+  comparisonRedactionAccept: 'Store the {field} as [REDACTED]',
+  comparisonReviewUnexpected:
+    'The disposition was not saved because of an unexpected problem in this tab. No save was confirmed. Your entries are still in the form.',
+  comparisonHistoryHeading: 'Decision history of this pair',
+  comparisonHistoryIntro:
+    'Every Decision_Entry of this Pair_Key, oldest first, with the evidence the reviewer saw. The Decision history is a local demonstration record, is not tamper-proof, and is not a regulatory-compliant audit trail.',
+  comparisonHistoryEmpty: 'No disposition has been recorded for this pair yet.',
+  comparisonHistoryReloadFailed:
+    'The disposition was saved, but the history could not be read again in this tab. Reload the page to see it.',
+  comparisonEntryHeading: 'Decision_Entry {number} of {total}',
+  comparisonEntryId: 'Decision_Entry_ID',
+  comparisonEntryRecordedAt: 'Recorded at (UTC)',
+  comparisonEntryDisposition: 'Disposition',
+  comparisonEntryReviewer: 'Fictional reviewer identity (after privacy screening)',
+  comparisonEntryRationale: 'Rationale (after privacy screening)',
+  comparisonEntryRun: 'Screening_Run_ID of the evidence',
+  comparisonEntryScore: 'Similarity score snapshot',
+  comparisonEntryBand: 'Similarity_Band snapshot',
+  comparisonEntryOutcomes: 'Signal_Outcome snapshot',
 } as const;

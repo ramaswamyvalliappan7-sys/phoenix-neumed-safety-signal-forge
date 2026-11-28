@@ -15,6 +15,7 @@ import type { ScreeningOutcome } from '../services/screening-service.ts';
 import { formatCount } from '../services/screening-service.ts';
 import { useAnnounce } from './announcer.ts';
 import { SourceValueText, caseDetailPath } from './CasesPage.tsx';
+import { comparisonPath } from './ComparisonPage.tsx';
 import { copy } from './copy.ts';
 import { RuleOutputLabel } from './labels.tsx';
 import {
@@ -34,7 +35,8 @@ import {
 // calls the accepted ScreeningService.startFullScreeningRun and is available only in the
 // confirmed Writer_Tab; success is reported only after the service returns a committed run.
 // Every value from a case is rendered as a React text node, never as markup (design 12.6).
-// Filters, search, CSV export, and the Comparison_View are later tasks.
+// Each pair links to its Comparison_View by Screening_Run_ID and Pair_Key (task 11.5).
+// Filters, search, and CSV export are later tasks.
 
 function fill(template: string, values: Record<string, string | number>): string {
   return template.replace(/\{(\w+)\}/g, (whole, name: string) =>
@@ -569,7 +571,7 @@ function Disposition({ entry }: { entry: CandidateListEntry }) {
   );
 }
 
-function Provenance({ entry }: { entry: CandidateListEntry }) {
+function Provenance({ entry, rank }: { entry: CandidateListEntry; rank: number }) {
   return (
     <>
       <RuleOutputLabel />
@@ -581,13 +583,19 @@ function Provenance({ entry }: { entry: CandidateListEntry }) {
           screenerVersion: entry.pair.screenerVersion,
         })}
       </span>
+      <Link
+        to={comparisonPath(entry.pair.runId, entry.pair.pairKey)}
+        className="mt-1 inline-flex min-h-11 items-center font-semibold text-primary underline"
+      >
+        {fill(copy.candidateOpenComparison, { rank })}
+      </Link>
     </>
   );
 }
 
 interface Field {
   label: string;
-  render: (entry: CandidateListEntry) => ReactNode;
+  render: (entry: CandidateListEntry, rank: number) => ReactNode;
   className?: string;
 }
 
@@ -626,7 +634,7 @@ const FIELDS: readonly Field[] = [
   },
   {
     label: copy.candidateColumnProvenance,
-    render: (e) => <Provenance entry={e} />,
+    render: (e, rank) => <Provenance entry={e} rank={rank} />,
     className: 'min-w-60',
   },
 ];
@@ -665,7 +673,7 @@ function CandidateTable({ entries }: { entries: CandidateListEntry[] }) {
               </th>
               {FIELDS.map((field) => (
                 <td key={field.label} className={`${CELL} ${field.className ?? ''}`}>
-                  {field.render(entry)}
+                  {field.render(entry, index + 1)}
                 </td>
               ))}
             </tr>
@@ -706,7 +714,7 @@ function CandidateCard({ entry, rank }: { entry: CandidateListEntry; rank: numbe
           {FIELDS.map((field) => (
             <div key={field.label}>
               <dt className="font-semibold text-ink-muted">{field.label}</dt>
-              <dd className="min-w-0">{field.render(entry)}</dd>
+              <dd className="min-w-0">{field.render(entry, rank)}</dd>
             </div>
           ))}
         </dl>
