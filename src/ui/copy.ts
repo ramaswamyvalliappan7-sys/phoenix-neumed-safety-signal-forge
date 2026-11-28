@@ -109,4 +109,28 @@ export const copy = {
     'Duplicate screening was already started once for this import. Screening is not retried automatically. Use Retry screening.',
   screeningCompleted:
     'Screening finished. Every pair in scope was compared. Listed pairs are rule output for human review, not a conclusion.',
+  // Review_Disposition form and save outcomes (design 2, 7, 8.2, Error Handling; ADS-10.3 to
+  // ADS-10.6, ADS-20.9, ADS-20.10; task 9.3). {placeholders} are filled only with the fixed
+  // field labels and privacy category names below, never with entered or stored text.
+  reviewFieldDisposition: 'Disposition',
+  reviewFieldReviewerIdentity: 'Fictional reviewer identity',
+  reviewFieldRationale: 'Rationale',
+  reviewFormIncomplete: 'Nothing was saved. Complete the missing items: {items}.',
+  // Exact wording of design 2 for a weak (name-like) match, shown before saving.
+  reviewWeakMatchNotice: 'This text matches a name-like pattern and would be stored as [REDACTED]',
+  reviewRedactionNotAccepted:
+    'Nothing was saved yet. Read the notice beside each marked field. Save again to store the marked text as [REDACTED], or change the text.',
+  reviewStrongMatchItem: '{field}: {category} pattern (\u2022\u2022\u2022\u2022)',
+  reviewStrongMatchRefused:
+    'Nothing from this submission was saved because it contains text that looks like personal information: {items}. Change the marked text and submit again.',
+  reviewFictionalIdentityHint:
+    'Use a fictional identity only. These examples were checked against the privacy patterns and match none of them.',
+  reviewFictionalIdentityA: 'Reviewer A (demo), drug safety physician',
+  reviewFictionalIdentityB: 'Reviewer B (demo), drug safety physician',
+  reviewFictionalIdentityC: 'Reviewer C (demo), pharmacovigilance physician',
+  reviewEvidenceUnavailable:
+    'The screening result for this pair could not be found, so the disposition was not saved. Reload the data and try again.',
+  reviewFormKept: 'Your entries are still in the form. Nothing from this submission was saved.',
+  reviewSaved:
+    'The disposition was saved in the local Decision history. Human screening judgment. Not a final medical assessment. No records were merged or changed.',
 } as const;
