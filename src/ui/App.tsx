@@ -7,12 +7,17 @@ import {
   type ReactNode,
 } from 'react';
 import { Link, NavLink, Route, Routes, useLocation } from 'react-router';
-import type { ScreenAfterImport } from '../services/browser-import-service.ts';
+import type {
+  ScreenAfterImport,
+  StartFullScreeningRun,
+} from '../services/browser-import-service.ts';
+import type { CandidateReader } from '../services/candidate-reader.ts';
 import type { CaseReader } from '../services/case-reader.ts';
 import type { ImportService } from '../services/import-service.ts';
 import { AnnouncerProvider, type Announcement } from './announcer.ts';
 import { CaseDetailPage, CaseListPage } from './CasesPage.tsx';
 import { copy } from './copy.ts';
+import { DuplicateCandidatesPage } from './DuplicateCandidatesPage.tsx';
 import { PageErrorBoundary } from './ErrorBoundary.tsx';
 import { ImportPage } from './ImportPage.tsx';
 import { NotFoundPage, OverviewPage, PlaceholderPage } from './pages.tsx';
@@ -32,9 +37,10 @@ export const PRIMARY_NAVIGATION = [
   { path: '/decision-history', label: copy.navDecisionHistory },
 ] as const;
 
-// Pages that are still placeholders (built by tasks 11.4 and 11.6).
+// Pages that are still placeholders (built by task 11.6).
 const PLACEHOLDER_NAVIGATION = PRIMARY_NAVIGATION.filter(
-  (item) => item.path !== '/import' && item.path !== '/cases',
+  (item) =>
+    item.path !== '/import' && item.path !== '/cases' && item.path !== '/duplicate-candidates',
 );
 
 const MAIN_ID = 'main-content';
@@ -49,6 +55,8 @@ export function App({
   importService = null,
   screenAfterImport = null,
   caseReader = null,
+  candidateReader = null,
+  startFullScreeningRun = null,
 }: {
   writer: WriterStatusSource;
   /** The accepted ImportService of this tab (task 11.2); without it, import is unavailable. */
@@ -57,6 +65,10 @@ export function App({
   screenAfterImport?: ScreenAfterImport | null;
   /** Read-only access to stored cases (task 11.3); without it, cases cannot be shown. */
   caseReader?: CaseReader | null;
+  /** Read-only access to stored screening results (task 11.4). */
+  candidateReader?: CandidateReader | null;
+  /** The accepted ScreeningService.startFullScreeningRun of this tab (task 11.4). */
+  startFullScreeningRun?: StartFullScreeningRun | null;
 }) {
   return (
     <AppShell writer={writer}>
@@ -74,6 +86,16 @@ export function App({
         />
         <Route path="/cases" element={<CaseListPage reader={caseReader} />} />
         <Route path="/cases/:recordId" element={<CaseDetailPage reader={caseReader} />} />
+        <Route
+          path="/duplicate-candidates"
+          element={
+            <DuplicateCandidatesPage
+              writer={writer}
+              reader={candidateReader}
+              startFullScreeningRun={startFullScreeningRun}
+            />
+          }
+        />
         {PLACEHOLDER_NAVIGATION.map((item) => (
           <Route
             key={item.path}

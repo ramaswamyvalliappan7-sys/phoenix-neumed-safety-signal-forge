@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { HashRouter } from 'react-router';
 import { browserWriterLockManager, createWriterCoordinator } from './coordination/index.ts';
 import { createBrowserServices, type BrowserServices } from './services/browser-import-service.ts';
+import { createCandidateReader } from './services/candidate-reader.ts';
 import { createCaseReader } from './services/case-reader.ts';
 import {
   createBrowserClock,
@@ -73,6 +74,12 @@ const services = createServicesForTab();
 // Read-only access to stored cases for the Case list and Case detail (task 11.3). It never
 // writes and needs no writer access, so it is also available in a Read_Only_Tab.
 const caseReader = createCaseReader({ openDatabase: openLocalStore });
+// Read-only access to stored screening results for the Duplicate candidates list (task 11.4),
+// also available in a Read_Only_Tab. Starting a full run goes through the ScreeningService.
+const candidateReader = createCandidateReader({
+  openDatabase: openLocalStore,
+  hasher: createBrowserHasher(),
+});
 
 createRoot(rootElement).render(
   <StrictMode>
@@ -82,6 +89,8 @@ createRoot(rootElement).render(
         importService={services?.importService ?? null}
         screenAfterImport={services?.screenAfterImport ?? null}
         caseReader={caseReader}
+        candidateReader={candidateReader}
+        startFullScreeningRun={services?.startFullScreeningRun ?? null}
       />
     </HashRouter>
   </StrictMode>,

@@ -25,6 +25,7 @@ import { createImportService, type ImportOutcome, type ImportService } from './i
 import {
   createScreeningService,
   type AutomaticScreeningOutcome,
+  type ScreeningOutcome,
   type ScreeningRunOptions,
   type ScreeningService,
   type StartScreeningWorker,
@@ -48,9 +49,14 @@ export type ScreenAfterImport = (
   options?: ScreeningRunOptions,
 ) => Promise<AutomaticScreeningOutcome>;
 
+/** Starts a full Screening_Run ("Start full screening run", ADS-2.2). */
+export type StartFullScreeningRun = (options?: ScreeningRunOptions) => Promise<ScreeningOutcome>;
+
 export interface BrowserServices {
   importService: ImportService;
   screenAfterImport: ScreenAfterImport;
+  /** The accepted ScreeningService.startFullScreeningRun of this tab (task 11.4). */
+  startFullScreeningRun: StartFullScreeningRun;
 }
 
 /** True only for an import that stored cases (WriteKind 'import'); see design 5.11. */
@@ -119,5 +125,14 @@ export function createBrowserServices(deps: BrowserServicesDependencies): Browse
     return attempt;
   };
 
-  return Object.freeze({ importService, screenAfterImport });
+  // A full run (task 11.4) is also awaited by a new import, so that the import's one automatic
+  // run is not refused as 'already running'. An earlier pending run is still awaited too.
+  const startFullScreeningRun: StartFullScreeningRun = async (options) => {
+    const attempt = ready().then((s) => s.screening.startFullScreeningRun(options));
+    const previous = pendingScreening;
+    pendingScreening = Promise.all([previous, attempt.catch(() => undefined)]);
+    return attempt;
+  };
+
+  return Object.freeze({ importService, screenAfterImport, startFullScreeningRun });
 }

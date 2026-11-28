@@ -27,7 +27,7 @@ export const copy = {
   navDecisionHistory: 'Decision history',
   overviewHeading: 'Overview',
   overviewScaffoldNotice:
-    'This demonstration is being built step by step. Synthetic case files can be imported on the Import page, and duplicate screening runs automatically once after each import that stores cases. Stored cases can be read on the Cases page. Human comments, the duplicate candidate list, and decision history are not yet available in the browser.',
+    'This demonstration is being built step by step. Synthetic case files can be imported on the Import page, and duplicate screening runs automatically once after each import that stores cases. Stored cases can be read on the Cases page, and listed duplicate candidate pairs on the Duplicate candidates page. Human comments, the pair comparison view, and decision history are not yet available in the browser.',
   // Shown on every page whose content is built in a later task. No control is shown.
   pagePlaceholderNotice:
     'This page is not available yet in this version. It is added in a later development step. Nothing can be imported, reviewed, or saved from this page.',
@@ -208,7 +208,7 @@ export const copy = {
   screeningAfterImportStarted:
     'Duplicate screening started automatically for this import. The import is already saved.',
   screeningAfterImportCompleted:
-    'Duplicate screening finished and its result was saved. Pairs compared: {pairsCompared}. Pairs listed for human review: {candidateCount}. Screening_Run ID: {runId}. Listed pairs are rule output for human review, not a conclusion. The Duplicate candidates page that shows them is added in a later development step.',
+    'Duplicate screening finished and its result was saved. Pairs compared: {pairsCompared}. Pairs listed for human review: {candidateCount}. Screening_Run ID: {runId}. Listed pairs are rule output for human review, not a conclusion. They are shown on the Duplicate candidates page.',
   screeningAfterImportNotCompleted:
     '{message} The import above is saved and unchanged. Screening is not retried automatically.',
   screeningAfterImportUnexpected:
@@ -332,4 +332,116 @@ export const copy = {
   caseFindingsNone: 'No Findings are recorded for this record.',
   caseFindingsCaption: 'Findings of this record',
   caseColumnProvenance: 'Provenance',
+  // Duplicate candidates list (design 5.8, 5.11, 5.12, 12.4; ADS-5.12, ADS-6.3, ADS-7.3,
+  // ADS-7.4, ADS-7.9, ADS-7.11, ADS-7.13, ADS-8.9, ADS-12.4, ADS-12.5; task 11.4). Reading
+  // needs no writer access. {placeholders} are filled only with whole numbers, stored
+  // identifiers, stored timestamps, stored versions, fixed labels, and stored rule output.
+  candidatesStatementLabel: 'About duplicate screening',
+  candidatesStatementCaseLevel:
+    'Duplicate screening compares individual case records with each other. It is case-level comparison and is not aggregate pharmacovigilance safety signal detection.',
+  candidatesStatementNoConclusion:
+    'Similarity between two records does not show that a product caused an event, does not show that the recorded information is medically correct, and is not a clinical or medical conclusion.',
+  candidatesStatementHeuristic:
+    'The Heuristic similarity score (not a probability) is an unvalidated demonstration heuristic computed by fixed rules. The score is not a probability, and its bands are not classifications.',
+  candidatesStatementHumanReview:
+    'Every listed pair is a pair for human review, not a conclusion that the two records describe the same case. No record is merged, changed, or removed.',
+  candidatesLoading: 'Reading the stored screening results in this browser.',
+  candidatesUnavailable:
+    'Duplicate candidates cannot be shown because local browser storage is not available in this tab.',
+  candidatesReadFailed:
+    'The stored screening results could not be read in this tab. Nothing was changed. Reload the application and try again.',
+  candidatesNoCases:
+    'No cases are stored in this browser yet, so no pair can be screened. Import a synthetic Case_File to add cases.',
+  candidatesNoRun:
+    'No duplicate screening run has completed for the stored cases yet, so no candidate pairs can be shown. This does not show that no duplicates exist.',
+  candidatesEmptyCompleted:
+    'No pair reached the Reporting_Threshold under the current Screening_Configuration. This does not show that no duplicates exist.',
+  candidatesEmptyIncomplete:
+    'No candidate pairs are shown, but screening is incomplete for {count} records. This does not show that no duplicates exist.',
+  candidatesUnscreenedNotice:
+    'Screening is incomplete for {count} stored records: they have not been compared with every other stored record under the current configuration and screener version. Pairs involving them may be missing from this list.',
+  candidatesAttemptFailed:
+    'The last screening attempt did not finish, so no result of it was saved. Earlier results are unchanged and are shown with their own run.',
+  candidatesAttemptUnfinished:
+    'A screening run was started and has not finished. It may still be running, or it was interrupted. The results shown come only from earlier completed runs.',
+  candidatesVersionsNotice:
+    'Some pairs were screened with an earlier configuration or screener version. Start a full screening run to rescreen all pairs.',
+  candidatesLatestRun:
+    'Latest completed Screening_Run: {runId}, {scope}, finished {finishedAt} (UTC). Pairs compared: {pairsCompared}. Pairs listed for human review in that run: {candidateCount}.',
+  candidatesScopeFull: 'full run (every pair of the records it screened)',
+  candidatesScopeBatch:
+    'incremental run after an import (new records with each other and with earlier records)',
+  candidatesFromOneRun: 'The {count} pairs shown come from one completed Screening_Run: {runId}.',
+  candidatesFromSeveralRuns:
+    'The {count} pairs shown come from {runs} completed Screening_Runs. Each pair shows the result of the most recent run that compared it, labelled with that run. A pair that a later run did not compare keeps its earlier result.',
+  candidatesOrderNote:
+    'Ranking order: Heuristic similarity score from highest to lowest, then Evidence_Coverage from highest to lowest, then the lower and the higher Record_ID.',
+  candidatesTableCaption: 'Listed Candidate_Pairs in ranking order (rule output)',
+  candidatesCardListLabel: 'Listed Candidate_Pairs in ranking order (rule output), as cards',
+  candidateCardHeading: 'Candidate pair {rank}',
+  candidateColumnRank: 'Rank',
+  candidateColumnRecords: 'Records',
+  candidateColumnSummary: 'Summary of contributions and Conflicts',
+  candidateColumnProvenance: 'Provenance',
+  candidateRecordA: 'Record A (lower Record_ID)',
+  candidateRecordB: 'Record B (higher Record_ID)',
+  candidateRecordId: 'Record_ID',
+  candidateCaseReference: 'Case_Reference',
+  candidateBatchId: 'Batch_ID',
+  candidateRecordMissing: 'Stored case not found',
+  candidateRelationship: 'Pair_Relationship',
+  candidateRelationshipSameBatch: 'Same_Batch (both records from the same import)',
+  candidateRelationshipCrossImport: 'Cross_Import (records from different imports)',
+  candidateRelationshipBatchUnknown: 'Batch_Unknown (at least one record has no Batch_ID)',
+  candidateScoreValue: '{score} points',
+  candidateScoreStatement: 'Unvalidated heuristic; not a probability.',
+  candidateBand: 'Similarity_Band',
+  candidateBandStatement:
+    'Bands are unvalidated demonstration heuristics. A band is not a probability and not a classification.',
+  candidateCap: 'Band limited by the {signal} conflict rule to at most {band}.',
+  candidateCoverage: 'Evidence_Coverage',
+  candidateCoverageValue: '{coverage} of 100 points',
+  candidateLimitedInformation: 'Limited_Information_Flag',
+  candidateLimitedYes: 'Limited information: Evidence_Coverage is below the configured minimum.',
+  candidateLimitedNo: 'Not flagged',
+  candidateRetention: 'Listed for review despite conflicting values',
+  candidateRetentionReason: 'Retention_Reason:',
+  candidatePositiveHeading: 'Largest positive contributions (up to three)',
+  candidatePositiveNone: 'No positive contribution.',
+  candidateConflictsHeading: 'Conflicts',
+  candidateConflictsNone: 'No Conflicts.',
+  candidateContributionFallback: '{signal}: {outcome} ({points} points)',
+  candidateDisposition: 'Current_Disposition',
+  candidateNotYetReviewed: 'Not yet reviewed',
+  candidateDispositionRecorded: 'Recorded {recordedAt} (UTC). Not a final medical assessment.',
+  candidateRunLabel:
+    'Screened in run {runId} on {finishedAt} (UTC), configuration {configurationVersion}, screener {screenerVersion}.',
+  // "Start full screening run" control and its states (design 5.8, 5.10, 5.11; ADS-2.2).
+  fullRunHeading: 'Full screening run',
+  fullRunIntro:
+    'A full screening run compares every pair of stored records with the current Screening_Configuration. Earlier runs and their results are kept unchanged. Only the tab with exclusive access can start it.',
+  fullRunServiceUnavailable:
+    'A full screening run cannot be started because local storage could not be prepared in this tab.',
+  fullRunWriterPending:
+    'A full screening run cannot be started yet. This tab is still checking whether it can have exclusive access to save data.',
+  fullRunReadOnly:
+    'A full screening run cannot be started in this tab because it does not have exclusive access to save data. Stored results can still be read here.',
+  fullRunStatusLabel: 'Status:',
+  fullRunStateStarted: 'Started',
+  fullRunStateRunning: 'Running',
+  fullRunStateCompleted: 'Completed',
+  fullRunStateRefused: 'Refused',
+  fullRunStateIncomplete: 'Incomplete',
+  fullRunStateFailed: 'Failed',
+  fullRunRequested:
+    'Full screening run requested. Preparing the comparison in this tab. Nothing is saved until every pair has been compared.',
+  fullRunStarted: 'Full screening run started. Pairs to compare: {expected}.',
+  fullRunProgressLabel: 'Full screening run progress',
+  fullRunCompleted:
+    'Full screening run finished and its result was saved. Pairs compared: {pairsCompared}. Pairs listed for human review: {candidateCount}. Screening_Run ID: {runId}. Listed pairs are rule output for human review, not a conclusion.',
+  fullRunRefused: 'Full screening run refused. {message}',
+  fullRunIncomplete: 'Full screening run incomplete. {message} Earlier results are unchanged.',
+  fullRunNotSaved: 'Full screening run failed. {message} Earlier results are unchanged.',
+  fullRunUnexpected:
+    'Full screening run failed because of an unexpected problem in this tab. No save of a screening result was confirmed. Earlier results are unchanged.',
 } as const;

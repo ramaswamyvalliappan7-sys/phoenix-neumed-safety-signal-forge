@@ -175,3 +175,53 @@ describe('browser services composition', () => {
     expect(worker.startedCount()).toBe(2);
   });
 });
+
+describe('browser services: full screening run (task 11.4)', () => {
+  it('delegates to the accepted ScreeningService and a new import waits for it', async () => {
+    const held = gate();
+    const worker = createStubWorker({ hold: { at: 0, until: held.wait } });
+    const db = await fresh.open();
+    const { importService, startFullScreeningRun } = services(
+      WRITER,
+      () => Promise.resolve(db),
+      worker,
+    );
+    const first = await importService.importCaseFile({
+      file: file(),
+      referenceDate: REFERENCE_DATE,
+    });
+    expect(first.kind).toBe('committed');
+    const running = startFullScreeningRun();
+    let imported = false;
+    const second = importService
+      .importCaseFile({ file: file(), referenceDate: REFERENCE_DATE })
+      .then((outcome) => {
+        imported = true;
+        return outcome;
+      });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(imported).toBe(false);
+    held.open();
+    const outcome = await running;
+    expect(outcome.kind).toBe('committed');
+    if (outcome.kind !== 'committed') throw new Error(outcome.kind);
+    expect(outcome.run.scopeKind).toBe('full');
+    expect(worker.startedCount()).toBe(1);
+    expect((await second).kind).toBe('committed');
+    expect(await db.count('cases')).toBe(2);
+  });
+
+  it('refuses in a tab that is not the confirmed Writer_Tab and stores nothing', async () => {
+    const readOnly: WriterRole = {
+      role: () => 'read-only',
+      readOnlyReason: () => 'lock-held-elsewhere',
+    };
+    const worker = createStubWorker();
+    const db = await fresh.open();
+    const { startFullScreeningRun } = services(readOnly, () => Promise.resolve(db), worker);
+    const outcome = await startFullScreeningRun();
+    expect(outcome).toMatchObject({ kind: 'refused', reason: 'not-writer' });
+    expect(worker.startedCount()).toBe(0);
+    expect(await db.count('operations')).toBe(0);
+  });
+});
