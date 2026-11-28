@@ -8,8 +8,10 @@ import {
 } from 'react';
 import { Link, NavLink, Route, Routes, useLocation } from 'react-router';
 import type { ScreenAfterImport } from '../services/browser-import-service.ts';
+import type { CaseReader } from '../services/case-reader.ts';
 import type { ImportService } from '../services/import-service.ts';
 import { AnnouncerProvider, type Announcement } from './announcer.ts';
+import { CaseDetailPage, CaseListPage } from './CasesPage.tsx';
 import { copy } from './copy.ts';
 import { PageErrorBoundary } from './ErrorBoundary.tsx';
 import { ImportPage } from './ImportPage.tsx';
@@ -30,6 +32,11 @@ export const PRIMARY_NAVIGATION = [
   { path: '/decision-history', label: copy.navDecisionHistory },
 ] as const;
 
+// Pages that are still placeholders (built by tasks 11.4 and 11.6).
+const PLACEHOLDER_NAVIGATION = PRIMARY_NAVIGATION.filter(
+  (item) => item.path !== '/import' && item.path !== '/cases',
+);
+
 const MAIN_ID = 'main-content';
 const NAV_ID = 'primary-navigation';
 // Wide layout with a permanent sidebar from this width (Tailwind "lg").
@@ -41,12 +48,15 @@ export function App({
   writer,
   importService = null,
   screenAfterImport = null,
+  caseReader = null,
 }: {
   writer: WriterStatusSource;
   /** The accepted ImportService of this tab (task 11.2); without it, import is unavailable. */
   importService?: ImportService | null;
   /** Starts the automatic Screening_Run after a committed import (design 5.11). */
   screenAfterImport?: ScreenAfterImport | null;
+  /** Read-only access to stored cases (task 11.3); without it, cases cannot be shown. */
+  caseReader?: CaseReader | null;
 }) {
   return (
     <AppShell writer={writer}>
@@ -62,7 +72,9 @@ export function App({
             />
           }
         />
-        {PRIMARY_NAVIGATION.filter((item) => item.path !== '/import').map((item) => (
+        <Route path="/cases" element={<CaseListPage reader={caseReader} />} />
+        <Route path="/cases/:recordId" element={<CaseDetailPage reader={caseReader} />} />
+        {PLACEHOLDER_NAVIGATION.map((item) => (
           <Route
             key={item.path}
             path={item.path}

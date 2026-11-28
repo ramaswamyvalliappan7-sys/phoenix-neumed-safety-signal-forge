@@ -16,6 +16,7 @@ import { isScreeningEligible, type ScreenAfterImport } from '../services/browser
 import type { AutomaticScreeningOutcome } from '../services/screening-service.ts';
 import { useAnnounce } from './announcer.ts';
 import { copy } from './copy.ts';
+import { RuleOutputLabel, SeverityLabel } from './labels.tsx';
 import {
   isConfirmedWriter,
   readOnlyReasonText,
@@ -395,56 +396,6 @@ function OutcomeMessage({
       {problem && <h2 className="mb-1 text-lg font-semibold">{copy.importErrorHeading}</h2>}
       <p className="font-medium">{outcome.text}</p>
     </div>
-  );
-}
-
-function SeverityIcon({ severity }: { severity: Severity }) {
-  const common = { width: 16, height: 16, viewBox: '0 0 16 16', 'aria-hidden': true } as const;
-  if (severity === 'Error') {
-    return (
-      <svg {...common} className="inline shrink-0">
-        <polygon points="5,1 11,1 15,5 15,11 11,15 5,15 1,11 1,5" fill="currentColor" />
-      </svg>
-    );
-  }
-  if (severity === 'Warning') {
-    return (
-      <svg {...common} className="inline shrink-0">
-        <polygon points="8,1 15,15 1,15" fill="currentColor" />
-      </svg>
-    );
-  }
-  return (
-    <svg {...common} className="inline shrink-0">
-      <circle cx="8" cy="8" r="7" fill="currentColor" />
-      <rect x="7" y="7" width="2" height="5" fill="white" />
-      <rect x="7" y="4" width="2" height="2" fill="white" />
-    </svg>
-  );
-}
-
-const SEVERITY_STYLE: Record<Severity, string> = {
-  Error: 'bg-error-bg text-error-text',
-  Warning: 'bg-warning-bg text-warning-text',
-  Information: 'bg-info-bg text-info-text',
-};
-
-function SeverityLabel({ severity }: { severity: Severity }) {
-  return (
-    <span
-      className={`inline-flex items-center gap-1 rounded-control px-2 py-0.5 text-sm font-semibold ${SEVERITY_STYLE[severity]}`}
-    >
-      <SeverityIcon severity={severity} />
-      {severity}
-    </span>
-  );
-}
-
-function RuleOutputLabel() {
-  return (
-    <span className="inline-flex items-center rounded-control bg-provenance-rule px-2 py-0.5 text-sm font-semibold text-white">
-      {copy.labelRuleOutput}
-    </span>
   );
 }
 

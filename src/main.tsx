@@ -3,12 +3,14 @@ import { createRoot } from 'react-dom/client';
 import { HashRouter } from 'react-router';
 import { browserWriterLockManager, createWriterCoordinator } from './coordination/index.ts';
 import { createBrowserServices, type BrowserServices } from './services/browser-import-service.ts';
+import { createCaseReader } from './services/case-reader.ts';
 import {
   createBrowserClock,
   createBrowserHasher,
   createBrowserIdGenerator,
   createBrowserScreeningWorker,
 } from './services/platform/index.ts';
+import { openPnssfDatabase, type PnssfDatabase } from './storage/index.ts';
 import { App } from './ui/App.tsx';
 import './ui/styles.css';
 
@@ -35,6 +37,19 @@ const writer = createWriterCoordinator({
 });
 void writer.start();
 
+// One Local_Store connection per tab, opened on first use (an import or a case read, never
+// while a page is only rendered). A failed open is not kept, so a later use can try again.
+let localStore: Promise<PnssfDatabase> | null = null;
+function openLocalStore(): Promise<PnssfDatabase> {
+  if (localStore === null) {
+    localStore = openPnssfDatabase();
+    localStore.catch(() => {
+      localStore = null;
+    });
+  }
+  return localStore;
+}
+
 // The ImportService and ScreeningService of this tab (task 11.2). They use the same
 // coordinator, so runWrite refuses every write unless this tab is the confirmed Writer_Tab.
 // The Local_Store is opened on the first import; the screening Web Worker is started only
@@ -48,12 +63,16 @@ function createServicesForTab(): BrowserServices | null {
       ids: createBrowserIdGenerator(),
       hasher: createBrowserHasher(),
       startWorker: createBrowserScreeningWorker,
+      openDatabase: openLocalStore,
     });
   } catch {
     return null;
   }
 }
 const services = createServicesForTab();
+// Read-only access to stored cases for the Case list and Case detail (task 11.3). It never
+// writes and needs no writer access, so it is also available in a Read_Only_Tab.
+const caseReader = createCaseReader({ openDatabase: openLocalStore });
 
 createRoot(rootElement).render(
   <StrictMode>
@@ -62,6 +81,7 @@ createRoot(rootElement).render(
         writer={writer}
         importService={services?.importService ?? null}
         screenAfterImport={services?.screenAfterImport ?? null}
+        caseReader={caseReader}
       />
     </HashRouter>
   </StrictMode>,

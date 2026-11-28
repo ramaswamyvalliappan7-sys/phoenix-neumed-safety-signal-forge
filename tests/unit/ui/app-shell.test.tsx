@@ -108,8 +108,16 @@ describe('application shell: navigation and routing', () => {
   });
 
   it('placeholder pages say that nothing is available yet and show no control', () => {
-    // The Import page is built by task 11.2 (tests/unit/ui/import-page.test.tsx).
-    for (const item of PRIMARY_NAVIGATION.filter((entry) => entry.path !== '/import')) {
+    // The Import page is built by task 11.2 (tests/unit/ui/import-page.test.tsx) and the Cases
+    // page by task 11.3 (tests/unit/ui/cases-page.test.tsx).
+    const placeholders = PRIMARY_NAVIGATION.filter(
+      (entry) => entry.path !== '/import' && entry.path !== '/cases',
+    );
+    expect(placeholders.map((entry) => entry.path)).toEqual([
+      '/duplicate-candidates',
+      '/decision-history',
+    ]);
+    for (const item of placeholders) {
       const view = renderAt(`#${item.path}`);
       const main = screen.getByRole('main');
       expect(main).toHaveTextContent(copy.pagePlaceholderNotice);

@@ -27,7 +27,7 @@ export const copy = {
   navDecisionHistory: 'Decision history',
   overviewHeading: 'Overview',
   overviewScaffoldNotice:
-    'This demonstration is being built step by step. Synthetic case files can be imported on the Import page, and duplicate screening runs automatically once after each import that stores cases. Case review, the duplicate candidate list, and decision history are not yet available in the browser.',
+    'This demonstration is being built step by step. Synthetic case files can be imported on the Import page, and duplicate screening runs automatically once after each import that stores cases. Stored cases can be read on the Cases page. Human comments, the duplicate candidate list, and decision history are not yet available in the browser.',
   // Shown on every page whose content is built in a later task. No control is shown.
   pagePlaceholderNotice:
     'This page is not available yet in this version. It is added in a later development step. Nothing can be imported, reviewed, or saved from this page.',
@@ -267,4 +267,69 @@ export const copy = {
   sampleSecondDescription: 'Import second, after the first file. 2 invented records.',
   sampleReadmeDescription:
     'Describes each file and its expected rule behaviour under the default configuration. The results described there were produced by automated tests that also run duplicate screening.',
+
+  // Case list and Case detail (design 4, 12.2, 12.4; INT-3.4, INT-4.1, INT-4.8, INT-5.1 to
+  // INT-5.4, INT-5.10, INT-7.1, INT-9.3; ADS-1.4, ADS-1.5; task 11.3). Reading cases needs no
+  // writer access. {placeholders} are filled only with whole numbers, stored identifiers,
+  // stored dates, and fixed method names, never with free text from a case.
+  casesIntro:
+    'Every case stored in this browser, one row per Record_ID. Records that share a Case_Reference are separate records and are never merged. Finding counts are rule output for human review.',
+  casesLoading: 'Reading the stored cases in this browser.',
+  casesUnavailable:
+    'Stored cases cannot be shown because local browser storage is not available in this tab.',
+  casesReadFailed:
+    'The stored cases could not be read in this tab. Nothing was changed. Reload the application and try again.',
+  casesEmpty: 'No cases are stored in this browser yet. Import a synthetic Case_File to add cases.',
+  casesEmptyLink: 'Go to the Import page',
+  casesCount: 'Stored records: {count}.',
+  casesTableCaption: 'Stored cases, one row per Record_ID',
+  caseColumnRecordId: 'Record_ID',
+  caseColumnCaseReference: 'Case_Reference',
+  caseColumnFindings: 'Findings by severity (rule output)',
+  caseColumnImportDate: 'Import date (UTC)',
+  caseColumnBatchId: 'Batch_ID',
+  caseBatchUnknown: 'Batch unknown',
+  caseImportTimeUnknown: 'Not recorded',
+  caseDetailHeading: 'Case detail',
+  caseBackToList: 'Back to the case list',
+  caseDetailLoading: 'Reading this case in this browser.',
+  caseDetailReadFailed:
+    'This case could not be read in this tab. Nothing was changed. Reload the application and try again.',
+  caseNotFoundHeading: 'Case not found',
+  caseNotFoundBody:
+    'No case with this Record_ID is stored in this browser. The link may be incomplete, or the case was imported in another browser.',
+  caseIdentificationLabel: 'Record identification',
+  caseRecordId: 'Record_ID',
+  caseCaseReference: 'Case_Reference',
+  caseBatchId: 'Batch_ID',
+  caseImportedAt: 'Import timestamp (UTC)',
+  caseRowNumber: 'Row in the Case_File',
+  caseSourceIntro:
+    'Each value as it appeared in the Case_File after privacy screening. A normalized value is derived from the source value by a documented intake normalization. It is stored separately and never replaces the source value.',
+  caseSourceCaption: 'Source data with normalized values',
+  caseColumnField: 'Field',
+  caseColumnSourceValue: 'Source value',
+  caseColumnNormalizedValue: 'Normalized value',
+  caseValueBlank: 'Blank (no value provided)',
+  caseValueStatedUnknown: 'Stated as unknown',
+  caseValueRedacted: 'Replaced by privacy screening',
+  caseNormalizedNone: 'No normalized value',
+  caseNormalizationMethod: 'Method: {method}',
+  caseOtherNormalizationsHeading: 'Other stored normalizations',
+  caseOtherNormalizationsIntro:
+    'These stored normalizations do not match a source value shown above, so they are listed here apart from the source data.',
+  caseOtherNormalizationsCaption: 'Stored normalizations without a matching source value',
+  caseColumnSourceText: 'Source text',
+  caseColumnMethod: 'Method',
+  caseRuleOutputIntro:
+    'Findings of deterministic rules with unvalidated demonstration settings, for human review. A Finding is not a clinical conclusion. Shown here: the Findings recorded at import and the Findings of the latest validation run that covered this record.',
+  caseValidationRun:
+    'Latest validation run: {validationRunId}. Reference date (Reference_Date): {referenceDate}.',
+  caseNoValidationRun:
+    'No validation run that covered this record is stored. Only Findings recorded at import are shown.',
+  caseFindingsMissingRun:
+    'Stored Findings of this record that refer to a validation run that is not stored: {count}. They are not shown.',
+  caseFindingsNone: 'No Findings are recorded for this record.',
+  caseFindingsCaption: 'Findings of this record',
+  caseColumnProvenance: 'Provenance',
 } as const;
