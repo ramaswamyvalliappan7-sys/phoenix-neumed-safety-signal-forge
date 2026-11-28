@@ -6,6 +6,7 @@ import { createBrowserServices, type BrowserServices } from './services/browser-
 import { createCandidateReader } from './services/candidate-reader.ts';
 import { createCaseReader } from './services/case-reader.ts';
 import { createComparisonReader } from './services/comparison-reader.ts';
+import { createDecisionHistoryReader } from './services/decision-history-reader.ts';
 import {
   createBrowserClock,
   createBrowserHasher,
@@ -86,6 +87,9 @@ const candidateReader = createCandidateReader({
 // Comparison_View (task 11.5), also available in a Read_Only_Tab. Saving a disposition goes
 // through the accepted ReviewService, which uses this tab's one runWrite and writer role.
 const comparisonReader = createComparisonReader({ openDatabase: openLocalStore });
+// Read-only access to every stored Decision_Entry for the Decision history page (task 11.6),
+// also available in a Read_Only_Tab. It never writes.
+const decisionHistoryReader = createDecisionHistoryReader({ openDatabase: openLocalStore });
 
 createRoot(rootElement).render(
   <StrictMode>
@@ -99,6 +103,7 @@ createRoot(rootElement).render(
         startFullScreeningRun={services?.startFullScreeningRun ?? null}
         comparisonReader={comparisonReader}
         submitDisposition={services?.submitDisposition ?? null}
+        decisionHistoryReader={decisionHistoryReader}
       />
     </HashRouter>
   </StrictMode>,

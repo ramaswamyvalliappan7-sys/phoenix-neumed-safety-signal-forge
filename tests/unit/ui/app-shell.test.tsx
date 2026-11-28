@@ -107,28 +107,16 @@ describe('application shell: navigation and routing', () => {
     expect(window.location.hash).toBe('#/decision-history');
   });
 
-  it('placeholder pages say that nothing is available yet and show no control', () => {
-    // The Import page is built by task 11.2 (tests/unit/ui/import-page.test.tsx) and the Cases
-    // page by task 11.3 (tests/unit/ui/cases-page.test.tsx), the Duplicate candidates page by
-    // task 11.4 (tests/unit/ui/duplicate-candidates-page.test.tsx).
-    const placeholders = PRIMARY_NAVIGATION.filter(
-      (entry) =>
-        entry.path !== '/import' &&
-        entry.path !== '/cases' &&
-        entry.path !== '/duplicate-candidates',
-    );
-    expect(placeholders.map((entry) => entry.path)).toEqual(['/decision-history']);
-    for (const item of placeholders) {
+  it('no primary navigation entry is still a placeholder page', () => {
+    // Import (task 11.2), Cases (11.3), Duplicate candidates (11.4), and Decision history
+    // (11.6, tests/unit/ui/decision-history-page.test.tsx) are all built pages now.
+    for (const item of PRIMARY_NAVIGATION) {
       const view = renderAt(`#${item.path}`);
-      const main = screen.getByRole('main');
-      expect(main).toHaveTextContent(copy.pagePlaceholderNotice);
-      expect(within(main).queryByRole('button')).toBeNull();
-      expect(within(main).queryByRole('textbox')).toBeNull();
+      expect(screen.getByRole('main')).not.toHaveTextContent(copy.pagePlaceholderNotice);
       view.unmount();
     }
   });
 });
-
 describe('application shell: landmarks and skip link', () => {
   it('names the header, navigation, main, and footer landmarks; one main only', () => {
     renderAt('#/cases');

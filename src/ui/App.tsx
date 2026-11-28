@@ -15,15 +15,17 @@ import type {
 import type { CandidateReader } from '../services/candidate-reader.ts';
 import type { CaseReader } from '../services/case-reader.ts';
 import type { ComparisonReader } from '../services/comparison-reader.ts';
+import type { DecisionHistoryReader } from '../services/decision-history-reader.ts';
 import type { ImportService } from '../services/import-service.ts';
 import { AnnouncerProvider, type Announcement } from './announcer.ts';
 import { CaseDetailPage, CaseListPage } from './CasesPage.tsx';
 import { ComparisonPage } from './ComparisonPage.tsx';
 import { copy } from './copy.ts';
+import { DecisionHistoryPage } from './DecisionHistoryPage.tsx';
 import { DuplicateCandidatesPage } from './DuplicateCandidatesPage.tsx';
 import { PageErrorBoundary } from './ErrorBoundary.tsx';
 import { ImportPage } from './ImportPage.tsx';
-import { NotFoundPage, OverviewPage, PlaceholderPage } from './pages.tsx';
+import { NotFoundPage, OverviewPage } from './pages.tsx';
 import { StatusBar, type WriterStatusSource } from './StatusBar.tsx';
 
 // Application shell (design 12.3, 12.6; INT-8.1 to INT-8.3, INT-9.5; ADS-20.5; task 11.1):
@@ -39,12 +41,6 @@ export const PRIMARY_NAVIGATION = [
   { path: '/duplicate-candidates', label: copy.navDuplicateCandidates },
   { path: '/decision-history', label: copy.navDecisionHistory },
 ] as const;
-
-// Pages that are still placeholders (built by task 11.6).
-const PLACEHOLDER_NAVIGATION = PRIMARY_NAVIGATION.filter(
-  (item) =>
-    item.path !== '/import' && item.path !== '/cases' && item.path !== '/duplicate-candidates',
-);
 
 const MAIN_ID = 'main-content';
 const NAV_ID = 'primary-navigation';
@@ -62,6 +58,7 @@ export function App({
   startFullScreeningRun = null,
   comparisonReader = null,
   submitDisposition = null,
+  decisionHistoryReader = null,
 }: {
   writer: WriterStatusSource;
   /** The accepted ImportService of this tab (task 11.2); without it, import is unavailable. */
@@ -78,6 +75,8 @@ export function App({
   comparisonReader?: ComparisonReader | null;
   /** The accepted ReviewService.submitDisposition of this tab (task 11.5). */
   submitDisposition?: SubmitDisposition | null;
+  /** Read-only access to every stored Decision_Entry (task 11.6). */
+  decisionHistoryReader?: DecisionHistoryReader | null;
 }) {
   return (
     <AppShell writer={writer}>
@@ -115,13 +114,10 @@ export function App({
             />
           }
         />
-        {PLACEHOLDER_NAVIGATION.map((item) => (
-          <Route
-            key={item.path}
-            path={item.path}
-            element={<PlaceholderPage heading={item.label} />}
-          />
-        ))}
+        <Route
+          path="/decision-history"
+          element={<DecisionHistoryPage reader={decisionHistoryReader} />}
+        />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </AppShell>

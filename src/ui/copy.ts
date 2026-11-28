@@ -27,7 +27,7 @@ export const copy = {
   navDecisionHistory: 'Decision history',
   overviewHeading: 'Overview',
   overviewScaffoldNotice:
-    'This demonstration is being built step by step. Synthetic case files can be imported on the Import page, and duplicate screening runs automatically once after each import that stores cases. Stored cases can be read on the Cases page, and listed duplicate candidate pairs on the Duplicate candidates page. Human comments, the pair comparison view, and decision history are not yet available in the browser.',
+    'This demonstration is being built step by step. Synthetic case files can be imported on the Import page, and duplicate screening runs automatically once after each import that stores cases. Stored cases can be read on the Cases page, and listed duplicate candidate pairs on the Duplicate candidates page, where each pair opens its Comparison_View for a human review disposition. Every recorded disposition is shown on the Decision history page. Human comments are not yet available in the browser.',
   // Shown on every page whose content is built in a later task. No control is shown.
   pagePlaceholderNotice:
     'This page is not available yet in this version. It is added in a later development step. Nothing can be imported, reviewed, or saved from this page.',
@@ -567,4 +567,44 @@ export const copy = {
   comparisonEntryScore: 'Similarity score snapshot',
   comparisonEntryBand: 'Similarity_Band snapshot',
   comparisonEntryOutcomes: 'Signal_Outcome snapshot',
+  // Decision history page (task 11.6; design 7, 12.4; ADS-11.1, ADS-11.5, ADS-11.6,
+  // ADS-11.8, ADS-11.9, ADS-15.23). {placeholders} are filled only with whole numbers and
+  // stored identifiers.
+  decisionHistoryIntro:
+    'Every Review_Disposition recorded in this browser, for every pair of records, oldest first. Each saved disposition is a separate Decision_Entry with the evidence the reviewer saw; a later disposition for the same pair is added as a new entry and earlier entries are kept unchanged. Entries are attached to the Pair_Key of two Record_IDs, never to Case_References.',
+  decisionHistoryStatementLabel: 'About the Decision history',
+  decisionHistoryHumanJudgments:
+    'Each entry is a person\u2019s duplicate-screening judgment about one pair of records. It is not a final medical assessment, and no stored case was merged, changed, or removed because of it.',
+  decisionHistoryAppendOnlyLimit:
+    'The Decision history is append-only only within this application\u2019s own functions and is not tamper-proof. It can be removed by Site_Data_Removal (clearing this site\u2019s data in the browser), by browser storage eviction, or by the closing of a private browsing window.',
+  decisionHistoryLoading: 'Reading the stored Decision history in this browser.',
+  decisionHistoryUnavailable:
+    'The Decision history cannot be shown because local browser storage is not available in this tab.',
+  decisionHistoryReadFailed:
+    'The stored Decision history could not be read in this tab. Nothing was changed. Reload the application and try again.',
+  decisionHistoryEmpty:
+    'No human review dispositions have been recorded yet in this browser. This does not show that no potential duplicates exist. Open a pair from the Duplicate candidates list to read its Comparison_View and record a disposition.',
+  decisionHistoryEmptyLink: 'Go to the Duplicate candidates page',
+  decisionHistoryCount:
+    'Decision_Entries: {count}. Pairs (Pair_Keys) with at least one Decision_Entry: {pairs}.',
+  decisionHistoryOrderNote:
+    'Order: oldest first by recorded time (UTC); entries recorded at the same time are ordered by Decision_Entry_ID.',
+  decisionHistoryListHeading: 'Recorded Decision_Entries, oldest first',
+  decisionHistoryEntryHeading: 'Decision_Entry {number} of {total}',
+  decisionHistoryPairKey: 'Pair_Key',
+  decisionHistoryRecordA: 'Record A: Record_ID and Case_Reference as recorded',
+  decisionHistoryRecordB: 'Record B: Record_ID and Case_Reference as recorded',
+  decisionHistoryCaseReference: 'Case_Reference:',
+  decisionHistoryCaseMissing: 'Stored case not found in this browser.',
+  decisionHistoryStatus: 'Status in the history of this pair',
+  decisionHistoryCurrent:
+    'Current_Disposition of this pair: the latest Decision_Entry of this Pair_Key (entry {position} of {total} for this pair).',
+  decisionHistoryEarlier:
+    'Earlier entry, kept unchanged (entry {position} of {total} for this pair). The Current_Disposition of this pair is Decision_Entry {currentId}.',
+  decisionHistoryOpenComparison:
+    'Open the Comparison_View cited by Decision_Entry {number} (Screening_Run {runId})',
+  decisionHistoryComparisonNote:
+    'The link opens the stored result of the Screening_Run this entry cites, not a newer result. The Comparison_View states whether that result is still the current one for this pair.',
+  decisionHistoryEvidenceMissing:
+    'The stored screening result this entry cites (Screening_Run {runId} for this Pair_Key) is not available in this browser, so its Comparison_View cannot be opened. The evidence values recorded with the entry are shown above.',
 } as const;

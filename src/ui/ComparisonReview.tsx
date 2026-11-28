@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { SIGNAL_IDS, SIGNAL_LABELS } from '../core/config/index.ts';
 import {
   DISPOSITIONS,
@@ -445,29 +445,47 @@ function PairHistory({
   );
 }
 
-function HistoryEntry({
+/** Grid classes of one label/value row of a Decision_Entry (also used by task 11.6). */
+export const ENTRY_ROW = 'grid grid-cols-1 gap-x-3 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]';
+
+/**
+ * One stored Decision_Entry with every stored field. The Decision history page (task 11.6)
+ * adds its own heading, rows for the Pair_Key and records, and a footer; the pair history
+ * of the Comparison_View uses the defaults.
+ */
+export function HistoryEntry({
   entry,
   number,
   total,
   bandLabel,
+  heading,
+  level = 4,
+  pairRows,
+  footer,
 }: {
   entry: DecisionEntry;
   number: number;
   total: number;
   bandLabel: string | null;
+  heading?: string;
+  level?: 3 | 4;
+  pairRows?: ReactNode;
+  footer?: ReactNode;
 }) {
   const headingId = useId();
-  const row = 'grid grid-cols-1 gap-x-3 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]';
+  const row = ENTRY_ROW;
+  const Heading = level === 3 ? 'h3' : 'h4';
   return (
     <article
       aria-labelledby={headingId}
       data-decision-entry={entry.decisionEntryId}
       className="rounded-card border border-slate-200 bg-white p-4 text-sm [overflow-wrap:anywhere]"
     >
-      <h4 id={headingId} className="mb-2 text-base font-semibold">
-        {fill(copy.comparisonEntryHeading, { number, total })}
-      </h4>
+      <Heading id={headingId} className="mb-2 text-base font-semibold">
+        {heading ?? fill(copy.comparisonEntryHeading, { number, total })}
+      </Heading>
       <dl className="space-y-2">
+        {pairRows}
         <div className={row}>
           <dt className="font-semibold text-ink-muted">{copy.comparisonEntryId}</dt>
           <dd className="font-mono">{entry.decisionEntryId}</dd>
@@ -539,6 +557,7 @@ function HistoryEntry({
           </dd>
         </div>
       </dl>
+      {footer}
     </article>
   );
 }

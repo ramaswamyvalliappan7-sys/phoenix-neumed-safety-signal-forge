@@ -75,6 +75,8 @@ describe('module surface (task 7.1 only)', () => {
         'DISPOSITIONS',
         'DISPOSITION_FORM_FIELDS',
         'EVIDENCE_CHANGED_NOTICE_TEXT',
+        // Read-only ordering of all entries, added by task 11.6 (same order as historyFor).
+        'chronologicalEntries',
         'currentDisposition',
         'evidenceChanged',
         'evidenceChangedNotice',

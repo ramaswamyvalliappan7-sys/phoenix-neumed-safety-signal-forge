@@ -154,6 +154,18 @@ export function historyFor(pairKey: PairKey, entries: DecisionEntry[]): Decision
     .map((timed) => timed.entry);
 }
 
+/**
+ * Every given Decision_Entry, of all Pair_Keys, in the same chronological order as historyFor
+ * (task 11.6; design 7; ADS-11.5, ADS-11.6): earlier recordedAt first, and equal timestamps
+ * by Decision_Entry_ID, ascending. Returns a new array of the same, unchanged entries; no
+ * entry is merged, dropped, or replaced, and repeated dispositions of one pair are all kept.
+ */
+export function chronologicalEntries(entries: DecisionEntry[]): DecisionEntry[] {
+  return entries
+    .map((entry) => ({ ms: recordedAtMs(entry), entry }))
+    .sort(chronological)
+    .map((timed) => timed.entry);
+}
 /** One difference between a Decision_Entry's evidence and the latest result. */
 export type EvidenceChange =
   | { kind: 'configuration'; from: ConfigurationVersion; to: ConfigurationVersion }
