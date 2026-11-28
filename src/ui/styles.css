@@ -1,22 +1,67 @@
 @import 'tailwindcss';
+/* Self-hosted Inter (design 12.2; @fontsource/inter 5.3.0, SIL Open Font License 1.1).
+   Only the approved subsets and weights are bundled: Latin and Latin Extended, 400, 500, 600.
+   The font files are served from this application; nothing is loaded from another site. */
+@import '@fontsource/inter/latin-400.css';
+@import '@fontsource/inter/latin-500.css';
+@import '@fontsource/inter/latin-600.css';
+@import '@fontsource/inter/latin-ext-400.css';
+@import '@fontsource/inter/latin-ext-500.css';
+@import '@fontsource/inter/latin-ext-600.css';
 
-/* Initial design tokens from design 12.2. Contrast pairs are still to be checked
-   with a contrast tool and recorded in docs/accessibility.md (later task). */
+/* Design tokens from design 12.2 (task 11.1). Contrast pairs are still to be checked with a
+   contrast tool and recorded in docs/accessibility.md (later task); no claim is made here.
+   Typeface: the bundled Inter is named first; the system sans-serif fonts remain as the
+   fallback for characters outside the bundled subsets and while the font loads. */
 @theme {
-  --font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
-  --color-ink: #1e293b;
-  --color-surface: #f8fafc;
-  --color-primary: #0f5e63;
-  --color-focus: #1d4ed8;
-  --color-warning-text: #8a4b00;
-  --color-warning-bg: #fff7e6;
+  --font-sans:
+    Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+    sans-serif;
+
+  /* Type scale 14 / 16 (body) / 18 / 20 / 24 / 30 px. */
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+  --text-3xl: 1.875rem;
+
+  /* 4 px base spacing scale. */
+  --spacing: 0.25rem;
+
+  /* Radius: 6 px controls, 10 px cards. */
   --radius-control: 6px;
   --radius-card: 10px;
+
+  /* Neutral and primary. */
+  --color-ink: #1e293b;
+  --color-ink-muted: #475569;
+  --color-surface: #f8fafc;
+  --color-white: #ffffff;
+  --color-primary: #0f5e63;
+
+  /* Focus ring: 3 px #1D4ED8 outline with 2 px offset. */
+  --color-focus: #1d4ed8;
+
+  /* Severity (always shown with an icon and a word). */
+  --color-error-text: #b42318;
+  --color-error-bg: #fef3f2;
+  --color-warning-text: #8a4b00;
+  --color-warning-bg: #fff7e6;
+  --color-info-text: #1d4ed8;
+  --color-info-bg: #eff6ff;
+
+  /* Provenance badges. */
+  --color-provenance-rule: #3730a3;
+  --color-provenance-human: #7c2d12;
 }
 
 @layer base {
   body {
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
     line-height: 1.5;
+    overflow-wrap: break-word;
   }
 
   :focus-visible {

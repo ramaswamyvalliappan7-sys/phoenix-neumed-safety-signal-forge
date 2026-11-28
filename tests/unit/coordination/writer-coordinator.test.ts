@@ -288,7 +288,7 @@ describe('public interface', () => {
   it('offers no way to set the role and cannot be modified', () => {
     const c = tab(createSimulatedLockManager());
     expect(Object.keys(c).sort()).toEqual(
-      ['phase', 'readOnlyReason', 'role', 'start', 'stop'].sort(),
+      ['onRoleChange', 'phase', 'readOnlyReason', 'role', 'start', 'stop'].sort(),
     );
     expect(Object.isFrozen(c)).toBe(true);
     expect(() => {

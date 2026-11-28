@@ -12,15 +12,48 @@ export const copy = {
   syntheticDataBanner:
     'Synthetic demonstration data only. Not clinically validated, not regulatory-approved, and not suitable for unsupervised medical decisions. Case-level checks are not aggregate safety signal detection.',
   bannerLabel: 'Demonstration notice',
+  // Landmark names of the application shell (design 12.3, 12.6; INT-9.5; task 11.1).
+  headerLabel: 'Application header',
   navLabel: 'Main navigation',
-  navOverview: 'Overview',
+  mainLabel: 'Main content',
+  footerLabel: 'Application footer',
+  // Menu button shown on narrow screens (design 12.3).
+  navMenuOpen: 'Menu',
+  navMenuClose: 'Close menu',
+  // Primary navigation (design 12.3; task 11.1). Other entries are added in later tasks.
+  navImport: 'Import',
+  navCases: 'Cases',
+  navDuplicateCandidates: 'Duplicate candidates',
+  navDecisionHistory: 'Decision history',
   overviewHeading: 'Overview',
   overviewScaffoldNotice:
-    'This is the project scaffold. No intake, validation, or duplicate screening functions are available yet.',
+    'This demonstration is being built step by step. The application shell and navigation are in place. Importing, case review, duplicate screening, and decision history are not yet available in the browser.',
+  // Shown on every page whose content is built in a later task. No control is shown.
+  pagePlaceholderNotice:
+    'This page is not available yet in this version. It is added in a later development step. Nothing can be imported, reviewed, or saved from this page.',
   notFoundHeading: 'Page not found',
   notFoundBody: 'The requested page does not exist in this demonstration.',
   notFoundLink: 'Go to the overview',
   footerText: 'Phoenix Neumed. Demonstration prototype using synthetic data only.',
+  // Error boundary (design, Error Handling). The message never includes field values.
+  errorBoundaryHeading: 'This page could not be shown',
+  errorBoundaryMessage:
+    'Something went wrong. Nothing from the current operation was saved unless a confirmation was shown.',
+  errorBoundaryReload: 'Reload the application',
+  // Status bar, a polite live region (design 12.3, 8.1; ADS-20.4, ADS-20.5; task 11.1).
+  // Offline, persistent-storage, and update notices are added to it by later tasks.
+  statusBarLabel: 'Application status',
+  writerStatus: 'Editing available in this tab',
+  writerExplanation: 'This tab has exclusive access to save changes to the local data.',
+  readOnlyChecking:
+    'Checking whether this tab can have exclusive access. Editing stays unavailable until this is confirmed.',
+  readOnlyReasonLabel: 'Reason:',
+  readOnlyReasonNoWebLocks:
+    'This browser does not provide the Web Locks feature that is needed to confirm exclusive access.',
+  readOnlyReasonLockHeldElsewhere:
+    'Another tab or window of this application in this browser has exclusive access.',
+  readOnlyReasonLockRequestFailed: 'The browser did not confirm exclusive access for this tab.',
+  readOnlyReasonNoIndexedDb: 'Local browser storage (IndexedDB) is not available in this tab.',
 
   // Individual limitation notices (INT-8.1 to INT-8.3, ADS-12.4).
   noticeSyntheticDataOnly: 'Synthetic demonstration data only',

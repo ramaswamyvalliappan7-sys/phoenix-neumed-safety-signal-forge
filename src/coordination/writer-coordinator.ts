@@ -78,6 +78,13 @@ export interface WriterCoordinator extends WriterRole {
   start(): Promise<StartOutcome>;
   /** Makes the tab read-only at once and releases the lock if held. Safe to call repeatedly. */
   stop(): void;
+  /**
+   * Calls `listener` with the current role after every change of phase, role, or read-only
+   * reason (design 8.1, onRoleChange; used by the status bar, task 11.1). Returns a function
+   * that removes the listener. Listeners only observe: they cannot grant or change the role,
+   * and an error thrown by a listener is ignored so that it cannot affect the lock.
+   */
+  onRoleChange(listener: (role: TabRole) => void): () => void;
 }
 export interface WriterCoordinatorOptions {
   /** The lock manager, normally browserWriterLockManager(); null or undefined when missing. */
@@ -129,12 +136,29 @@ export function createWriterCoordinator(options: WriterCoordinatorOptions): Writ
   let releaseLock: (() => void) | null = null;
   let finishStartup: (() => void) | null = null;
   let startup: Promise<StartOutcome> | null = null;
+  const listeners = new Set<(role: TabRole) => void>();
+  let notifiedState = `${phase}|${reason}`;
+  // Tells the listeners about a change of phase or reason; repeated states are not reported.
+  const notify = (): void => {
+    const state = `${phase}|${reason}`;
+    if (state === notifiedState) return;
+    notifiedState = state;
+    const role: TabRole = phase === 'writer' ? 'writer' : 'read-only';
+    for (const listener of [...listeners]) {
+      try {
+        listener(role);
+      } catch {
+        // A failing listener must not affect the lock or the other listeners.
+      }
+    }
+  };
   const outcome = (): StartOutcome =>
     phase === 'writer' ? { role: 'writer', reason: null } : { role: 'read-only', reason };
   const toReadOnly = (why: ReadOnlyReason): void => {
     if (phase === 'stopped') return;
     phase = 'read-only';
     reason = why;
+    notify();
   };
   function acquire(): Promise<StartOutcome> {
     if (options.indexedDbAvailable === false) {
@@ -147,6 +171,7 @@ export function createWriterCoordinator(options: WriterCoordinatorOptions): Writ
       return Promise.resolve(outcome());
     }
     phase = 'requesting';
+    notify();
     return new Promise<StartOutcome>((resolveStartup) => {
       let reported = false;
       const report = (): void => {
@@ -177,6 +202,7 @@ export function createWriterCoordinator(options: WriterCoordinatorOptions): Writ
           releaseLock = resolveHeld;
         });
         phase = 'writer';
+        notify();
         report();
         return held;
       };
@@ -216,6 +242,14 @@ export function createWriterCoordinator(options: WriterCoordinatorOptions): Writ
       if (release !== null) release();
       const finish = finishStartup;
       if (finish !== null) finish();
+      notify();
+    },
+    onRoleChange: (listener) => {
+      const entry = (role: TabRole): void => listener(role);
+      listeners.add(entry);
+      return () => {
+        listeners.delete(entry);
+      };
     },
   };
   return Object.freeze(coordinator);

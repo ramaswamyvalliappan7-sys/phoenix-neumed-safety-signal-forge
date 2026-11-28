@@ -1,86 +1,226 @@
-import { Link, NavLink, Route, Routes } from 'react-router';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { Link, NavLink, Route, Routes, useLocation } from 'react-router';
 import { copy } from './copy.ts';
+import { PageErrorBoundary } from './ErrorBoundary.tsx';
+import { NotFoundPage, OverviewPage, PlaceholderPage } from './pages.tsx';
+import { StatusBar, type WriterStatusSource } from './StatusBar.tsx';
 
-// Minimal accessible application shell (task 1.1). The full shell with status bar,
-// complete navigation, and responsive drawer is built in task 11.1.
-export function App() {
+// Application shell (design 12.3, 12.6; INT-8.1 to INT-8.3, INT-9.5; ADS-20.5; task 11.1):
+// the persistent synthetic-data banner, the status bar (polite live region), the primary
+// navigation, the landmarks with the skip link, and an error boundary around the page
+// content. The banner, status bar, and navigation are outside the error boundary, so they
+// stay visible when a page fails. Other navigation entries are added in later tasks.
+
+/** Primary navigation (task 11.1). Paths are hash routes (#/import and so on). */
+export const PRIMARY_NAVIGATION = [
+  { path: '/import', label: copy.navImport },
+  { path: '/cases', label: copy.navCases },
+  { path: '/duplicate-candidates', label: copy.navDuplicateCandidates },
+  { path: '/decision-history', label: copy.navDecisionHistory },
+] as const;
+
+const MAIN_ID = 'main-content';
+const NAV_ID = 'primary-navigation';
+// Wide layout with a permanent sidebar from this width (Tailwind "lg").
+const WIDE_LAYOUT_QUERY = '(min-width: 1024px)';
+
+type FocusTarget = 'menu-button' | 'main';
+
+export function App({ writer }: { writer: WriterStatusSource }) {
+  return (
+    <AppShell writer={writer}>
+      <Routes>
+        <Route path="/" element={<OverviewPage />} />
+        {PRIMARY_NAVIGATION.map((item) => (
+          <Route
+            key={item.path}
+            path={item.path}
+            element={<PlaceholderPage heading={item.label} />}
+          />
+        ))}
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
+    </AppShell>
+  );
+}
+
+/** The persistent chrome around any page content. */
+export function AppShell({
+  writer,
+  children,
+}: {
+  writer: WriterStatusSource;
+  children: ReactNode;
+}) {
+  const location = useLocation();
+  // The narrow-screen drawer is open only for the location at which it was opened, so any
+  // navigation (a link, or the browser's Back and Forward buttons) closes it.
+  const [menuOpenAt, setMenuOpenAt] = useState<string | null>(null);
+  const menuOpen = menuOpenAt !== null && menuOpenAt === location.key;
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const drawerRef = useRef<HTMLDivElement>(null);
+  const wasOpenRef = useRef(false);
+  const focusAfterCloseRef = useRef<FocusTarget | null>(null);
+
+  // Focus management (design 12.3): opening moves focus into the drawer; closing returns it
+  // to the menu button (Escape, close button) or to the main content (after navigation).
+  useEffect(() => {
+    const wasOpen = wasOpenRef.current;
+    wasOpenRef.current = menuOpen;
+    if (menuOpen && !wasOpen) {
+      drawerRef.current?.querySelector<HTMLElement>('a, button')?.focus();
+      return;
+    }
+    if (menuOpen || !wasOpen) return;
+    let target = focusAfterCloseRef.current;
+    focusAfterCloseRef.current = null;
+    if (target === null && drawerRef.current?.contains(document.activeElement)) target = 'main';
+    if (target === 'menu-button') menuButtonRef.current?.focus();
+    if (target === 'main') document.getElementById(MAIN_ID)?.focus();
+  }, [menuOpen]);
+
+  // The drawer is only for narrow screens; close it when the layout becomes wide.
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return undefined;
+    const query = window.matchMedia(WIDE_LAYOUT_QUERY);
+    const onChange = (event: MediaQueryListEvent) => {
+      if (event.matches) setMenuOpenAt(null);
+    };
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, []);
+
+  const closeMenu = (target: FocusTarget) => {
+    focusAfterCloseRef.current = target;
+    setMenuOpenAt(null);
+  };
+
+  // While the drawer is open: Escape closes it, and Tab stays inside it (design 12.3).
+  const onDrawerKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!menuOpen) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeMenu('menu-button');
+      return;
+    }
+    if (event.key !== 'Tab' || drawerRef.current === null) return;
+    const items = [...drawerRef.current.querySelectorAll<HTMLElement>('a, button')];
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (first === undefined || last === undefined) return;
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
+
   return (
     <div className="flex min-h-screen flex-col bg-surface text-ink">
       <a
-        href="#main-content"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-control focus:bg-white focus:px-4 focus:py-2"
+        href={`#${MAIN_ID}`}
+        className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-control focus:bg-white focus:px-4 focus:py-2 focus:text-ink"
         onClick={(event) => {
           // Hash routing uses the URL hash, so move focus directly instead of changing it.
           event.preventDefault();
-          document.getElementById('main-content')?.focus();
+          document.getElementById(MAIN_ID)?.focus();
         }}
       >
         {copy.skipLink}
       </a>
 
-      <header>
+      <header aria-label={copy.headerLabel}>
         <section
           aria-label={copy.bannerLabel}
           className="border-b border-warning-text/30 bg-warning-bg px-4 py-3 text-warning-text"
         >
-          <p className="mx-auto max-w-5xl text-sm font-medium">{copy.syntheticDataBanner}</p>
+          <p className="mx-auto max-w-7xl text-sm font-medium break-words">
+            {copy.syntheticDataBanner}
+          </p>
         </section>
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-4 py-4">
-          <div>
-            <p className="text-xl font-semibold">{copy.appName}</p>
-            <p className="text-sm text-slate-600">{copy.appTagline}</p>
+        <div className="border-b border-slate-200 bg-white">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3">
+            <div className="min-w-0">
+              <Link to="/" className="text-xl font-semibold text-ink">
+                {copy.appName}
+              </Link>
+              <p className="text-sm text-ink-muted">{copy.appTagline}</p>
+            </div>
+            <button
+              ref={menuButtonRef}
+              type="button"
+              className="min-h-11 min-w-11 rounded-control border border-primary px-4 py-2 font-medium text-primary lg:hidden"
+              aria-expanded={menuOpen}
+              aria-controls={NAV_ID}
+              onClick={() => (menuOpen ? closeMenu('menu-button') : setMenuOpenAt(location.key))}
+            >
+              {copy.navMenuOpen}
+            </button>
           </div>
+        </div>
+        <StatusBar writer={writer} />
+      </header>
+
+      <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col px-4 lg:flex-row lg:gap-8">
+        <div
+          ref={drawerRef}
+          id={NAV_ID}
+          onKeyDown={onDrawerKeyDown}
+          className={`${menuOpen ? 'block' : 'hidden'} border-b border-slate-200 py-4 lg:block lg:w-60 lg:shrink-0 lg:border-b-0 lg:border-r lg:pr-4`}
+        >
+          {menuOpen && (
+            <button
+              type="button"
+              className="mb-2 min-h-11 min-w-11 rounded-control border border-primary px-4 py-2 font-medium text-primary lg:hidden"
+              onClick={() => closeMenu('menu-button')}
+            >
+              {copy.navMenuClose}
+            </button>
+          )}
           <nav aria-label={copy.navLabel}>
-            <ul className="flex gap-2">
-              <li>
-                <NavLink
-                  to="/"
-                  end
-                  className={({ isActive }) =>
-                    `inline-flex min-h-11 min-w-11 items-center rounded-control px-3 ${
-                      isActive ? 'bg-primary text-white' : 'text-primary underline'
-                    }`
-                  }
-                >
-                  {copy.navOverview}
-                </NavLink>
-              </li>
+            <ul className="flex flex-col gap-1">
+              {PRIMARY_NAVIGATION.map((item) => (
+                <li key={item.path}>
+                  <NavLink
+                    to={item.path}
+                    onClick={() => {
+                      if (menuOpen) closeMenu('main');
+                    }}
+                    className={({ isActive }) =>
+                      `flex min-h-11 items-center rounded-control border-l-4 px-3 py-2 ${
+                        isActive
+                          ? 'border-primary bg-primary/10 font-semibold text-ink'
+                          : 'border-transparent text-primary underline hover:bg-slate-100'
+                      }`
+                    }
+                  >
+                    {item.label}
+                  </NavLink>
+                </li>
+              ))}
             </ul>
           </nav>
         </div>
-      </header>
 
-      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">
-        <Routes>
-          <Route path="/" element={<Overview />} />
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-      </main>
+        <main
+          id={MAIN_ID}
+          tabIndex={-1}
+          aria-label={copy.mainLabel}
+          className="min-w-0 flex-1 py-6"
+        >
+          {/* A new boundary per route, so that another page can be opened after a failure. */}
+          <PageErrorBoundary key={location.pathname}>{children}</PageErrorBoundary>
+        </main>
+      </div>
 
-      <footer className="border-t border-slate-200 px-4 py-4 text-sm text-slate-600">
-        <p className="mx-auto max-w-5xl">{copy.footerText}</p>
+      <footer
+        aria-label={copy.footerLabel}
+        className="border-t border-slate-200 bg-white px-4 py-4 text-sm text-ink-muted"
+      >
+        <p className="mx-auto max-w-7xl">{copy.footerText}</p>
       </footer>
     </div>
-  );
-}
-
-function Overview() {
-  return (
-    <>
-      <h1 className="mb-4 text-2xl font-semibold">{copy.overviewHeading}</h1>
-      <p>{copy.overviewScaffoldNotice}</p>
-    </>
-  );
-}
-
-function NotFound() {
-  return (
-    <>
-      <h1 className="mb-4 text-2xl font-semibold">{copy.notFoundHeading}</h1>
-      <p className="mb-4">{copy.notFoundBody}</p>
-      <Link to="/" className="text-primary underline">
-        {copy.notFoundLink}
-      </Link>
-    </>
   );
 }

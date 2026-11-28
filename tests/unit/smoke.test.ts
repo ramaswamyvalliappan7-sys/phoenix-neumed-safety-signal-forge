@@ -4,13 +4,20 @@ import { HashRouter } from 'react-router';
 import 'fake-indexeddb/auto';
 import { openDB } from 'idb';
 import { afterEach, describe, expect, it } from 'vitest';
+import { createWriterCoordinator } from '../../src/coordination/index.ts';
 import { App } from '../../src/ui/App.tsx';
 
 const DISCLAIMER =
   'Synthetic demonstration data only. Not clinically validated, not regulatory-approved, and not suitable for unsupervised medical decisions. Case-level checks are not aggregate safety signal detection.';
 
 function renderApp() {
-  return render(createElement(HashRouter, null, createElement(App)));
+  return render(
+    createElement(
+      HashRouter,
+      null,
+      createElement(App, { writer: createWriterCoordinator({ locks: undefined }) }),
+    ),
+  );
 }
 
 describe('smoke: application shell', () => {
