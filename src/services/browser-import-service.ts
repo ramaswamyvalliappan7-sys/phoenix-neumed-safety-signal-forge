@@ -1,0 +1,123 @@
+// Browser composition of the ImportService and the ScreeningService for the Import page
+// (task 11.2; design 3 step 6, 5.11, 8.1, 8.2; ADS-2.1). It adds no import, validation,
+// privacy, screening, or storage logic: it opens the Local_Store on first use (never while
+// a page is only rendered), creates one runWrite with this tab's one WriterCoordinator, and
+// delegates to the accepted services.
+//
+// Writer authorization stays with the WriterCoordinator and runWrite: runWrite refuses
+// every write unless the coordinator reports this tab as the confirmed Writer_Tab, so the
+// presence of IndexedDB never authorizes a write.
+//
+// Automatic screening (ADS-2.1, design 5.11): screenAfterImport starts the one automatic
+// Screening_Run for an import whose ImportOutcome is committed with WriteKind 'import'.
+// Any other outcome (a file-level rejection, a report-only import, a write that was not
+// saved, a refusal) never reaches the ScreeningService. The ScreeningService itself also
+// runs at most once per Import_Batch in this tab and is never retried automatically. The
+// import is already committed when screening starts; a failed run never changes it.
+import type { Clock, Hasher, IdGenerator } from '../core/types.ts';
+import {
+  createRunWrite,
+  openPnssfDatabase,
+  type PnssfDatabase,
+  type WriterRole,
+} from '../storage/index.ts';
+import { createImportService, type ImportOutcome, type ImportService } from './import-service.ts';
+import {
+  createScreeningService,
+  type AutomaticScreeningOutcome,
+  type ScreeningRunOptions,
+  type ScreeningService,
+  type StartScreeningWorker,
+} from './screening-service.ts';
+
+export interface BrowserServicesDependencies {
+  /** The WriterCoordinator of this tab (the same object the status bar reads). */
+  writer: WriterRole;
+  clock: Clock;
+  ids: IdGenerator;
+  hasher: Hasher;
+  /** Starts the screening Web Worker (createBrowserScreeningWorker in the browser). */
+  startWorker: StartScreeningWorker;
+  /** Defaults to opening the pnssf database (schema version 1). */
+  openDatabase?: () => Promise<PnssfDatabase>;
+}
+
+/** Starts the automatic Screening_Run for a committed import (design 5.11). */
+export type ScreenAfterImport = (
+  outcome: ImportOutcome,
+  options?: ScreeningRunOptions,
+) => Promise<AutomaticScreeningOutcome>;
+
+export interface BrowserServices {
+  importService: ImportService;
+  screenAfterImport: ScreenAfterImport;
+}
+
+/** True only for an import that stored cases (WriteKind 'import'); see design 5.11. */
+export function isScreeningEligible(outcome: ImportOutcome): boolean {
+  return (
+    outcome.kind === 'committed' &&
+    outcome.writeKind === 'import' &&
+    outcome.batchId !== null &&
+    outcome.recordIds.length > 0
+  );
+}
+
+/** The services of one tab, whose Local_Store connection is opened on first use. */
+export function createBrowserServices(deps: BrowserServicesDependencies): BrowserServices {
+  const open = deps.openDatabase ?? (() => openPnssfDatabase());
+  const tabSession = deps.ids.next('tab');
+  let services: Promise<{ importer: ImportService; screening: ScreeningService }> | null = null;
+
+  function ready(): Promise<{ importer: ImportService; screening: ScreeningService }> {
+    if (services === null) {
+      services = open().then((db) => {
+        const runWrite = createRunWrite({
+          db,
+          writer: deps.writer,
+          clock: deps.clock,
+          ids: deps.ids,
+          tabSession,
+        });
+        const common = { runWrite, clock: deps.clock, ids: deps.ids, hasher: deps.hasher };
+        return {
+          importer: createImportService(common),
+          screening: createScreeningService({
+            ...common,
+            db,
+            writer: deps.writer,
+            startWorker: deps.startWorker,
+          }),
+        };
+      });
+      // A failed open is not cached, so that a later attempt can try again.
+      services.catch(() => {
+        services = null;
+      });
+    }
+    return services;
+  }
+
+  // A new import waits until the automatic run of the previous import has ended, so that
+  // every eligible import gets its one automatic attempt (a run refused as 'already running'
+  // would not be retried automatically).
+  let pendingScreening: Promise<unknown> = Promise.resolve();
+
+  const importService: ImportService = Object.freeze({
+    importCaseFile: async (request: Parameters<ImportService['importCaseFile']>[0]) => {
+      await pendingScreening;
+      return (await ready()).importer.importCaseFile(request);
+    },
+  });
+
+  const screenAfterImport: ScreenAfterImport = async (outcome, options) => {
+    if (!isScreeningEligible(outcome)) {
+      throw new TypeError('screenAfterImport requires a committed import that stored cases.');
+    }
+    const attempt = ready().then((s) => s.screening.screenAfterImport(outcome, options));
+    pendingScreening = attempt.catch(() => undefined);
+    return attempt;
+  };
+
+  return Object.freeze({ importService, screenAfterImport });
+}

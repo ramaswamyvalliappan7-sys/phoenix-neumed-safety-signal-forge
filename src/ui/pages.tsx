@@ -1,9 +1,9 @@
 import { Link } from 'react-router';
 import { copy } from './copy.ts';
 
-// Page content for the application shell (task 11.1). The Import, Cases, Duplicate
-// candidates, and Decision history pages are placeholders until tasks 11.2 to 11.6 build
-// them. A placeholder shows no control, so nothing appears to import, review, or save.
+// Page content for the application shell (task 11.1). The Cases, Duplicate candidates, and
+// Decision history pages are placeholders until tasks 11.3 to 11.6 build them; the Import
+// page is ImportPage.tsx (task 11.2). A placeholder shows no control, so nothing appears to import, review, or save.
 
 export function OverviewPage() {
   return (

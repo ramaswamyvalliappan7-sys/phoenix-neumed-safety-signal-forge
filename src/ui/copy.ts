@@ -27,7 +27,7 @@ export const copy = {
   navDecisionHistory: 'Decision history',
   overviewHeading: 'Overview',
   overviewScaffoldNotice:
-    'This demonstration is being built step by step. The application shell and navigation are in place. Importing, case review, duplicate screening, and decision history are not yet available in the browser.',
+    'This demonstration is being built step by step. Synthetic case files can be imported on the Import page, and duplicate screening runs automatically once after each import that stores cases. Case review, the duplicate candidate list, and decision history are not yet available in the browser.',
   // Shown on every page whose content is built in a later task. No control is shown.
   pagePlaceholderNotice:
     'This page is not available yet in this version. It is added in a later development step. Nothing can be imported, reviewed, or saved from this page.',
@@ -166,4 +166,105 @@ export const copy = {
   reviewFormKept: 'Your entries are still in the form. Nothing from this submission was saved.',
   reviewSaved:
     'The disposition was saved in the local Decision history. Human screening judgment. Not a final medical assessment. No records were merged or changed.',
+
+  // Import page (design 12.4, 12.6, Error Handling; INT-1.2, INT-1.5, INT-2.9, INT-6.13,
+  // INT-8.4, INT-8.7, INT-9.6, INT-9.7; task 11.2). {placeholders} are filled only with whole
+  // numbers, fixed rule identifiers, and fixed labels, never with imported text.
+  importIntro:
+    'Import one synthetic Case_File in CSV format. The file is read and checked in this browser tab. Nothing is uploaded or sent anywhere.',
+  importFormLabel: 'Import a case file',
+  importFileLabel: 'Case file (CSV)',
+  importFileHint:
+    'One UTF-8 CSV file whose name ends in .csv, with a comma delimiter, double-quote quoting, and a header row with the documented column names. At most {maxMegabytes} MB and at most {maxRows} data rows.',
+  importReferenceDateLabel: 'Reference date (Reference_Date)',
+  importReferenceDateHint:
+    "Validation compares dates with this date. Write it as YYYY-MM-DD. The default is today's date in UTC.",
+  importButton: 'Import',
+  importProcessing:
+    'Importing. The file is being read, screened, checked, and stored in this tab. Please wait; the Import button is unavailable until this finishes.',
+  importWriterPending:
+    'Import is unavailable for now. This tab is still checking whether it can have exclusive access to save data.',
+  importWriterUnavailable:
+    'Import is unavailable in this tab because it does not have exclusive access to save data.',
+  importServiceUnavailable:
+    'Import is unavailable because local storage could not be prepared in this tab.',
+  importErrorHeading: 'The import was not completed',
+  importNoFileChosen: 'Choose a CSV file to import. Nothing was read or saved.',
+  importNotSavedNotWriter:
+    'Nothing was saved because this tab did not have exclusive access to save data when the import was stored.',
+  importUnexpectedFailure:
+    'The import could not be completed because of an unexpected problem in this tab. No save was confirmed. Reload the application before trying again.',
+  importOutcomeSaved:
+    'Import saved. Rows read: {rowsRead}. Cases stored: {casesStored}. Cases rejected: {casesRejected}. Rows that could not be read: {rowsUnparseable}. Findings: Error {errors}, Warning {warnings}, Information {information}.',
+  importOutcomeFileRejected:
+    'The file was rejected as a whole (file-level rejection). No case was stored. Only the Import_Report of this attempt was saved.',
+  importOutcomeNoCaseStored:
+    'No case was stored because the file contained no row that could be stored. Only the Import_Report of this attempt was saved. Rows read: {rowsRead}. Cases rejected: {casesRejected}. Rows that could not be read: {rowsUnparseable}.',
+  importWaitScreening:
+    'Import is unavailable until duplicate screening of the last import finishes.',
+  // Automatic duplicate screening after a committed import (design 3 step 6, 5.11; ADS-2.1).
+  // Shown apart from the Import_Report. {placeholders}: whole numbers and the run identifier.
+  screeningAfterImportHeading: 'Duplicate screening (rule output)',
+  screeningAfterImportStarted:
+    'Duplicate screening started automatically for this import. The import is already saved.',
+  screeningAfterImportCompleted:
+    'Duplicate screening finished and its result was saved. Pairs compared: {pairsCompared}. Pairs listed for human review: {candidateCount}. Screening_Run ID: {runId}. Listed pairs are rule output for human review, not a conclusion. The Duplicate candidates page that shows them is added in a later development step.',
+  screeningAfterImportNotCompleted:
+    '{message} The import above is saved and unchanged. Screening is not retried automatically.',
+  screeningAfterImportUnexpected:
+    'Duplicate screening could not be completed because of an unexpected problem in this tab. No save of a screening result was confirmed. The import above is saved and unchanged. Screening is not retried automatically.',
+  // Import_Report view (task 11.2).
+  reportHeading: 'Import report',
+  reportResultLabel: 'Result',
+  reportResultSaved: 'Saved in this browser: the cases and this report were stored.',
+  reportResultFileRejected: 'File rejected: no case was stored; only this report was stored.',
+  reportResultNoCase: 'No case stored: only this report was stored.',
+  reportDetailsLabel: 'Import details',
+  reportFileName: 'File name',
+  reportReferenceDate: 'Reference date (Reference_Date)',
+  reportCreatedAt: 'Report created (UTC)',
+  reportId: 'Report ID',
+  reportBatchId: 'Batch ID',
+  reportNoBatch: 'None. No Import_Batch is created when no case is stored.',
+  reportCountsHeading: 'Counts',
+  reportRowsRead: 'Rows read',
+  reportCasesStored: 'Cases stored',
+  reportCasesRejected: 'Cases rejected by privacy screening',
+  reportRowsUnparseable: 'Rows that could not be read',
+  reportFindingsBySeverity: 'Findings by severity',
+  reportFileLevelHeading: 'File-level rejection',
+  reportFileLevelIntro:
+    'A file-level rejection (Structural_Rejection) refuses the whole file. No case from such a file is stored.',
+  reportFileLevelNone: 'None. The file passed the file-level checks.',
+  reportRowFindingsHeading: 'Row and case findings',
+  reportRowFindingsIntro:
+    'Each Finding is rule output from unvalidated demonstration settings, for human review. A Finding of any severity, including Error, does not stop a case from being stored. Only rows with rule {strongRuleId} (privacy screening) or {unparseableRuleId} (row could not be read) were not stored.',
+  reportRowFindingsNone: 'No Findings were recorded.',
+  reportRowFindingsFileRejected: 'No row was read because the file was rejected as a whole.',
+  reportSeverityGroupHeading: '{severity}: {count}',
+  reportSeverityGroupCaption: '{severity} Findings (rule output)',
+  reportColumnRow: 'Row',
+  reportColumnCaseReference: 'Case reference',
+  reportColumnRecordId: 'Record ID',
+  reportColumnField: 'Field',
+  reportColumnRuleId: 'Rule ID',
+  reportColumnMessage: 'Message',
+  reportColumnSeverity: 'Severity',
+  reportRowNotStored: 'Row not stored',
+  reportNotRecorded: 'Not recorded',
+  reportSeverityConfigHeading: 'Severity configuration (Severity_Configuration)',
+  reportSeverityConfigIntro:
+    'The severity assigned to each configurable rule for this import. These are unvalidated demonstration defaults for scientific-lead review.',
+  reportSeverityConfigId: 'Severity configuration ID',
+  reportSeverityConfigShow: 'Show the severity of each rule ({count} rules)',
+  reportSeverityConfigCaption: 'Severity of each configurable rule',
+  reportNoticeHeading: 'Notice',
+  // Sample files (public/samples; task 10.1). They are never imported automatically.
+  samplesHeading: 'Synthetic sample files',
+  samplesIntro:
+    'Invented Case_Files shipped with this demonstration. Nothing is imported automatically: download a file, then choose it above. Import the files one at a time, in this order. The documented results use the Reference_Date 2026-11-02.',
+  sampleFirstDescription: 'Import first. 16 invented records.',
+  sampleSecondDescription: 'Import second, after the first file. 2 invented records.',
+  sampleReadmeDescription:
+    'Describes each file and its expected rule behaviour under the default configuration. The results described there were produced by automated tests that also run duplicate screening.',
 } as const;

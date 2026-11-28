@@ -1,6 +1,7 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import type { ReadOnlyReason } from '../core/types.ts';
 import type { CoordinatorPhase, WriterCoordinator } from '../coordination/index.ts';
+import type { Announcement } from './announcer.ts';
 import { copy } from './copy.ts';
 
 // Status bar of the persistent chrome (design 12.3 item 2, 8.1; ADS-20.4, ADS-20.5;
@@ -23,7 +24,7 @@ const REASON_TEXT: Record<ReadOnlyReason, string> = {
   'no-indexeddb': copy.readOnlyReasonNoIndexedDb,
 };
 
-interface WriterState {
+export interface WriterState {
   phase: CoordinatorPhase;
   reason: ReadOnlyReason | null;
 }
@@ -42,13 +43,38 @@ function parseState(snapshot: string): WriterState {
   return { phase, reason: reason === '' ? null : (reason as ReadOnlyReason) };
 }
 
-export function StatusBar({ writer }: { writer: WriterStatusSource }) {
+/**
+ * The current writer state of this tab, read from the WriterCoordinator (fails closed to
+ * read-only). Pages use it to make write controls unavailable (design 8.1; ADS-20.5).
+ */
+export function useWriterState(writer: WriterStatusSource): WriterState {
   const subscribe = useCallback(
     (onChange: () => void) => writer.onRoleChange(() => onChange()),
     [writer],
   );
   const getSnapshot = useCallback(() => readState(writer), [writer]);
-  const { phase, reason } = parseState(useSyncExternalStore(subscribe, getSnapshot));
+  return parseState(useSyncExternalStore(subscribe, getSnapshot));
+}
+
+/** True only when the coordinator has confirmed the Writer_Lock for this tab. */
+export function isConfirmedWriter({ phase, reason }: WriterState): boolean {
+  return phase === 'writer' && reason === null;
+}
+
+/** The plain-language text of a read-only reason. */
+export function readOnlyReasonText(reason: ReadOnlyReason | null): string {
+  return REASON_TEXT[reason ?? 'lock-request-failed'];
+}
+
+export function StatusBar({
+  writer,
+  announcement = null,
+}: {
+  writer: WriterStatusSource;
+  /** The latest page announcement (task 11.2), read in this polite live region. */
+  announcement?: Announcement | null;
+}) {
+  const { phase, reason } = useWriterState(writer);
 
   return (
     <div
@@ -59,6 +85,11 @@ export function StatusBar({ writer }: { writer: WriterStatusSource }) {
     >
       <div className="mx-auto max-w-7xl">
         <WriterStatusText phase={phase} reason={reason} />
+        {announcement !== null && (
+          <p key={announcement.id} className="mt-1 font-medium">
+            {announcement.text}
+          </p>
+        )}
       </div>
     </div>
   );

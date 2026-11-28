@@ -108,7 +108,8 @@ describe('application shell: navigation and routing', () => {
   });
 
   it('placeholder pages say that nothing is available yet and show no control', () => {
-    for (const item of PRIMARY_NAVIGATION) {
+    // The Import page is built by task 11.2 (tests/unit/ui/import-page.test.tsx).
+    for (const item of PRIMARY_NAVIGATION.filter((entry) => entry.path !== '/import')) {
       const view = renderAt(`#${item.path}`);
       const main = screen.getByRole('main');
       expect(main).toHaveTextContent(copy.pagePlaceholderNotice);

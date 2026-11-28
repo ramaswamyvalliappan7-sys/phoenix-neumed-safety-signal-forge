@@ -1,7 +1,18 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { Link, NavLink, Route, Routes, useLocation } from 'react-router';
+import type { ScreenAfterImport } from '../services/browser-import-service.ts';
+import type { ImportService } from '../services/import-service.ts';
+import { AnnouncerProvider, type Announcement } from './announcer.ts';
 import { copy } from './copy.ts';
 import { PageErrorBoundary } from './ErrorBoundary.tsx';
+import { ImportPage } from './ImportPage.tsx';
 import { NotFoundPage, OverviewPage, PlaceholderPage } from './pages.tsx';
 import { StatusBar, type WriterStatusSource } from './StatusBar.tsx';
 
@@ -26,12 +37,32 @@ const WIDE_LAYOUT_QUERY = '(min-width: 1024px)';
 
 type FocusTarget = 'menu-button' | 'main';
 
-export function App({ writer }: { writer: WriterStatusSource }) {
+export function App({
+  writer,
+  importService = null,
+  screenAfterImport = null,
+}: {
+  writer: WriterStatusSource;
+  /** The accepted ImportService of this tab (task 11.2); without it, import is unavailable. */
+  importService?: ImportService | null;
+  /** Starts the automatic Screening_Run after a committed import (design 5.11). */
+  screenAfterImport?: ScreenAfterImport | null;
+}) {
   return (
     <AppShell writer={writer}>
       <Routes>
         <Route path="/" element={<OverviewPage />} />
-        {PRIMARY_NAVIGATION.map((item) => (
+        <Route
+          path="/import"
+          element={
+            <ImportPage
+              writer={writer}
+              importService={importService}
+              screenAfterImport={screenAfterImport}
+            />
+          }
+        />
+        {PRIMARY_NAVIGATION.filter((item) => item.path !== '/import').map((item) => (
           <Route
             key={item.path}
             path={item.path}
@@ -61,6 +92,21 @@ export function AppShell({
   const drawerRef = useRef<HTMLDivElement>(null);
   const wasOpenRef = useRef(false);
   const focusAfterCloseRef = useRef<FocusTarget | null>(null);
+  // Page announcements for the polite live region in the status bar (task 11.2).
+  // An announcement is shown only on the page that made it, so it is not left behind
+  // after navigation.
+  const [announced, setAnnounced] = useState<{ at: string; item: Announcement } | null>(null);
+  const pathname = location.pathname;
+  const announce = useCallback(
+    (text: string) => {
+      setAnnounced((previous) => ({
+        at: pathname,
+        item: { id: (previous?.item.id ?? 0) + 1, text },
+      }));
+    },
+    [pathname],
+  );
+  const announcement = announced !== null && announced.at === pathname ? announced.item : null;
 
   // Focus management (design 12.3): opening moves focus into the drawer; closing returns it
   // to the menu button (Escape, close button) or to the main content (after navigation).
@@ -160,7 +206,7 @@ export function AppShell({
             </button>
           </div>
         </div>
-        <StatusBar writer={writer} />
+        <StatusBar writer={writer} announcement={announcement} />
       </header>
 
       <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col px-4 lg:flex-row lg:gap-8">
@@ -211,7 +257,9 @@ export function AppShell({
           className="min-w-0 flex-1 py-6"
         >
           {/* A new boundary per route, so that another page can be opened after a failure. */}
-          <PageErrorBoundary key={location.pathname}>{children}</PageErrorBoundary>
+          <AnnouncerProvider value={announce}>
+            <PageErrorBoundary key={location.pathname}>{children}</PageErrorBoundary>
+          </AnnouncerProvider>
         </main>
       </div>
 
