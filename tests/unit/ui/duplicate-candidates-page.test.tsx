@@ -49,6 +49,11 @@ const SCORE_LABEL = 'Heuristic similarity score (not a probability)';
 const DISCLAIMER =
   'Synthetic demonstration data only. Not clinically validated, not regulatory-approved, and not suitable for unsupervised medical decisions. Case-level checks are not aggregate safety signal detection.';
 
+// Independent literal of the Screening failed banner after a worker error (design 5.11).
+const WORKER_ERROR_BANNER_WRITER =
+  'The last screening run did not finish (the screening worker reported an error). No result was saved. Earlier results are unchanged. Screening is not retried automatically. Use Retry screening.';
+const WORKER_ERROR_BANNER = `${WORKER_ERROR_BANNER_WRITER} Only the tab with exclusive access can start screening.`;
+
 afterEach(() => {
   window.location.hash = '';
 });
@@ -229,7 +234,7 @@ describe('Duplicate candidates page: empty and problem states', () => {
     }).service.startFullScreeningRun();
     expect(failed.kind).toBe('incomplete');
     renderPage(await readOnlyWriter(), readerFor(db));
-    expect(await within(main()).findByText(copy.candidatesAttemptFailed)).toBeInTheDocument();
+    expect(await within(main()).findByText(WORKER_ERROR_BANNER)).toBeInTheDocument();
     expect(within(main()).getByText(copy.candidatesNoRun)).toBeInTheDocument();
     expect(within(main()).queryByText(copy.candidatesEmptyCompleted)).toBeNull();
     expect(within(main()).queryByRole('table')).toBeNull();
@@ -537,7 +542,7 @@ describe('Duplicate candidates page over the Duplicate_Sample_Set', () => {
     expect(document.body.textContent).not.toContain('Full screening run finished');
     expect(await db.count('screeningRuns')).toBe(0);
     await waitFor(() =>
-      expect(within(main()).getByText(copy.candidatesAttemptFailed)).toBeInTheDocument(),
+      expect(within(main()).getByText(WORKER_ERROR_BANNER_WRITER)).toBeInTheDocument(),
     );
     expect(startButton()).toBeEnabled();
   });

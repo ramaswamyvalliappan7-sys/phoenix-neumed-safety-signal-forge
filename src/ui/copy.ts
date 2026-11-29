@@ -127,7 +127,7 @@ export const copy = {
     'Editing is unavailable in this tab because exclusive access could not be confirmed.',
   // Duplicate screening runs (design 5.8, 5.10, 5.11; ADS-2.7, ADS-2.8, ADS-2.10; task 9.2).
   // {placeholders} are filled with whole numbers only, never with stored values.
-  startFullScreeningRun: 'Start full screening run',
+  startFullScreeningRun: 'Run full screening',
   screeningProgress: 'Compared {evaluated} of {expected} pairs',
   screeningRecordLimit:
     'Duplicate screening is limited to {limit} stored records in this demonstration. There are {count} stored records. No screening was run, and earlier results are unchanged.',
@@ -452,12 +452,88 @@ export const copy = {
     'No candidate pairs are shown, but screening is incomplete for {count} records. This does not show that no duplicates exist.',
   candidatesUnscreenedNotice:
     'Screening is incomplete for {count} stored records: they have not been compared with every other stored record under the current configuration and screener version. Pairs involving them may be missing from this list.',
-  candidatesAttemptFailed:
-    'The last screening attempt did not finish, so no result of it was saved. Earlier results are unchanged and are shown with their own run.',
-  candidatesAttemptUnfinished:
-    'A screening run was started and has not finished. It may still be running, or it was interrupted. The results shown come only from earlier completed runs.',
+  // Derived screening status, actions, and freshness (task 14.2; design 5.11, 5.12; ADS-2.8,
+  // ADS-6.8, ADS-7.1, ADS-7.9, ADS-19.14). {placeholders} are filled only with whole numbers,
+  // stored identifiers and versions, and the fixed phrases below.
   candidatesVersionsNotice:
-    'Some pairs were screened with an earlier configuration or screener version. Start a full screening run to rescreen all pairs.',
+    'Some pairs were screened with an earlier configuration or screener version. Start a full screening run to rescreen all pairs. Earlier results stay stored and are not rescored.',
+  candidatesVersionsMixedNotice:
+    'The pairs shown come from more than one combination of configuration and screener versions. Each pair shows its own versions. Start a full screening run to rescreen all pairs. Scores from different versions should not be treated as interchangeable, and earlier results are not rescored.',
+  candidatesVersionsUnknownNotice:
+    'The current configuration is unavailable, so it cannot be established whether the pairs shown are current. Each pair is shown as it was stored, with its own versions.',
+  screeningStatusHeading: 'Screening status',
+  screeningStatusLabel: 'Screening status:',
+  screeningBadgeNotYet: 'Not yet screened',
+  screeningBadgeInProgress: 'Screening in progress',
+  screeningBadgeScreened: 'Screened',
+  screeningBadgeFailed: 'Screening failed',
+  screeningBadgeOutOfDate: 'Out of date',
+  screeningBannerNotYetOne:
+    '1 record has not been screened. The candidate list does not include pairs involving it.',
+  screeningBannerNotYetMany:
+    '{count} records have not been screened. The candidate list does not include pairs involving them.',
+  screeningBannerInProgressHere:
+    'Screening is in progress in this tab. Earlier results stay visible and are labelled with their own run.',
+  screeningBannerInProgressElsewhere:
+    'Screening may be running in another tab. This tab cannot tell whether that run is still going or was interrupted. Earlier results stay visible and are labelled with their own run.',
+  screeningBannerFailed:
+    'The last screening run did not finish ({reason}). No result was saved. Earlier results are unchanged.',
+  screeningFailureCancelled: 'it was cancelled',
+  screeningFailureInterrupted:
+    'it was interrupted before it finished, for example because the tab was closed',
+  screeningFailureStall: 'it stopped responding',
+  screeningFailureWorker: 'the screening worker reported an error',
+  screeningFailureCount: 'not every pair was confirmed as compared',
+  screeningFailurePairLimit: 'more pairs were listed than this demonstration can store',
+  screeningFailureStale: 'the stored data changed while it ran',
+  screeningFailureQuota: 'the browser had no room to save the result',
+  screeningFailureOther: 'the reason was not recorded',
+  screeningBannerOutOfDate:
+    'Some results were produced with an earlier configuration or screener version. Run a full screening to update them.',
+  screeningBannerAlsoNotYetOne: '1 record has also not been screened.',
+  screeningBannerAlsoNotYetMany: '{count} records have also not been screened.',
+  screeningBannerReadOnlyAddendum: 'Only the tab with exclusive access can start screening.',
+  screeningRunScreening: 'Run screening',
+  screeningRunFull: 'Run full screening',
+  screeningRetry: 'Retry screening',
+  screeningHintRun:
+    'Compares the records that have not been screened with every other stored record when every earlier record is already screened; otherwise it compares every pair of stored records.',
+  screeningHintRunNotEligible:
+    'Not offered: an incremental run needs every earlier record to be fully screened first. Use Run full screening.',
+  screeningHintRunNotNeededScreened: 'Not offered: every stored record is already screened.',
+  screeningHintRunNotNeededFailed:
+    'Not offered: use Retry screening for the run that did not finish.',
+  screeningHintRunNotNeededOutOfDate:
+    'Not offered: use Run full screening to update results from earlier versions.',
+  screeningHintRetry:
+    'Starts a new full screening run. Earlier results are kept unchanged. Retrying is never automatic.',
+  screeningHintRetryNotNeeded: 'Not offered: the last screening run did not fail or stop.',
+  screeningHintFull:
+    'Compares every pair of stored records under the current configuration and screener version.',
+  screeningActionNoRecords:
+    'Screening cannot be started because no cases are stored. Import a synthetic Case_File first.',
+  screeningActionConfigurationUnavailable:
+    'Screening cannot be started because the screening configuration could not be used. Earlier results are unchanged.',
+  screeningActionInProgress:
+    'Screening cannot be started because a run is already in progress. Wait for it to finish or use Cancel screening.',
+  screeningActionPossiblyElsewhere:
+    'Screening cannot be started here because it may be running in another tab.',
+  candidatesEmptyInProgress:
+    'No candidate pairs are shown yet because screening is in progress. This does not show that no duplicates exist.',
+  candidatesEmptyFailed:
+    'No candidate pairs are shown. The last screening run did not finish and saved no result, so the stored records may not be fully screened. This does not show that no duplicates exist.',
+  candidatesEmptyHistorical:
+    'No candidate pairs are shown. The stored results come only from an earlier configuration or screener version, and {count} records are not screened under the current versions. This does not show that no duplicates exist.',
+  pairFreshnessCurrent:
+    'Freshness: current. Screened with the current configuration and screener version.',
+  pairFreshnessHistorical:
+    'Freshness: historical. Screened with an earlier {parts}. The stored result is shown as it was produced and is not rescored.',
+  pairFreshnessUnknown:
+    'Freshness: cannot be established. The current configuration or a stored version is unavailable.',
+  pairFreshnessPartConfiguration: 'configuration',
+  pairFreshnessPartScreener: 'screener version',
+  pairFreshnessPartNormalization: 'normalization version',
+  pairFreshnessAnd: ' and ',
   candidatesLatestRun:
     'Latest completed Screening_Run: {runId}, {scope}, finished {finishedAt} (UTC). Pairs compared: {pairsCompared}. Pairs listed for human review in that run: {candidateCount}.',
   candidatesScopeFull: 'full run (every pair of the records it screened)',
@@ -509,9 +585,9 @@ export const copy = {
   candidateRunLabel:
     'Screened in run {runId} on {finishedAt} (UTC), configuration {configurationVersion}, screener {screenerVersion}.',
   // "Start full screening run" control and its states (design 5.8, 5.10, 5.11; ADS-2.2).
-  fullRunHeading: 'Full screening run',
+  fullRunHeading: 'Screening status and actions',
   fullRunIntro:
-    'A full screening run compares every pair of stored records with the current Screening_Configuration. Earlier runs and their results are kept unchanged. Only the tab with exclusive access can start it.',
+    'The screening status is derived from the stored runs and is not saved separately. Screening never starts again by itself after a failure; every start here is an explicit action. Earlier runs and their results are kept unchanged. Only the tab with exclusive access can start screening.',
   fullRunServiceUnavailable:
     'A full screening run cannot be started because local storage could not be prepared in this tab.',
   fullRunWriterPending:

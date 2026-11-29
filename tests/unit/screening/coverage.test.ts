@@ -22,13 +22,23 @@ const [A, B, C, D] = [recId(1), recId(2), recId(3), recId(4)] as [
   RecordId,
 ];
 
+// A stored run has equal, correct counters unless a test overrides them: n(n-1)/2 for a full run of n
+// records; k(k-1)/2 + k*m for a batch run of k new and m existing records (written out here, not
+// taken from the production code).
 function run(n: number, extra: Partial<ScreeningRun>): ScreeningRun {
+  const screened = extra.recordIdsScreened ?? [];
+  const k = extra.newRecordIds?.length ?? 0;
+  const m = screened.length - k;
+  const pairs =
+    (extra.scopeKind ?? 'full') === 'batch'
+      ? (k * (k - 1)) / 2 + k * m
+      : (screened.length * (screened.length - 1)) / 2;
   return {
     screeningRunId: runId(n),
     scopeKind: 'full',
     recordIdsScreened: [],
-    pairsCompared: 0,
-    expectedPairs: 0,
+    pairsCompared: pairs,
+    expectedPairs: pairs,
     candidateCount: 0,
     startedAt: '2026-11-02T14:00:00.000Z',
     finishedAt: '2026-11-02T14:01:00.000Z',

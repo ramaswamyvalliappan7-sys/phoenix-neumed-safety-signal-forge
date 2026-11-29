@@ -64,6 +64,7 @@ import {
   SCREENING_CANCEL_GRACE_MS,
   SCREENING_STALL_TIMEOUT_MS,
   STORED_PAIR_LIMIT,
+  incrementalScope,
   unscreenedRecordIds,
   type ScreeningCancelMessage,
   type ScreeningStartMessage,
@@ -199,6 +200,8 @@ export type AutomaticScreeningOutcome =
 
 export interface ScreeningService {
   startFullScreeningRun(options?: ScreeningRunOptions): Promise<ScreeningOutcome>;
+  /** "Run screening" (design 5.11): incremental when every earlier record is Screened, else full. */
+  startIncrementalScreeningRun(options?: ScreeningRunOptions): Promise<ScreeningOutcome>;
   screenAfterImport(
     outcome: ImportOutcome,
     options?: ScreeningRunOptions,
@@ -208,7 +211,9 @@ export interface ScreeningService {
 }
 
 type Request =
-  { kind: 'full' } | { kind: 'after-import'; batchId: BatchId; newIds: readonly RecordId[] };
+  | { kind: 'full' }
+  | { kind: 'incremental' }
+  | { kind: 'after-import'; batchId: BatchId; newIds: readonly RecordId[] };
 
 export type IncompleteCause = 'count-mismatch' | 'worker-error' | 'stall' | 'pair-limit';
 
@@ -492,6 +497,13 @@ export function createScreeningService(deps: ScreeningServiceDependencies): Scre
         if (unscreened.length === 0) {
           scope = { kind: 'batch', newIds: [...request.newIds], existingIds };
         }
+      } else if (request.kind === 'incremental') {
+        const incremental = incrementalScope(allIds, await listScreeningRuns(deps.db), {
+          configurationVersion: version,
+          screenerVersion: SCREENER_VERSION,
+          normalizationVersion: NORMALIZATION_VERSION,
+        });
+        if (incremental !== null) scope = { kind: 'batch', ...incremental };
       }
       const entries = await listDecisionEntries(deps.db);
       const decisionPairKeys: PairKey[] = [...new Set(entries.map((e) => e.pairKey))];
@@ -551,8 +563,8 @@ export function createScreeningService(deps: ScreeningServiceDependencies): Scre
         screenerVersion: SCREENER_VERSION,
         normalizationVersion: NORMALIZATION_VERSION,
       };
-      if (scope.kind === 'batch' && request.kind === 'after-import') {
-        runRecord.batchId = request.batchId;
+      if (scope.kind === 'batch') {
+        if (request.kind === 'after-import') runRecord.batchId = request.batchId;
         runRecord.newRecordIds = [...scope.newIds];
       }
       if (runRecord.pairsCompared !== runRecord.expectedPairs) {
@@ -635,6 +647,8 @@ export function createScreeningService(deps: ScreeningServiceDependencies): Scre
 
   return Object.freeze({
     startFullScreeningRun: (options?: ScreeningRunOptions) => run({ kind: 'full' }, options),
+    startIncrementalScreeningRun: (options?: ScreeningRunOptions) =>
+      run({ kind: 'incremental' }, options),
     screenAfterImport,
     isRunning: () => running,
   });

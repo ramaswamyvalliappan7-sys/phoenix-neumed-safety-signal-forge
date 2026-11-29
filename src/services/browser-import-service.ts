@@ -86,6 +86,10 @@ export interface BrowserServices {
   screenAfterImport: ScreenAfterImport;
   /** The accepted ScreeningService.startFullScreeningRun of this tab (task 11.4). */
   startFullScreeningRun: StartFullScreeningRun;
+  /** "Run screening": incremental when eligible, else full (task 14.2, design 5.11). */
+  startScreeningRun: StartFullScreeningRun;
+  /** True while a screening run of this tab (automatic or explicit) is between start and result (task 14.2). */
+  isScreeningRunning: () => boolean;
   /** The accepted ReviewService.submitDisposition of this tab (task 11.5). */
   submitDisposition: SubmitDisposition;
   /** The ValidationService.validateAllCases of this tab (task 13.2). */
@@ -170,6 +174,16 @@ export function createBrowserServices(deps: BrowserServicesDependencies): Browse
   // every eligible import gets its one automatic attempt (a run refused as 'already running'
   // would not be retried automatically).
   let pendingScreening: Promise<unknown> = Promise.resolve();
+  // Runs of this tab that have started and have not yet returned; read only, never stored.
+  let runningScreenings = 0;
+  const tracked = <T,>(attempt: Promise<T>): Promise<T> => {
+    runningScreenings += 1;
+    const done = (): void => {
+      runningScreenings -= 1;
+    };
+    attempt.then(done, done);
+    return attempt;
+  };
 
   const importService: ImportService = Object.freeze({
     importCaseFile: async (request: Parameters<ImportService['importCaseFile']>[0]) => {
@@ -184,7 +198,7 @@ export function createBrowserServices(deps: BrowserServicesDependencies): Browse
     }
     const attempt = ready().then((s) => s.screening.screenAfterImport(outcome, options));
     pendingScreening = attempt.catch(() => undefined);
-    return attempt;
+    return tracked(attempt);
   };
 
   // A full run (task 11.4) is also awaited by a new import, so that the import's one automatic
@@ -193,7 +207,14 @@ export function createBrowserServices(deps: BrowserServicesDependencies): Browse
     const attempt = ready().then((s) => s.screening.startFullScreeningRun(options));
     const previous = pendingScreening;
     pendingScreening = Promise.all([previous, attempt.catch(() => undefined)]);
-    return attempt;
+    return tracked(attempt);
+  };
+
+  const startScreeningRun: StartFullScreeningRun = async (options) => {
+    const attempt = ready().then((s) => s.screening.startIncrementalScreeningRun(options));
+    const previous = pendingScreening;
+    pendingScreening = Promise.all([previous, attempt.catch(() => undefined)]);
+    return tracked(attempt);
   };
 
   const submitDisposition: SubmitDisposition = async (submission) =>
@@ -209,6 +230,8 @@ export function createBrowserServices(deps: BrowserServicesDependencies): Browse
     importService,
     screenAfterImport,
     startFullScreeningRun,
+    startScreeningRun,
+    isScreeningRunning: () => runningScreenings > 0,
     submitDisposition,
     validateAllCases,
     submitComment,

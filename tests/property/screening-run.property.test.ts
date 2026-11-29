@@ -430,7 +430,12 @@ describe('Property 31 (coverage part)', () => {
       newCount: fc.nat(3),
       oldVersion: fc.boolean(),
       incomplete: fc.boolean(),
+      // Counters that agree with each other but not with the scope (review correction 14.2).
+      wrongEqual: fc.boolean(),
     });
+    // The pair count of a stored scope, written out here (not taken from the production code).
+    const rightCount = (full: boolean, listed: number, added: number): number =>
+      full ? (listed * (listed - 1)) / 2 : (added * (added - 1)) / 2 + added * (listed - added);
     fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 6 }),
@@ -445,8 +450,11 @@ describe('Property 31 (coverage part)', () => {
               screeningRunId: runId(r + 1),
               scopeKind: s.full ? 'full' : 'batch',
               recordIdsScreened: members,
-              pairsCompared: 1,
-              expectedPairs: s.incomplete ? 2 : 1,
+              pairsCompared: rightCount(s.full, members.length, newIds.length) + (s.wrongEqual ? 1 : 0),
+              expectedPairs:
+                rightCount(s.full, members.length, newIds.length) +
+                (s.wrongEqual ? 1 : 0) +
+                (s.incomplete ? 1 : 0),
               candidateCount: 0,
               startedAt: '2026-11-02T14:00:00.000Z',
               finishedAt: '2026-11-02T14:01:00.000Z',
@@ -459,10 +467,15 @@ describe('Property 31 (coverage part)', () => {
           // Oracle: explicit covered pair set.
           const covered = new Set<string>();
           for (const run of runs) {
-            if (run.screenerVersion !== SCREENER_VERSION || run.pairsCompared !== run.expectedPairs)
-              continue;
             const m = run.recordIdsScreened;
             const news = new Set(run.newRecordIds ?? []);
+            const right = rightCount(run.scopeKind === 'full', m.length, news.size);
+            if (
+              run.screenerVersion !== SCREENER_VERSION ||
+              run.pairsCompared !== run.expectedPairs ||
+              run.expectedPairs !== right
+            )
+              continue;
             for (const a of m) {
               for (const b of m) {
                 if (a === b) continue;

@@ -187,6 +187,9 @@ describe('ComparisonReader: which result is current', () => {
       screeningRunId: runId(3),
       scopeKind: 'full',
       recordIdsScreened: [recId(1), recId(2)],
+      // A complete run of two records compared one pair (counters as stored by the service).
+      pairsCompared: 1,
+      expectedPairs: 1,
     };
     const pair = {
       runId: runId(3),

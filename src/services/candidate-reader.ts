@@ -23,6 +23,11 @@
 // after the latest committed run finished. Earlier failures followed by a committed run are
 // not reported. Committed results always stay readable.
 //
+// Status and freshness (task 14.2): the reader returns the screening status derived by the pure
+// deriveScreeningStatus (core/screening/coverage.ts) from the same stored runs, markers, and
+// cases, and a freshness label for each shown pair and for the list. Nothing is stored or
+// acknowledged by reading.
+//
 // Reads happen in an order in which each later read includes what earlier reads saw:
 // Screening_Runs, then Candidate_Pairs (pairs of runs not yet read are ignored), then
 // stored cases (every screened record was stored before its run), then Decision_Entries,
@@ -34,10 +39,19 @@ import {
 } from '../core/config/index.ts';
 import { currentDisposition } from '../core/decisions/index.ts';
 import {
+  deriveScreeningStatus,
+  listFreshness,
+  pairFreshness,
+  incrementalScope,
+  isAccepted as isCompleteStoredRun,
   rankCandidates,
   summarizeCandidate,
-  unscreenedRecordIds,
   type CandidateSummary,
+  type ListFreshness,
+  type PairFreshness,
+  type ScreeningStatus,
+  type ScreeningVersions,
+  type TabActivity,
 } from '../core/screening/index.ts';
 import {
   NORMALIZATION_VERSION,
@@ -86,6 +100,8 @@ export interface CandidateListEntry {
   capLabels: Readonly<Record<string, string>>;
   /** The three largest positive contributions and every Conflict (rank.ts). */
   summary: CandidateSummary;
+  /** Freshness of this pair's stored versions against the current ones (design 5.12). */
+  freshness: PairFreshness;
   /** The Current_Disposition (latest Decision_Entry of the Pair_Key), or null. */
   currentDisposition: DecisionEntry | null;
 }
@@ -110,17 +126,37 @@ export interface CandidateListData {
   unscreenedCount: number;
   /** True when shown pairs come from more than one version set or from earlier versions. */
   mixedOrEarlierVersions: boolean;
+  /** The status derived from stored runs and markers (task 14.2; design 5.11). */
+  status: ScreeningStatus;
+  /** Freshness of the whole shown list (design 5.12). */
+  listFreshness: ListFreshness;
+  /** The Configuration_Version of the bundled configuration; null when it is unusable. */
+  currentConfigurationVersion: ConfigurationVersion | null;
+  /** The record limit of the bundled configuration; null when it is unusable. */
+  recordLimit: number | null;
   /** Number of distinct Screening_Runs whose results are shown. */
   runsShown: number;
   latestAttempt: ScreeningAttemptState;
+  /** True when "Run screening" is eligible: an incremental batch scope exists (design 5.11). */
+  incrementalEligible: boolean;
+}
+
+export interface ListCandidatesOptions {
+  /**
+   * What this tab knows about screening activity (see TabActivity). Defaults to
+   * 'idle-writer'. It only changes how a 'started' marker is read; nothing is written.
+   */
+  activity?: TabActivity;
 }
 
 export interface CandidateReader {
-  listCandidates(): Promise<CandidateListData>;
+  listCandidates(options?: ListCandidatesOptions): Promise<CandidateListData>;
 }
 
 /** True when the run compared the pair of these two Record_IDs (see the module comment). */
 export function runCompared(run: ScreeningRun, a: RecordId, b: RecordId): boolean {
+  // A stored run whose counters do not match its scope proves no comparison (design 5.11).
+  if (!isCompleteStoredRun(run)) return false;
   const screened = run.recordIdsScreened;
   if (!screened.includes(a) || !screened.includes(b)) return false;
   if (run.scopeKind === 'full') return true;
@@ -133,9 +169,11 @@ export function runCompared(run: ScreeningRun, a: RecordId, b: RecordId): boolea
  * only when that run stored it as a listed candidate (Decision D8). `runs` are oldest first.
  */
 export function selectCurrentPairs(
-  runs: readonly ScreeningRun[],
+  allRuns: readonly ScreeningRun[],
   pairs: readonly StoredCandidatePair[],
 ): { pair: StoredCandidatePair; run: ScreeningRun }[] {
+  // Only runs that pass the completeness check of coverage.ts take part; others are ignored.
+  const runs = allRuns.filter(isCompleteStoredRun);
   const runIds = new Set<ScreeningRunId>(runs.map((r) => r.screeningRunId));
   const byRunAndKey = new Map<string, StoredCandidatePair>();
   const keys = new Map<PairKey, [RecordId, RecordId]>();
@@ -177,21 +215,20 @@ export function latestAttemptState(
   return 'none';
 }
 
-async function currentConfigurationVersion(hasher: Hasher): Promise<ConfigurationVersion | null> {
+async function currentConfiguration(
+  hasher: Hasher,
+): Promise<{ version: ConfigurationVersion; recordLimit: number } | null> {
   try {
     const checked = validateConfig(BUNDLED_SCREENING_CONFIG);
-    return checked.ok ? await configurationVersion(checked.config, hasher) : null;
+    return checked.ok
+      ? {
+          version: await configurationVersion(checked.config, hasher),
+          recordLimit: checked.config.recordLimit,
+        }
+      : null;
   } catch {
     return null;
   }
-}
-
-function versionKey(p: {
-  configurationVersion: string;
-  screenerVersion: string;
-  normalizationVersion: string;
-}): string {
-  return `${p.configurationVersion}|${p.screenerVersion}|${p.normalizationVersion}`;
 }
 
 /** A Duplicate candidates reader over the Local_Store. */
@@ -200,14 +237,25 @@ export function createCandidateReader(deps: {
   hasher: Hasher;
 }): CandidateReader {
   return Object.freeze({
-    async listCandidates(): Promise<CandidateListData> {
+    async listCandidates(options?: ListCandidatesOptions): Promise<CandidateListData> {
       const db = await deps.openDatabase();
-      const runs = await listScreeningRuns(db);
+      const storedRuns = await listScreeningRuns(db);
+      // Runs that fail the completeness check never give pairs, a latest run, or provenance.
+      const runs = storedRuns.filter(isCompleteStoredRun);
       const storedPairs = await db.getAll('candidatePairs');
       const cases = await listStoredCases(db);
       const decisions = await listDecisionEntries(db);
       const markers = await db.getAll('operations');
-      const current = await currentConfigurationVersion(deps.hasher);
+      const configuration = await currentConfiguration(deps.hasher);
+      const current = configuration?.version ?? null;
+      const currentVersions: ScreeningVersions | null =
+        current === null
+          ? null
+          : {
+              configurationVersion: current,
+              screenerVersion: SCREENER_VERSION,
+              normalizationVersion: NORMALIZATION_VERSION,
+            };
 
       const caseById = new Map(cases.map((c) => [c.recordId, c]));
       const recordOf = (id: RecordId): CandidateRecord => {
@@ -254,32 +302,28 @@ export function createCandidateReader(deps: {
           bandLabel: labels.get(pair.band) ?? null,
           capLabels,
           summary: summarizeCandidate(pair),
+          freshness: pairFreshness(pair, currentVersions),
           currentDisposition: currentDisposition(entriesByKey.get(pair.pairKey) ?? []) ?? null,
         });
       }
 
-      const unscreenedCount = unscreenedRecordIds(
-        cases.map((c) => c.recordId),
-        runs,
-        {
-          // An unusable bundled configuration has no version, so no run counts as current.
-          configurationVersion: current ?? 'cfg_unavailable',
+      // An unusable bundled configuration has no version, so no run counts as current.
+      const status = deriveScreeningStatus({
+        storedIds: cases.map((c) => c.recordId),
+        runs: storedRuns,
+        markers,
+        current: currentVersions ?? {
+          configurationVersion: 'cfg_unavailable',
           screenerVersion: SCREENER_VERSION,
           normalizationVersion: NORMALIZATION_VERSION,
         },
-      ).length;
-      const shownVersions = new Set(entries.map((e) => versionKey(e.pair)));
-      const currentKey =
-        current === null
-          ? null
-          : versionKey({
-              configurationVersion: current,
-              screenerVersion: SCREENER_VERSION,
-              normalizationVersion: NORMALIZATION_VERSION,
-            });
-      const mixedOrEarlierVersions =
-        shownVersions.size > 1 ||
-        (shownVersions.size === 1 && (currentKey === null || !shownVersions.has(currentKey)));
+        activity: options?.activity ?? 'idle-writer',
+      });
+      const shownFreshness = listFreshness(
+        entries.map((e) => e.pair),
+        currentVersions,
+      );
+      const mixedOrEarlierVersions = shownFreshness !== 'none' && shownFreshness !== 'current';
       const latestRun = runs[runs.length - 1] ?? null;
 
       return {
@@ -287,10 +331,17 @@ export function createCandidateReader(deps: {
         runs,
         latestRun,
         entries,
-        unscreenedCount,
+        unscreenedCount: status.unscreenedCount,
         mixedOrEarlierVersions,
+        status,
+        listFreshness: shownFreshness,
+        currentConfigurationVersion: current,
+        recordLimit: configuration?.recordLimit ?? null,
         runsShown: new Set(entries.map((e) => e.run.screeningRunId)).size,
         latestAttempt: latestAttemptState(markers, latestRun),
+        incrementalEligible:
+          currentVersions !== null &&
+          incrementalScope(cases.map((c) => c.recordId), runs, currentVersions) !== null,
       };
     },
   });

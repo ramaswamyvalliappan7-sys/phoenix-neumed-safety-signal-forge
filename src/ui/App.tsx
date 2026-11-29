@@ -68,6 +68,8 @@ export function App({
   caseReader = null,
   candidateReader = null,
   startFullScreeningRun = null,
+  startScreeningRun = null,
+  isScreeningRunning = null,
   comparisonReader = null,
   submitDisposition = null,
   decisionHistoryReader = null,
@@ -89,6 +91,10 @@ export function App({
   candidateReader?: CandidateReader | null;
   /** The accepted ScreeningService.startFullScreeningRun of this tab (task 11.4). */
   startFullScreeningRun?: StartFullScreeningRun | null;
+  /** "Run screening": incremental when eligible, else full (task 14.2). */
+  startScreeningRun?: StartFullScreeningRun | null;
+  /** True while a screening run of this tab is under way (task 14.2). */
+  isScreeningRunning?: (() => boolean) | null;
   /** Read-only access to one stored Candidate_Pair for the Comparison_View (task 11.5). */
   comparisonReader?: ComparisonReader | null;
   /** The accepted ReviewService.submitDisposition of this tab (task 11.5). */
@@ -152,6 +158,8 @@ export function App({
               writer={writer}
               reader={candidateReader}
               startFullScreeningRun={startFullScreeningRun}
+              startScreeningRun={startScreeningRun}
+              isScreeningRunning={isScreeningRunning}
             />
           }
         />

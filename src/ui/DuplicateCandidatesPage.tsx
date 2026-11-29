@@ -3,6 +3,14 @@ import { Link } from 'react-router';
 import { SIGNAL_LABELS } from '../core/config/index.ts';
 import { scoreTenthsText } from '../core/decisions/index.ts';
 import { PAIR_EXPLANATION_TEXT, type CandidateSummaryItem } from '../core/screening/index.ts';
+import type {
+  PairFreshness,
+  ScreeningFailure,
+  ScreeningState,
+  ScreeningStatus,
+  TabActivity,
+  VersionPart,
+} from '../core/screening/index.ts';
 import type { ExplanationLine, PairRelationship } from '../core/types.ts';
 import type { StartFullScreeningRun } from '../services/browser-import-service.ts';
 import type {
@@ -12,7 +20,7 @@ import type {
   CandidateRecord,
 } from '../services/candidate-reader.ts';
 import type { ScreeningOutcome } from '../services/screening-service.ts';
-import { formatCount } from '../services/screening-service.ts';
+import { formatCount, recordLimitText } from '../services/screening-service.ts';
 import { useAnnounce } from './announcer.ts';
 import { SourceValueText, caseDetailPath } from './CasesPage.tsx';
 import { comparisonPath } from './ComparisonPage.tsx';
@@ -22,6 +30,7 @@ import {
   isConfirmedWriter,
   readOnlyReasonText,
   useWriterState,
+  type WriterState,
   type WriterStatusSource,
 } from './StatusBar.tsx';
 
@@ -72,33 +81,133 @@ function ProblemMessage({ text }: { text: string }) {
 // Page
 // ---------------------------------------------------------------------------------------
 
+/** While screening seems to be in progress and this page did not start it, re-read this often. */
+const STATUS_POLL_MS = 3000;
+
+/** The text announced (once) when the derived status changes without an action of this page. */
+function statusAnnouncement(status: ScreeningStatus): string {
+  const banner = bannerText(status, true);
+  return banner === null ? BADGE_TEXT[status.state] : `${BADGE_TEXT[status.state]}. ${banner}`;
+}
+
 export function DuplicateCandidatesPage({
   writer,
   reader,
   startFullScreeningRun = null,
+  startScreeningRun = null,
+  isScreeningRunning = null,
 }: {
   writer: WriterStatusSource;
   reader: CandidateReader | null;
   startFullScreeningRun?: StartFullScreeningRun | null;
+  /** "Run screening" (incremental when eligible, else full); without it that action is off. */
+  startScreeningRun?: StartFullScreeningRun | null;
+  /** True while this tab's ScreeningService runs (for example the run after an import). */
+  isScreeningRunning?: (() => boolean) | null;
 }) {
-  // A new loader after each finished full run, so that the list shows the stored result.
+  const announce = useAnnounce();
+  const writerState = useWriterState(writer);
+  const confirmed = isConfirmedWriter(writerState);
+  // A new read after each finished run, so that the page shows the stored result.
   const [generation, setGeneration] = useState(0);
+  const [runningHere, setRunningHere] = useState(false);
+  const ownChange = useRef(false);
+  const activity: TabActivity =
+    runningHere || (isScreeningRunning?.() ?? false)
+      ? 'running-here'
+      : confirmed
+        ? 'idle-writer'
+        : 'unconfirmed';
+  const { loaded, upToDate } = useCandidateData(reader, generation, activity);
+  const progress = loaded.status === 'loaded' ? loaded.value.status.progress : 'none';
+
+  // The page started nothing: re-read now and then until the run ends (reads write nothing).
+  useEffect(() => {
+    if (progress === 'none' || runningHere) return undefined;
+    const timer = setInterval(() => {
+      setGeneration((g) => g + 1);
+    }, STATUS_POLL_MS);
+    return () => {
+      clearInterval(timer);
+    };
+  }, [progress, runningHere]);
+
+  // A change of the derived status that this page did not cause is announced once. Changes
+  // caused by this page's own run are announced by the run control, and polling that finds
+  // the same status announces nothing.
+  const previousState = useRef<ScreeningState | null>(null);
+  const processed = useRef<unknown>(null);
+  useEffect(() => {
+    if (loaded.status !== 'loaded' || processed.current === loaded) return;
+    processed.current = loaded;
+    const { status, storedCaseCount } = loaded.value;
+    const before = previousState.current;
+    previousState.current = status.state;
+    if (runningHere) return;
+    const own = ownChange.current;
+    ownChange.current = false;
+    if (before !== null && before !== status.state && !own && storedCaseCount > 0) {
+      announce(statusAnnouncement(status));
+    }
+  }, [loaded, runningHere, announce]);
+
   return (
     <>
       <h1 className="mb-4 text-2xl font-semibold">{copy.navDuplicateCandidates}</h1>
       <ScientificStatement />
-      <FullRunControl
-        writer={writer}
+      <ScreeningPanel
+        writerState={writerState}
+        loaded={reader === null ? { status: 'failed' } : loaded}
+        upToDate={upToDate}
         startFullScreeningRun={startFullScreeningRun}
-        onFinished={() => setGeneration((g) => g + 1)}
+        startScreeningRun={startScreeningRun}
+        onRunningChange={(running) => {
+          if (running) ownChange.current = true;
+          setRunningHere(running);
+        }}
+        onFinished={() => {
+          setGeneration((g) => g + 1);
+        }}
       />
       {reader === null ? (
         <ProblemMessage text={copy.candidatesUnavailable} />
       ) : (
-        <CandidateListLoader key={generation} reader={reader} />
+        <CandidateListView state={loaded} />
       )}
     </>
   );
+}
+
+/** Reads the stored results; the previous result stays shown while a new read is under way. */
+function useCandidateData(
+  reader: CandidateReader | null,
+  generation: number,
+  activity: TabActivity,
+): { loaded: Loaded<CandidateListData>; upToDate: boolean } {
+  const key = `${generation}|${activity}`;
+  const [result, setResult] = useState<{ loaded: Loaded<CandidateListData>; key: string }>({
+    loaded: { status: 'loading' },
+    key,
+  });
+  useEffect(() => {
+    if (reader === null) return undefined;
+    let active = true;
+    Promise.resolve()
+      .then(() => reader.listCandidates({ activity }))
+      .then(
+        (value) => {
+          if (active) setResult({ loaded: { status: 'loaded', value }, key });
+        },
+        () => {
+          // The error is not shown or kept: it could contain stored content.
+          if (active) setResult({ loaded: { status: 'failed' }, key });
+        },
+      );
+    return () => {
+      active = false;
+    };
+  }, [reader, generation, activity, key]);
+  return { loaded: result.loaded, upToDate: result.key === key };
 }
 
 function ScientificStatement() {
@@ -180,17 +289,141 @@ function describeOutcome(
   }
 }
 
-function FullRunControl({
-  writer,
+// ---------------------------------------------------------------------------------------
+// Derived status: badge and banner (design 5.11)
+// ---------------------------------------------------------------------------------------
+
+const BADGE_TEXT: Record<ScreeningState, string> = {
+  'not-yet-screened': copy.screeningBadgeNotYet,
+  'in-progress': copy.screeningBadgeInProgress,
+  screened: copy.screeningBadgeScreened,
+  failed: copy.screeningBadgeFailed,
+  'out-of-date': copy.screeningBadgeOutOfDate,
+};
+
+/** A symbol next to the text, hidden from assistive technology; the text carries the meaning. */
+const BADGE_ICON: Record<ScreeningState, string> = {
+  'not-yet-screened': '○',
+  'in-progress': '◐',
+  screened: '✔',
+  failed: '✖',
+  'out-of-date': '▲',
+};
+
+function failureReason(failure: ScreeningFailure): string {
+  if (failure.kind === 'interrupted') return copy.screeningFailureInterrupted;
+  if (failure.kind === 'cancelled') return copy.screeningFailureCancelled;
+  switch (failure.cause) {
+    case 'stall':
+      return copy.screeningFailureStall;
+    case 'worker-error':
+      return copy.screeningFailureWorker;
+    case 'count-mismatch':
+      return copy.screeningFailureCount;
+    case 'pair-limit':
+      return copy.screeningFailurePairLimit;
+    case 'stale':
+      return copy.screeningFailureStale;
+    case 'quota':
+      return copy.screeningFailureQuota;
+    default:
+      return copy.screeningFailureOther;
+  }
+}
+
+/** The banner text of design 5.11 for a status; null when no banner is shown. */
+function bannerText(status: ScreeningStatus, confirmed: boolean): string | null {
+  const readOnly = confirmed ? '' : ` ${copy.screeningBannerReadOnlyAddendum}`;
+  switch (status.state) {
+    case 'not-yet-screened':
+      if (status.recordCount === 0) return null;
+      return `${
+        status.notYetScreenedCount === 1
+          ? copy.screeningBannerNotYetOne
+          : fill(copy.screeningBannerNotYetMany, {
+              count: formatCount(status.notYetScreenedCount),
+            })
+      }${readOnly}`;
+    case 'in-progress':
+      return status.progress === 'here'
+        ? copy.screeningBannerInProgressHere
+        : copy.screeningBannerInProgressElsewhere;
+    case 'failed':
+      return `${fill(copy.screeningBannerFailed, {
+        reason:
+          status.failure === null ? copy.screeningFailureOther : failureReason(status.failure),
+      })} ${copy.screeningNoAutomaticRetry}${readOnly}`;
+    case 'out-of-date': {
+      const also =
+        status.notYetScreenedCount === 0
+          ? ''
+          : ` ${
+              status.notYetScreenedCount === 1
+                ? copy.screeningBannerAlsoNotYetOne
+                : fill(copy.screeningBannerAlsoNotYetMany, {
+                    count: formatCount(status.notYetScreenedCount),
+                  })
+            }`;
+      return `${copy.screeningBannerOutOfDate}${also}${readOnly}`;
+    }
+    case 'screened':
+      return null;
+  }
+}
+
+function StatusDisplay({ status, confirmed }: { status: ScreeningStatus; confirmed: boolean }) {
+  const banner = bannerText(status, confirmed);
+  return (
+    <div className="mb-3" data-screening-state={status.state}>
+      <p className="mb-2 font-medium">
+        {copy.screeningStatusLabel}{' '}
+        <span className="inline-flex items-center gap-1 rounded-control border border-slate-400 bg-slate-50 px-2 py-1 font-semibold">
+          <span aria-hidden="true">{BADGE_ICON[status.state]}</span>
+          <span data-screening-badge>{BADGE_TEXT[status.state]}</span>
+        </span>
+      </p>
+      {banner !== null && (
+        <p
+          data-screening-banner={status.state}
+          className={`rounded-card border px-3 py-2 ${
+            status.state === 'in-progress'
+              ? 'border-slate-300 bg-slate-50'
+              : 'border-warning-text/40 bg-warning-bg text-warning-text'
+          }`}
+        >
+          {banner}
+        </p>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------------------
+// Status and actions: "Run screening", "Run full screening", "Retry screening"
+// ---------------------------------------------------------------------------------------
+
+const ACTION_BUTTON =
+  'min-h-11 min-w-11 rounded-control bg-primary px-6 py-2 font-semibold text-white disabled:cursor-not-allowed disabled:bg-slate-400';
+
+function ScreeningPanel({
+  writerState,
+  loaded,
+  upToDate,
   startFullScreeningRun,
+  startScreeningRun,
+  onRunningChange,
   onFinished,
 }: {
-  writer: WriterStatusSource;
+  writerState: WriterState;
+  loaded: Loaded<CandidateListData>;
+  /** False while a read for the current activity or run is still under way. */
+  upToDate: boolean;
   startFullScreeningRun: StartFullScreeningRun | null;
+  startScreeningRun: StartFullScreeningRun | null;
+  onRunningChange: (running: boolean) => void;
   onFinished: () => void;
 }) {
   const announce = useAnnounce();
-  const writerState = useWriterState(writer);
   const confirmed = isConfirmedWriter(writerState);
   const [state, setState] = useState<RunState>({ kind: 'idle' });
   const [cancelling, setCancelling] = useState(false);
@@ -200,57 +433,88 @@ function FullRunControl({
   const resultRef = useRef<HTMLParagraphElement>(null);
   const headingId = useId();
   const availabilityId = useId();
+  const runHintId = useId();
+  const retryHintId = useId();
+  const fullHintId = useId();
   const busy = state.kind === 'started' || state.kind === 'running';
   const problem =
     state.kind === 'refused' ||
     state.kind === 'incomplete' ||
     state.kind === 'cancelled' ||
     state.kind === 'failed';
+  const data = loaded.status === 'loaded' ? loaded.value : null;
+  const status = data?.status ?? null;
+  // A status read before the last run or activity change is shown, but not used to decide
+  // which actions are available.
+  const current = upToDate ? status : null;
 
   // A refused or failed run moves focus to its message (design 12.6).
   useLayoutEffect(() => {
     if (problem) resultRef.current?.focus();
   }, [problem, state]);
 
+  // One reason for everything that blocks every action; none while this panel runs screening.
   let availability: string | null = null;
   if (startFullScreeningRun === null) availability = copy.fullRunServiceUnavailable;
   else if (writerState.phase === 'not-started' || writerState.phase === 'requesting')
     availability = copy.fullRunWriterPending;
   else if (!confirmed)
     availability = `${copy.fullRunReadOnly} ${copy.readOnlyReasonLabel} ${readOnlyReasonText(writerState.reason)}`;
-  const canStart = availability === null && startFullScreeningRun !== null;
+  else if (data !== null && current !== null && !busy) {
+    if (current.progress === 'here') availability = copy.screeningActionInProgress;
+    else if (current.progress === 'possibly-elsewhere')
+      availability = copy.screeningActionPossiblyElsewhere;
+    else if (data.storedCaseCount === 0) availability = copy.screeningActionNoRecords;
+    else if (data.recordLimit === null) availability = copy.screeningActionConfigurationUnavailable;
+    else if (data.storedCaseCount > data.recordLimit)
+      availability = recordLimitText(data.recordLimit, data.storedCaseCount);
+  }
+  const canStart = availability === null && startFullScreeningRun !== null && !busy;
+  // "Run screening" and "Retry screening" need the derived status.
+  // Run screening is offered only when design 5.11 allows an incremental batch scope.
+  const incrementalOk = data?.incrementalEligible === true;
+  const canRun =
+    canStart &&
+    startScreeningRun !== null &&
+    current?.state === 'not-yet-screened' &&
+    incrementalOk;
+  const canRetry = canStart && current?.state === 'failed';
+  const showHints = availability === null && current !== null && !busy;
 
-  async function start() {
+  // "Run screening" is incremental when eligible; "Run full screening" and "Retry screening" are full.
+  async function start(incremental = false) {
+    const runner = incremental ? startScreeningRun : startFullScreeningRun;
     // Synchronous guard: a second activation before the re-render is ignored.
-    if (busyRef.current || !canStart) return;
+    if (busyRef.current || runner === null || availability !== null) return;
     busyRef.current = true;
     const controller = new AbortController();
     abortRef.current = controller;
     setCancelling(false);
     lastProgressAnnounced.current = null;
+    onRunningChange(true);
     setState({ kind: 'started', text: copy.fullRunRequested, evaluated: 0, expected: null });
     announce(copy.fullRunRequested);
     let final: Exclude<RunState, { kind: 'idle' | 'started' | 'running' }>;
     try {
-      const outcome = await startFullScreeningRun({
+      const outcome = await runner({
         signal: controller.signal,
-        onStatus: (status) => {
-          if (status.kind === 'started') {
-            const text = fill(copy.fullRunStarted, { expected: formatCount(status.expected) });
-            setState({ kind: 'started', text, evaluated: 0, expected: status.expected });
+        onStatus: (event) => {
+          if (event.kind === 'started') {
+            const text = fill(copy.fullRunStarted, { expected: formatCount(event.expected) });
+            setState({ kind: 'started', text, evaluated: 0, expected: event.expected });
             announce(text);
-          } else if (status.kind === 'progress') {
+          } else if (event.kind === 'progress') {
             setState({
               kind: 'running',
-              text: status.text,
-              evaluated: status.evaluated,
-              expected: status.expected,
+              text: event.text,
+              evaluated: event.evaluated,
+              expected: event.expected,
             });
             const now = Date.now();
             const last = lastProgressAnnounced.current;
             if (last === null || now - last >= PROGRESS_ANNOUNCE_MS) {
               lastProgressAnnounced.current = now;
-              announce(status.text);
+              announce(event.text);
             }
           }
           // 'completed' and 'failed' are reported from the returned outcome only, so that
@@ -267,6 +531,7 @@ function FullRunControl({
     setCancelling(false);
     setState(final);
     announce(final.text);
+    onRunningChange(false);
     if (final.kind !== 'refused') onFinished();
   }
 
@@ -278,6 +543,17 @@ function FullRunControl({
     announce(copy.screeningCancelRequested);
   }
 
+  let runHint: string = copy.screeningHintRun;
+  if (current !== null && current.state === 'not-yet-screened' && !incrementalOk) {
+    runHint = copy.screeningHintRunNotEligible;
+  }
+  if (current?.state === 'screened') runHint = copy.screeningHintRunNotNeededScreened;
+  else if (current?.state === 'failed') runHint = copy.screeningHintRunNotNeededFailed;
+  else if (current?.state === 'out-of-date') runHint = copy.screeningHintRunNotNeededOutOfDate;
+  const retryHint = canRetry ? copy.screeningHintRetry : copy.screeningHintRetryNotNeeded;
+  const describedBy = (hintId: string): string | undefined =>
+    availability !== null ? availabilityId : showHints ? hintId : undefined;
+
   return (
     <section
       aria-labelledby={headingId}
@@ -287,20 +563,64 @@ function FullRunControl({
         {copy.fullRunHeading}
       </h2>
       <p className="mb-3">{copy.fullRunIntro}</p>
+      {data !== null && status !== null && data.storedCaseCount > 0 && (
+        <StatusDisplay status={status} confirmed={confirmed} />
+      )}
       {availability !== null && (
         <p id={availabilityId} className="mb-3 font-medium">
           {availability}
         </p>
       )}
-      <button
-        type="button"
-        disabled={!canStart || busy}
-        aria-describedby={availability !== null ? availabilityId : undefined}
-        onClick={() => void start()}
-        className="min-h-11 min-w-11 rounded-control bg-primary px-6 py-2 font-semibold text-white disabled:cursor-not-allowed disabled:bg-slate-400"
-      >
-        {copy.startFullScreeningRun}
-      </button>
+      <div className="flex flex-wrap items-start gap-4">
+        <div className="max-w-60">
+          <button
+            type="button"
+            disabled={!canRun}
+            aria-describedby={describedBy(runHintId)}
+            onClick={() => void start(true)}
+            className={ACTION_BUTTON}
+          >
+            {copy.screeningRunScreening}
+          </button>
+          {showHints && (
+            <p id={runHintId} className="mt-1 text-sm text-ink-muted">
+              {runHint}
+            </p>
+          )}
+        </div>
+        <div className="max-w-60">
+          <button
+            type="button"
+            disabled={!canStart}
+            aria-describedby={describedBy(fullHintId)}
+            onClick={() => void start()}
+            className={ACTION_BUTTON}
+          >
+            {copy.startFullScreeningRun}
+          </button>
+          {showHints && (
+            <p id={fullHintId} className="mt-1 text-sm text-ink-muted">
+              {copy.screeningHintFull}
+            </p>
+          )}
+        </div>
+        <div className="max-w-60">
+          <button
+            type="button"
+            disabled={!canRetry}
+            aria-describedby={describedBy(retryHintId)}
+            onClick={() => void start()}
+            className={ACTION_BUTTON}
+          >
+            {copy.screeningRetry}
+          </button>
+          {showHints && (
+            <p id={retryHintId} className="mt-1 text-sm text-ink-muted">
+              {retryHint}
+            </p>
+          )}
+        </div>
+      </div>
       {state.kind !== 'idle' && (
         <div className="mt-3">
           {(state.kind === 'started' || state.kind === 'running') && state.expected !== null && (
@@ -345,33 +665,34 @@ function FullRunControl({
   );
 }
 
-// ---------------------------------------------------------------------------------------
-// Candidate list
-// ---------------------------------------------------------------------------------------
-
-function CandidateListLoader({ reader }: { reader: CandidateReader }) {
-  const [state, setState] = useState<Loaded<CandidateListData>>({ status: 'loading' });
-  useEffect(() => {
-    let active = true;
-    Promise.resolve()
-      .then(() => reader.listCandidates())
-      .then(
-        (value) => {
-          if (active) setState({ status: 'loaded', value });
-        },
-        () => {
-          // The error is not shown or kept: it could contain stored content.
-          if (active) setState({ status: 'failed' });
-        },
-      );
-    return () => {
-      active = false;
-    };
-  }, [reader]);
-
+function CandidateListView({ state }: { state: Loaded<CandidateListData> }) {
   if (state.status === 'loading') return <p aria-busy="true">{copy.candidatesLoading}</p>;
   if (state.status === 'failed') return <ProblemMessage text={copy.candidatesReadFailed} />;
   return <CandidateList data={state.value} />;
+}
+
+/**
+ * The wording of an empty list (design 5.11). The ADS-7.9 message is used only when the
+ * derived status is Screened; every other state says why the list is empty without implying
+ * that no duplicates exist.
+ */
+export function emptyListText(data: CandidateListData): string {
+  const { status } = data;
+  const count = formatCount(status.unscreenedCount);
+  switch (status.state) {
+    case 'in-progress':
+      return copy.candidatesEmptyInProgress;
+    case 'failed':
+      return data.latestRun === null ? copy.candidatesNoRun : copy.candidatesEmptyFailed;
+    case 'out-of-date':
+      return fill(copy.candidatesEmptyHistorical, { count });
+    case 'not-yet-screened':
+      return status.hasAnyRun
+        ? fill(copy.candidatesEmptyIncomplete, { count })
+        : copy.candidatesNoRun;
+    case 'screened':
+      return copy.candidatesEmptyCompleted;
+  }
 }
 
 function CandidateList({ data }: { data: CandidateListData }) {
@@ -385,44 +706,30 @@ function CandidateList({ data }: { data: CandidateListData }) {
       </div>
     );
   }
-  const attempt =
-    data.latestAttempt === 'failed'
-      ? copy.candidatesAttemptFailed
-      : data.latestAttempt === 'unfinished'
-        ? copy.candidatesAttemptUnfinished
-        : null;
   const latest = data.latestRun;
   return (
     <>
-      {attempt !== null && <p className={NOTICE}>{attempt}</p>}
-      {latest === null ? (
-        <p className="max-w-prose rounded-card border border-slate-200 bg-white px-4 py-3">
-          {copy.candidatesNoRun}
+      {latest !== null && (
+        <p className={`mb-3 max-w-prose ${BREAK}`}>
+          {fill(copy.candidatesLatestRun, {
+            runId: latest.screeningRunId,
+            scope:
+              latest.scopeKind === 'full' ? copy.candidatesScopeFull : copy.candidatesScopeBatch,
+            finishedAt: latest.finishedAt,
+            pairsCompared: formatCount(latest.pairsCompared),
+            candidateCount: formatCount(latest.candidateCount),
+          })}
+        </p>
+      )}
+      {data.entries.length === 0 ? (
+        <p
+          data-empty-list={data.status.state}
+          className="max-w-prose rounded-card border border-slate-200 bg-white px-4 py-3 font-medium"
+        >
+          {emptyListText(data)}
         </p>
       ) : (
-        <>
-          <p className={`mb-3 max-w-prose ${BREAK}`}>
-            {fill(copy.candidatesLatestRun, {
-              runId: latest.screeningRunId,
-              scope:
-                latest.scopeKind === 'full' ? copy.candidatesScopeFull : copy.candidatesScopeBatch,
-              finishedAt: latest.finishedAt,
-              pairsCompared: formatCount(latest.pairsCompared),
-              candidateCount: formatCount(latest.candidateCount),
-            })}
-          </p>
-          {data.entries.length === 0 ? (
-            <p className="max-w-prose rounded-card border border-slate-200 bg-white px-4 py-3 font-medium">
-              {data.unscreenedCount === 0
-                ? copy.candidatesEmptyCompleted
-                : fill(copy.candidatesEmptyIncomplete, {
-                    count: formatCount(data.unscreenedCount),
-                  })}
-            </p>
-          ) : (
-            <RankedCandidates data={data} />
-          )}
-        </>
+        <RankedCandidates data={data} />
       )}
     </>
   );
@@ -433,12 +740,20 @@ function RankedCandidates({ data }: { data: CandidateListData }) {
   const firstRun = entries[0]?.run.screeningRunId ?? '';
   return (
     <>
-      {data.unscreenedCount > 0 && (
+      {data.unscreenedCount > 0 && data.status.state !== 'not-yet-screened' && (
         <p className={NOTICE}>
           {fill(copy.candidatesUnscreenedNotice, { count: formatCount(data.unscreenedCount) })}
         </p>
       )}
-      {data.mixedOrEarlierVersions && <p className={NOTICE}>{copy.candidatesVersionsNotice}</p>}
+      {data.listFreshness === 'historical' && (
+        <p className={NOTICE}>{copy.candidatesVersionsNotice}</p>
+      )}
+      {data.listFreshness === 'mixed' && (
+        <p className={NOTICE}>{copy.candidatesVersionsMixedNotice}</p>
+      )}
+      {data.listFreshness === 'cannot-be-established' && (
+        <p className={NOTICE}>{copy.candidatesVersionsUnknownNotice}</p>
+      )}
       <p className={`mb-2 max-w-prose ${BREAK}`}>
         {data.runsShown === 1
           ? fill(copy.candidatesFromOneRun, { count: entries.length, runId: firstRun })
@@ -616,6 +931,21 @@ function Disposition({ entry }: { entry: CandidateListEntry }) {
   );
 }
 
+const VERSION_PART_TEXT: Record<VersionPart, string> = {
+  configuration: copy.pairFreshnessPartConfiguration,
+  screener: copy.pairFreshnessPartScreener,
+  normalization: copy.pairFreshnessPartNormalization,
+};
+
+/** Freshness of one pair as text (design 5.12); never relies on colour. */
+export function freshnessText(freshness: PairFreshness): string {
+  if (freshness.kind === 'current') return copy.pairFreshnessCurrent;
+  if (freshness.kind === 'cannot-be-established') return copy.pairFreshnessUnknown;
+  return fill(copy.pairFreshnessHistorical, {
+    parts: freshness.differing.map((part) => VERSION_PART_TEXT[part]).join(copy.pairFreshnessAnd),
+  });
+}
+
 function Provenance({ entry, rank }: { entry: CandidateListEntry; rank: number }) {
   return (
     <>
@@ -627,6 +957,9 @@ function Provenance({ entry, rank }: { entry: CandidateListEntry; rank: number }
           configurationVersion: entry.pair.configurationVersion,
           screenerVersion: entry.pair.screenerVersion,
         })}
+      </span>
+      <span className="mt-1 block text-sm" data-freshness={entry.freshness.kind}>
+        {freshnessText(entry.freshness)}
       </span>
       <Link
         to={comparisonPath(entry.pair.runId, entry.pair.pairKey)}

@@ -120,6 +120,8 @@ createRoot(rootElement).render(
         caseReader={caseReader}
         candidateReader={candidateReader}
         startFullScreeningRun={services?.startFullScreeningRun ?? null}
+        startScreeningRun={services?.startScreeningRun ?? null}
+        isScreeningRunning={services?.isScreeningRunning ?? null}
         comparisonReader={comparisonReader}
         submitDisposition={services?.submitDisposition ?? null}
         decisionHistoryReader={decisionHistoryReader}
