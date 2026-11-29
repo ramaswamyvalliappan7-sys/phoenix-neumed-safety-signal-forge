@@ -542,6 +542,36 @@ describe('Duplicate candidates page over the Duplicate_Sample_Set', () => {
     expect(startButton()).toBeEnabled();
   });
 
+  it('writer tab: Cancel screening stops the run, saves nothing, and keeps earlier results (task 14.1)', async () => {
+    const db = await fresh.open();
+    const writer = await confirmedWriter();
+    await seedSimilar(db);
+    const held = gate();
+    const harness = screeningHarness(db, {
+      writer,
+      worker: createStubWorker({ hold: { at: 1, until: held.wait } }),
+    });
+    renderPage(writer, readerFor(db), serviceStart(harness));
+    fireEvent.click(startButton());
+    const cancel = await within(main()).findByRole('button', { name: copy.screeningCancel });
+    await waitFor(() => expect(main()).toHaveTextContent('Status: Running.'));
+    fireEvent.click(cancel);
+    await waitFor(() => expect(statusRegion()).toHaveTextContent(copy.screeningCancelRequested));
+    expect(within(main()).getByRole('button', { name: copy.screeningCancel })).toBeDisabled();
+    expect(harness.worker.cancels()).toBe(1);
+    held.open();
+    await waitFor(() => expect(main()).toHaveTextContent('Status: Cancelled.'));
+    const text = `${copy.screeningCancelled} ${copy.screeningNoAutomaticRetry}`;
+    expect(statusRegion()).toHaveTextContent(text);
+    expect(document.activeElement).toHaveTextContent(text);
+    expect(within(main()).queryByRole('button', { name: copy.screeningCancel })).toBeNull();
+    expect(document.body.textContent).not.toContain('Full screening run finished');
+    expect(await db.count('screeningRuns')).toBe(0);
+    const marker = (await db.getAll('operations')).find((m) => m.kind === 'screening-run');
+    expect(marker).toMatchObject({ status: 'cancelled', failureCause: 'cancelled' });
+    expect(startButton()).toBeEnabled();
+    expect(harness.worker.startedCount()).toBe(1);
+  });
   it('a refusal from the service is shown as refused and moves focus to the message', async () => {
     const db = await fresh.open();
     const writer = await confirmedWriter();

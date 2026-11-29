@@ -22,7 +22,10 @@
 // 5. Kept pairs are sent in candidates messages of at most CANDIDATE_MESSAGE_MAX_PAIRS,
 //    with sequence numbers 0, 1, 2, ..., followed by done.
 //
-// The stored-pair limit, cancellation, and stall handling are task 14.1.
+// 6. Stored-pair limit (task 14.1; design 5.10, "Bounded memory"): when a run would keep
+//    more than its limit of pairs, the pipeline yields stopped { reason: 'pair-limit' } and
+//    ends; no pair is dropped silently. Cancellation is checked by the worker between
+//    messages (src/workers/screening.worker.ts); stalls are detected by the main thread.
 import { validateConfig } from '../config/index.ts';
 import { isConfigurationVersion, isIdentifier, makePairKey } from '../ids.ts';
 import {
@@ -47,6 +50,7 @@ import { classifyRelationship, enumeratePairs, expectedPairCount } from './pairs
 import {
   CANDIDATE_MESSAGE_MAX_PAIRS,
   SCREENING_CHUNK_PAIRS,
+  STORED_PAIR_LIMIT,
   type ScreeningStartMessage,
   type ScreeningWorkerMessage,
   type WorkerPair,
@@ -120,6 +124,10 @@ export function checkStartMessage(input: unknown): ScreeningStartMessage {
   if (!Array.isArray(keys) || !keys.every((k) => typeof k === 'string')) {
     refuse('the decision Pair_Keys must be a list of text values.');
   }
+  const limit: unknown = input.storedPairLimit;
+  if (limit !== undefined && !(Number.isSafeInteger(limit) && (limit as number) >= 1)) {
+    refuse('the stored-pair limit must be a positive whole number.');
+  }
   return {
     kind: 'start',
     runId: input.runId,
@@ -128,6 +136,7 @@ export function checkStartMessage(input: unknown): ScreeningStartMessage {
     config: checked.config,
     configurationVersion: input.configurationVersion,
     decisionPairKeys: [...(keys as PairKey[])],
+    ...(limit === undefined ? {} : { storedPairLimit: limit as number }),
   };
 }
 
@@ -226,6 +235,7 @@ export function* screeningMessages(
   const position = new Map<RecordId, number>(order.map((id, i) => [id, i]));
   const decisionKeys = new Set<PairKey>(start.decisionPairKeys);
   const expected = expectedPairCount(scope);
+  const storedPairLimit = start.storedPairLimit ?? STORED_PAIR_LIMIT;
   const kept: KeptPair[] = [];
   let evaluated = 0;
   for (const [a, b] of enumeratePairs(scope)) {
@@ -236,7 +246,13 @@ export function* screeningMessages(
     }
     const fast = scorePairFast(records, i, j, cfg);
     const { listed } = decideCompactListing(fast, cfg);
-    if (listed || decisionKeys.has(makePairKey(a, b))) kept.push({ fast, listed });
+    if (listed || decisionKeys.has(makePairKey(a, b))) {
+      if (kept.length >= storedPairLimit) {
+        yield { kind: 'stopped', runId, reason: 'pair-limit' };
+        return;
+      }
+      kept.push({ fast, listed });
+    }
     evaluated += 1;
     if (evaluated % SCREENING_CHUNK_PAIRS === 0) {
       yield { kind: 'progress', runId, evaluated, expected };

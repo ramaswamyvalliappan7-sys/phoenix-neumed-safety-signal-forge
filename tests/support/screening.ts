@@ -5,7 +5,12 @@
 // pipeline (checkStartMessage, then screeningMessages) in this process and delivers the
 // messages asynchronously, one per microtask, as structured clones. A test may change the
 // message list (drop, repeat, reorder, alter, add), hold delivery at a gate, or report a
-// worker error after some messages. The production worker is src/workers/screening.worker.ts.
+// worker error after some messages. On a cancel message it stops at the next message
+// boundary with stopped { reason: 'cancelled' } (or ignores it, onCancel: 'ignore'), like the
+// production worker src/workers/screening.worker.ts.
+//
+// createManualTimers replaces setTimeout for the stall and cancel timers: a test reads the
+// requested delays and fires a timer itself, so no test waits 2 or 30 real seconds.
 import {
   checkStartMessage,
   screeningMessages,
@@ -44,6 +49,8 @@ export interface StubWorkerOptions {
   errorAfter?: number;
   /** startWorker throws. */
   failToStart?: boolean;
+  /** What the stub does with a cancel message; default 'stop'. */
+  onCancel?: 'stop' | 'ignore';
 }
 
 export interface StubWorker {
@@ -54,6 +61,8 @@ export interface StubWorker {
   readonly delivered: unknown[];
   readonly terminated: () => number;
   readonly startedCount: () => number;
+  /** Cancel messages received. */
+  readonly cancels: () => number;
 }
 
 function tick(): Promise<void> {
@@ -67,12 +76,14 @@ export function createStubWorker(options: StubWorkerOptions = {}): StubWorker {
   const delivered: unknown[] = [];
   let terminated = 0;
   let started = 0;
+  let cancels = 0;
   const start = (): ScreeningWorkerPort => {
     if (options.failToStart === true) throw new Error('The worker could not start.');
     started += 1;
     let onMessage: (data: unknown) => void = () => undefined;
     let onError: () => void = () => undefined;
     let stopped = false;
+    let cancelRequested = false;
     const deliver = async (start: ScreeningStartMessage): Promise<void> => {
       let messages: unknown[];
       try {
@@ -93,6 +104,12 @@ export function createStubWorker(options: StubWorkerOptions = {}): StubWorker {
         if (options.hold?.at === i) await options.hold.until;
         await tick();
         if (stopped) return;
+        if (cancelRequested && options.onCancel !== 'ignore') {
+          const end = { kind: 'stopped', runId: start.runId, reason: 'cancelled' };
+          delivered.push(end);
+          onMessage(end);
+          return;
+        }
         const copy = structuredClone(messages[i]);
         delivered.push(copy);
         onMessage(copy);
@@ -105,6 +122,11 @@ export function createStubWorker(options: StubWorkerOptions = {}): StubWorker {
     return {
       postMessage: (message) => {
         const copy = structuredClone(message);
+        if (copy.kind === 'cancel') {
+          cancels += 1;
+          cancelRequested = true;
+          return;
+        }
         received.push(copy);
         void deliver(copy);
       },
@@ -126,6 +148,36 @@ export function createStubWorker(options: StubWorkerOptions = {}): StubWorker {
     delivered,
     terminated: () => terminated,
     startedCount: () => started,
+    cancels: () => cancels,
+  };
+}
+
+export interface ManualTimers {
+  schedule: (callback: () => void, ms: number) => () => void;
+  /** Delays of the timers that are still pending, in start order. */
+  pending: () => number[];
+  /** Fires the earliest pending timer with this delay; false when there is none. */
+  fire: (ms: number) => boolean;
+}
+
+export function createManualTimers(): ManualTimers {
+  const timers: { ms: number; callback: () => void; live: boolean }[] = [];
+  return {
+    schedule: (callback, ms) => {
+      const timer = { ms, callback, live: true };
+      timers.push(timer);
+      return () => {
+        timer.live = false;
+      };
+    },
+    pending: () => timers.filter((t) => t.live).map((t) => t.ms),
+    fire: (ms) => {
+      const timer = timers.find((t) => t.live && t.ms === ms);
+      if (timer === undefined) return false;
+      timer.live = false;
+      timer.callback();
+      return true;
+    },
   };
 }
 

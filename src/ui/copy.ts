@@ -144,6 +144,17 @@ export const copy = {
     'Duplicate screening was already started once for this import. Screening is not retried automatically. Use Retry screening.',
   screeningCompleted:
     'Screening finished. Every pair in scope was compared. Listed pairs are rule output for human review, not a conclusion.',
+  // Cancellation and failure of a Screening_Run (design 5.10, 5.11; ADS-2.8; task 14.1).
+  // {limit} is filled with a whole number only.
+  screeningCancel: 'Cancel screening',
+  screeningCancelRequested:
+    'Cancelling screening. The run stops after the current group of pairs. Nothing from this run is saved.',
+  screeningCancelled:
+    'Screening cancelled. No result was saved. Earlier results are unchanged and are labelled with their run date.',
+  screeningStalled: 'Screening stopped responding, so no result was saved.',
+  screeningPairLimit:
+    'More pairs reached the Reporting_Threshold than this demonstration can store (limit {limit}). No result was saved. Earlier results are unchanged.',
+  screeningNoAutomaticRetry: 'Screening is not retried automatically. Use Retry screening.',
   // Review_Disposition form and save outcomes (design 2, 7, 8.2, Error Handling; ADS-10.3 to
   // ADS-10.6, ADS-20.9, ADS-20.10; task 9.3). {placeholders} are filled only with the fixed
   // field labels and privacy category names below, never with entered or stored text.
@@ -212,7 +223,7 @@ export const copy = {
   screeningAfterImportCompleted:
     'Duplicate screening finished and its result was saved. Pairs compared: {pairsCompared}. Pairs listed for human review: {candidateCount}. Screening_Run ID: {runId}. Listed pairs are rule output for human review, not a conclusion. They are shown on the Duplicate candidates page.',
   screeningAfterImportNotCompleted:
-    '{message} The import above is saved and unchanged. Screening is not retried automatically.',
+    '{message} The import above is saved and unchanged. Screening is not retried automatically. Use Retry screening.',
   screeningAfterImportUnexpected:
     'Duplicate screening could not be completed because of an unexpected problem in this tab. No save of a screening result was confirmed. The import above is saved and unchanged. Screening is not retried automatically.',
   // Import_Report view (task 11.2).
@@ -514,6 +525,7 @@ export const copy = {
   fullRunStateRefused: 'Refused',
   fullRunStateIncomplete: 'Incomplete',
   fullRunStateFailed: 'Failed',
+  fullRunStateCancelled: 'Cancelled',
   fullRunRequested:
     'Full screening run requested. Preparing the comparison in this tab. Nothing is saved until every pair has been compared.',
   fullRunStarted: 'Full screening run started. Pairs to compare: {expected}.',
@@ -522,6 +534,8 @@ export const copy = {
     'Full screening run finished and its result was saved. Pairs compared: {pairsCompared}. Pairs listed for human review: {candidateCount}. Screening_Run ID: {runId}. Listed pairs are rule output for human review, not a conclusion.',
   fullRunRefused: 'Full screening run refused. {message}',
   fullRunIncomplete: 'Full screening run incomplete. {message} Earlier results are unchanged.',
+  // Used when {message} already says that earlier results are unchanged (task 14.1).
+  fullRunIncompleteStated: 'Full screening run incomplete. {message}',
   fullRunNotSaved: 'Full screening run failed. {message} Earlier results are unchanged.',
   fullRunUnexpected:
     'Full screening run failed because of an unexpected problem in this tab. No save of a screening result was confirmed. Earlier results are unchanged.',

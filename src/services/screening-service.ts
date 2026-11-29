@@ -38,7 +38,21 @@
 // Decision_Entry: every write is a new item added by runWrite. Earlier results stay
 // readable while a run is in progress. Scores are unvalidated heuristic rule output, not
 // probabilities, and listed pairs are not conclusions that two records describe the same
-// case. Stall timeout, cancellation, and the stored-pair limit are task 14.1.
+// case.
+//
+// Cancellation and failures (task 14.1; design 5.10, 8.2; ADS-2.8, ADS-20.7):
+// - "Cancel screening" aborts options.signal. The service posts { kind: 'cancel' }; the
+//   worker stops at its next chunk boundary and confirms with a `stopped` message, and the
+//   worker is terminated after SCREENING_CANCEL_GRACE_MS (2 seconds) if it has not. Every
+//   later message is ignored. Preparation throws PreparationCancelled, so runWrite marks
+//   the operation `cancelled` in T3 and nothing is committed.
+// - Worker `error`/`messageerror` ('worker-error'), no worker message for
+//   SCREENING_STALL_TIMEOUT_MS (30 seconds; 'stall'), a count or sequence mismatch
+//   ('count-mismatch'), and more kept pairs than STORED_PAIR_LIMIT (5,000; 'pair-limit',
+//   reported by the worker or detected here) each terminate the worker, store nothing,
+//   and are recorded by runWrite in T3 as a `failed` marker with that cause.
+// - Earlier Screening_Runs and Candidate_Pairs are never touched. Nothing is retried
+//   automatically; a new run is always an explicit action.
 import { canonicalJson } from '../core/canonical-json.ts';
 import {
   BUNDLED_SCREENING_CONFIG,
@@ -47,7 +61,11 @@ import {
 } from '../core/config/index.ts';
 import {
   createRunCollector,
+  SCREENING_CANCEL_GRACE_MS,
+  SCREENING_STALL_TIMEOUT_MS,
+  STORED_PAIR_LIMIT,
   unscreenedRecordIds,
+  type ScreeningCancelMessage,
   type ScreeningStartMessage,
   type WorkerPair,
 } from '../core/screening/index.ts';
@@ -71,7 +89,12 @@ import {
 } from '../core/types.ts';
 import { listDecisionEntries } from '../storage/review-dispositions.ts';
 import { listScreeningRuns } from '../storage/rule-output.ts';
-import { PreparationFailed, type RunWrite, type WriterRole } from '../storage/run-write.ts';
+import {
+  PreparationCancelled,
+  PreparationFailed,
+  type RunWrite,
+  type WriterRole,
+} from '../storage/run-write.ts';
 import type { PnssfDatabase } from '../storage/schema.ts';
 import {
   getScreeningConfig,
@@ -84,13 +107,16 @@ import type { ImportOutcome } from './import-service.ts';
 
 /** A started screening worker (the real Web Worker in the browser, a stub in tests). */
 export interface ScreeningWorkerPort {
-  postMessage(message: ScreeningStartMessage): void;
+  postMessage(message: ScreeningStartMessage | ScreeningCancelMessage): void;
   onMessage(listener: (data: unknown) => void): void;
   /** Called on the worker's `error` or `messageerror` event. */
   onError(listener: () => void): void;
   terminate(): void;
 }
 export type StartScreeningWorker = () => ScreeningWorkerPort;
+
+/** Starts a timer and returns a function that stops it (setTimeout in the browser). */
+export type ScheduleTimeout = (callback: () => void, ms: number) => () => void;
 
 export interface ScreeningServiceDependencies {
   /** Read access to the Local_Store; every write goes through runWrite. */
@@ -105,17 +131,28 @@ export interface ScreeningServiceDependencies {
   startWorker: StartScreeningWorker;
   /** Defaults to the bundled demonstration configuration; checked on every run. */
   config?: unknown;
+  /** Defaults to STORED_PAIR_LIMIT (design 14, E2); other values are used only in tests. */
+  storedPairLimit?: number;
+  /** Defaults to SCREENING_STALL_TIMEOUT_MS (design 14, E7). */
+  stallTimeoutMs?: number;
+  /** Defaults to SCREENING_CANCEL_GRACE_MS (design 14, E7). */
+  cancelGraceMs?: number;
+  /** Defaults to the global setTimeout. */
+  scheduleTimeout?: ScheduleTimeout;
 }
 
 export type ScreeningStatusEvent =
   | { kind: 'started'; runId: ScreeningRunId; scopeKind: ScreeningScope['kind']; expected: number }
   | { kind: 'progress'; runId: ScreeningRunId; evaluated: number; expected: number; text: string }
   | { kind: 'completed'; run: ScreeningRun; text: string }
+  | { kind: 'cancelled'; message: string }
   | { kind: 'failed'; message: string };
 
 export interface ScreeningRunOptions {
   /** Status updates for the interface; an exception in it never affects the run. */
   onStatus?: (event: ScreeningStatusEvent) => void;
+  /** Aborting it is "Cancel screening" (design 5.10); nothing of the run is then saved. */
+  signal?: AbortSignal;
 }
 
 type NotCommitted = Exclude<WriteResult<ScreeningRun>, { kind: 'committed' }>;
@@ -146,7 +183,9 @@ export type ScreeningOutcome =
       recordLimit: number;
     }
   /** The worker did not deliver a complete, consistent run; nothing was stored. */
-  | { kind: 'incomplete'; message: string; write: NotCommitted }
+  | { kind: 'incomplete'; cause: IncompleteCause; message: string; write: NotCommitted }
+  /** "Cancel screening" was used; nothing was stored. */
+  | { kind: 'cancelled'; message: string; write: NotCommitted }
   /** Stale_Write, storage abort, lost writer role, or another preparation failure. */
   | { kind: 'not-saved'; message: string; write: NotCommitted };
 
@@ -171,7 +210,16 @@ export interface ScreeningService {
 type Request =
   { kind: 'full' } | { kind: 'after-import'; batchId: BatchId; newIds: readonly RecordId[] };
 
-type WorkerEnd = 'complete' | 'count-mismatch' | 'worker-error';
+export type IncompleteCause = 'count-mismatch' | 'worker-error' | 'stall' | 'pair-limit';
+
+type WorkerEnd = 'complete' | 'cancelled' | IncompleteCause;
+
+const INCOMPLETE_CAUSES: readonly string[] = [
+  'count-mismatch',
+  'worker-error',
+  'stall',
+  'pair-limit',
+];
 
 /** 124750 -> "124,750"; whole numbers only. */
 export function formatCount(n: number): string {
@@ -182,6 +230,24 @@ export function screeningProgressText(evaluated: number, expected: number): stri
   return copy.screeningProgress
     .replace('{evaluated}', formatCount(evaluated))
     .replace('{expected}', formatCount(expected));
+}
+
+export function storedPairLimitText(limit: number): string {
+  return copy.screeningPairLimit.replace('{limit}', formatCount(limit));
+}
+
+/** The design 5.10 message for each way a run can be incomplete. */
+export function incompleteText(cause: IncompleteCause, storedPairLimit: number): string {
+  if (cause === 'stall') return copy.screeningStalled;
+  if (cause === 'pair-limit') return storedPairLimitText(storedPairLimit);
+  return copy.screeningIncomplete;
+}
+
+function defaultScheduleTimeout(callback: () => void, ms: number): () => void {
+  const handle = setTimeout(callback, ms);
+  return () => {
+    clearTimeout(handle);
+  };
 }
 
 export function recordLimitText(limit: number, count: number): string {
@@ -200,6 +266,11 @@ function writerRefusal(writer: WriterRole): ReadOnlyReason | null {
   }
 }
 
+/** True once "Cancel screening" was used for this run (read fresh at every check). */
+function cancelRequested(options: ScreeningRunOptions | undefined): boolean {
+  return options?.signal?.aborted === true;
+}
+
 function emit(options: ScreeningRunOptions | undefined, event: ScreeningStatusEvent): void {
   try {
     options?.onStatus?.(event);
@@ -213,33 +284,89 @@ export function createScreeningService(deps: ScreeningServiceDependencies): Scre
   let running = false;
   const automaticBatches = new Set<BatchId>();
 
-  /** Starts the worker, sends the start message, and checks every message it returns. */
+  const storedPairLimit = deps.storedPairLimit ?? STORED_PAIR_LIMIT;
+  const stallTimeoutMs = deps.stallTimeoutMs ?? SCREENING_STALL_TIMEOUT_MS;
+  const cancelGraceMs = deps.cancelGraceMs ?? SCREENING_CANCEL_GRACE_MS;
+  const schedule = deps.scheduleTimeout ?? defaultScheduleTimeout;
+
+  /**
+   * Starts the worker, sends the start message, and checks every message it returns.
+   * Resolves once with how the worker ended; the worker is terminated in every case.
+   */
   function runWorker(
     start: ScreeningStartMessage,
     collector: ReturnType<typeof createRunCollector>,
     options: ScreeningRunOptions | undefined,
   ): Promise<WorkerEnd> {
     return new Promise<WorkerEnd>((resolve) => {
+      const signal = options?.signal;
       let port: ScreeningWorkerPort | undefined;
       let settled = false;
+      let cancelling = false;
       let shown = 0;
+      let stopStall: (() => void) | undefined;
+      let stopGrace: (() => void) | undefined;
+      const stopTimer = (stop: (() => void) | undefined): void => {
+        try {
+          stop?.();
+        } catch {
+          // A timer that cannot be stopped finds the run already settled.
+        }
+      };
       const finish = (end: WorkerEnd): void => {
         if (settled) return;
         settled = true;
+        stopTimer(stopStall);
+        stopTimer(stopGrace);
+        signal?.removeEventListener('abort', requestCancel);
         try {
           port?.terminate();
         } catch {
           // The worker has already ended.
         }
-        resolve(end);
+        // After "Cancel screening", every ending counts as cancelled.
+        resolve(cancelling ? 'cancelled' : end);
       };
+      const armStall = (): void => {
+        stopTimer(stopStall);
+        stopStall = schedule(() => {
+          finish('stall');
+        }, stallTimeoutMs);
+      };
+      function requestCancel(): void {
+        if (settled || cancelling) return;
+        cancelling = true;
+        stopTimer(stopStall);
+        stopStall = undefined;
+        stopGrace = schedule(() => {
+          finish('cancelled');
+        }, cancelGraceMs);
+        try {
+          port?.postMessage({ kind: 'cancel' });
+        } catch {
+          finish('cancelled');
+        }
+      }
       try {
         port = deps.startWorker();
         port.onMessage((data) => {
           if (settled) return;
+          if (cancelling) {
+            // Only the worker's own ending confirms the cancel; other messages are ignored.
+            const kind: unknown =
+              typeof data === 'object' && data !== null ? (data as { kind?: unknown }).kind : null;
+            if (kind === 'stopped' || kind === 'done') finish('cancelled');
+            return;
+          }
+          armStall();
           const state = collector.accept(data);
           if (state.status === 'failed') {
-            finish('count-mismatch');
+            finish(state.problem === 'pair-limit' ? 'pair-limit' : 'count-mismatch');
+            return;
+          }
+          if (state.status === 'stopped') {
+            // An unrequested 'cancelled' stop is a protocol mismatch.
+            finish(state.reason === 'pair-limit' ? 'pair-limit' : 'count-mismatch');
             return;
           }
           if (collector.evaluated() > shown) {
@@ -254,14 +381,18 @@ export function createScreeningService(deps: ScreeningServiceDependencies): Scre
           }
           if (state.status === 'complete') finish('complete');
         });
-        port.onError(() => finish('worker-error'));
+        port.onError(() => {
+          finish('worker-error');
+        });
+        armStall();
         port.postMessage(start);
+        signal?.addEventListener('abort', requestCancel);
+        if (signal?.aborted === true) requestCancel();
       } catch {
         finish('worker-error');
       }
     });
   }
-
   async function run(request: Request, options?: ScreeningRunOptions): Promise<ScreeningOutcome> {
     const readOnly = writerRefusal(deps.writer);
     if (readOnly !== null) {
@@ -373,6 +504,7 @@ export function createScreeningService(deps: ScreeningServiceDependencies): Scre
         scope,
         configurationVersion: version,
         decisionPairKeys,
+        storedPairLimit,
       });
       const scopeIds = new Set<RecordId>(
         scope.kind === 'full' ? scope.ids : [...scope.newIds, ...scope.existingIds],
@@ -385,7 +517,9 @@ export function createScreeningService(deps: ScreeningServiceDependencies): Scre
         config: cfg,
         configurationVersion: version,
         decisionPairKeys,
+        storedPairLimit,
       };
+      if (cancelRequested(options)) throw new PreparationCancelled();
       emit(options, {
         kind: 'started',
         runId,
@@ -394,10 +528,9 @@ export function createScreeningService(deps: ScreeningServiceDependencies): Scre
       });
       const end = await runWorker(start, collector, options);
       const state = collector.state();
-      if (end === 'worker-error') throw new PreparationFailed('worker-error');
-      if (end !== 'complete' || state.status !== 'complete') {
-        throw new PreparationFailed('count-mismatch');
-      }
+      if (end === 'cancelled') throw new PreparationCancelled();
+      if (end !== 'complete') throw new PreparationFailed(end);
+      if (state.status !== 'complete') throw new PreparationFailed('count-mismatch');
       const finishedAt = deps.clock.nowUtc();
       const pairs: StoredCandidatePair[] = state.pairs.map((p: WorkerPair) => ({
         ...p,
@@ -432,6 +565,8 @@ export function createScreeningService(deps: ScreeningServiceDependencies): Scre
       }[] = [{ store: 'screeningRuns', items: [runRecord] }];
       if (pairs.length > 0) adds.push({ store: 'candidatePairs', items: pairs });
       if (counts.configurationStored) adds.push({ store: 'screeningConfigs', items: [envelope] });
+      // A cancel that arrives after the last worker message still saves nothing.
+      if (cancelRequested(options)) throw new PreparationCancelled();
       return { kind: 'screening-run', adds, result: runRecord };
     });
 
@@ -447,18 +582,20 @@ export function createScreeningService(deps: ScreeningServiceDependencies): Scre
         notified: write.notified,
       };
     }
-    const incomplete =
-      write.kind === 'preparation-failed' &&
-      (write.failureCause === 'count-mismatch' || write.failureCause === 'worker-error');
-    const message = incomplete
-      ? copy.screeningIncomplete
-      : write.kind === 'not-writer'
-        ? copy.readOnlyExplanation
-        : write.message;
+    if (write.kind === 'cancelled') {
+      const message = copy.screeningCancelled;
+      emit(options, { kind: 'cancelled', message });
+      return { kind: 'cancelled', message, write };
+    }
+    if (write.kind === 'preparation-failed' && INCOMPLETE_CAUSES.includes(write.failureCause)) {
+      const cause = write.failureCause as IncompleteCause;
+      const message = incompleteText(cause, storedPairLimit);
+      emit(options, { kind: 'failed', message });
+      return { kind: 'incomplete', cause, message, write };
+    }
+    const message = write.kind === 'not-writer' ? copy.readOnlyExplanation : write.message;
     emit(options, { kind: 'failed', message });
-    return incomplete
-      ? { kind: 'incomplete', message, write }
-      : { kind: 'not-saved', message, write };
+    return { kind: 'not-saved', message, write };
   }
 
   async function screenAfterImport(

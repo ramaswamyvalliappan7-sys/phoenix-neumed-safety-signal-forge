@@ -4,8 +4,10 @@
 // `{ seed, path }`). Every generated record is an invented synthetic case.
 //
 // Scope of these properties in task 9.2:
-// - Property 2 (task 9.2 part; worker crash at any chunk, stall, cancellation, and the
-//   stored-pair limit are completed in task 14.1).
+// - Property 2, complete since task 14.1: normal delivery, dropped, repeated, reordered,
+//   or altered messages, a worker crash at any message, a stall at any message, a cancel at
+//   any message, and the stored-pair limit exceeded, with an injectable worker stub and
+//   manual stall and cancel timers.
 // - Property 27 (Screening_Run part; dispositions and comments are added in tasks 9.3 and
 //   13.3).
 // - Property 30 extended to the worker pipeline: kept pairs equal the approved pure chain.
@@ -35,8 +37,14 @@ import { openPnssfDatabase, type PnssfDatabase } from '../../src/storage/index.t
 import { CFG_VERSION, RUN_A, recId, screenPair } from '../support/candidate.ts';
 import { cfg } from '../support/compare-pair.ts';
 import { decId, decisionEntry } from '../support/decision.ts';
-import { dumpStores, storeRevision } from '../support/import.ts';
-import { createStubWorker, demoCase, screeningHarness, seedCases } from '../support/screening.ts';
+import { dumpStores, gate, storeRevision } from '../support/import.ts';
+import {
+  createManualTimers,
+  createStubWorker,
+  demoCase,
+  screeningHarness,
+  seedCases,
+} from '../support/screening.ts';
 import { commit, runId } from '../support/storage.ts';
 
 const TIMEOUT_MS = 180_000;
@@ -70,7 +78,11 @@ type Behaviour =
   | 'wrong-evaluated'
   | 'drop-final-progress'
   | 'other-run'
-  | 'worker-error';
+  | 'worker-error'
+  | 'crash-at'
+  | 'stall-at'
+  | 'cancel-at'
+  | 'pair-limit';
 
 const BEHAVIOURS: readonly Behaviour[] = [
   'normal',
@@ -82,7 +94,16 @@ const BEHAVIOURS: readonly Behaviour[] = [
   'drop-final-progress',
   'other-run',
   'worker-error',
+  'crash-at',
+  'stall-at',
+  'cancel-at',
+  'pair-limit',
 ];
+
+/** Never resolves: the stub stops delivering at this message (a stalled worker). */
+const NEVER = new Promise<void>(() => undefined);
+
+const STALL_MS = 30_000;
 
 function kindOf(m: unknown): string {
   return (m as { kind: string }).kind;
@@ -96,6 +117,10 @@ function tamper(b: Behaviour, m: unknown[]): unknown[] | null {
   switch (b) {
     case 'normal':
     case 'worker-error':
+    case 'crash-at':
+    case 'stall-at':
+    case 'cancel-at':
+    case 'pair-limit':
       return m;
     case 'drop-candidates':
       return c < 0 ? null : m.filter((_, i) => i !== c);
@@ -120,7 +145,7 @@ function withoutOperations(d: Record<string, unknown[]>): Record<string, unknown
   return copy;
 }
 
-describe('Property 2 (task 9.2 part) and Property 27 (Screening_Run part)', () => {
+describe('Property 2 and Property 27 (Screening_Run part)', () => {
   // Feature: advanced-duplicate-screening, Property 2: A run is committed only when every pair was evaluated
   // Feature: advanced-duplicate-screening, Property 27: Screening and review never change stored cases or rule output
   // Validates: ADS-2.6, ADS-2.8, ADS-2.10, ADS-20.7, ADS-12.1
@@ -134,7 +159,9 @@ describe('Property 2 (task 9.2 part) and Property 27 (Screening_Run part)', () =
           variants,
           fc.constantFrom(...BEHAVIOURS),
           fc.array(fc.tuple(fc.nat(11), fc.nat(11)), { maxLength: 3 }),
-          async (earlier, later, behaviour, decisions) => {
+          fc.nat(3),
+          fc.integer({ min: 1, max: 4 }),
+          async (earlier, later, behaviour, decisions, at, limit) => {
             const db = await freshDb();
             try {
               const first = casesOf(earlier);
@@ -161,20 +188,55 @@ describe('Property 2 (task 9.2 part) and Property 27 (Screening_Run part)', () =
               });
               const before = await dumpStores(db);
               const revision = await storeRevision(db);
-              let changed = true;
+              // The effective behaviour is decided once the stub knows the real messages:
+              // a crash, stall, or cancel "at" a message beyond the last one, or a limit the
+              // run does not exceed, is a normal delivery.
+              // Assigned inside the stub's transform, so TypeScript must not narrow it here.
+              let effective = 'normal' as Behaviour;
+              const release = gate();
               const worker = createStubWorker({
                 transform: (m) => {
                   const t = tamper(behaviour, m);
-                  changed = t !== null;
+                  const reached = at < m.length;
+                  if (behaviour === 'pair-limit') {
+                    effective = m.some((x) => kindOf(x) === 'stopped') ? 'pair-limit' : 'normal';
+                  } else if (['crash-at', 'stall-at', 'cancel-at'].includes(behaviour)) {
+                    effective = reached ? behaviour : 'normal';
+                  } else {
+                    effective = t !== null ? behaviour : 'normal';
+                  }
                   return t ?? m;
                 },
                 ...(behaviour === 'worker-error' ? { errorAfter: 0 } : {}),
+                ...(behaviour === 'crash-at' ? { errorAfter: at } : {}),
+                ...(behaviour === 'stall-at' ? { hold: { at, until: NEVER } } : {}),
+                ...(behaviour === 'cancel-at' ? { hold: { at, until: release.wait } } : {}),
               });
-              const outcome = await screeningHarness(db, {
+              const timers = createManualTimers();
+              const controller = new AbortController();
+              const pending = screeningHarness(db, {
                 worker,
-              }).service.startFullScreeningRun();
-              const effective: Behaviour = changed ? behaviour : 'normal';
+                service: {
+                  scheduleTimeout: timers.schedule,
+                  ...(behaviour === 'pair-limit' ? { storedPairLimit: limit } : {}),
+                },
+              }).service.startFullScreeningRun({ signal: controller.signal });
+              if (behaviour === 'stall-at' || behaviour === 'cancel-at') {
+                // Wait until the run is in progress and the stub has reached its hold point
+                // (or finished, when "at" is beyond the last message).
+                await vi.waitFor(() => {
+                  expect(worker.startedCount()).toBe(1);
+                  expect(timers.pending().length === 1 || worker.terminated() === 1).toBe(true);
+                  const delivered = worker.delivered.length;
+                  expect(delivered === at || worker.terminated() === 1).toBe(true);
+                });
+                if (effective === 'stall-at') timers.fire(STALL_MS);
+                if (effective === 'cancel-at') controller.abort();
+                release.open();
+              }
+              const outcome = await pending;
               applied.set(effective, (applied.get(effective) ?? 0) + 1);
+              expect(worker.terminated()).toBe(1);
               const now = await dumpStores(db);
               // Property 27: cases, findings, decisions, earlier rule output, reserved stores.
               for (const store of [
@@ -202,18 +264,63 @@ describe('Property 2 (task 9.2 part) and Property 27 (Screening_Run part)', () =
                 expect(now.screeningRuns).toHaveLength(before.screeningRuns.length + 1);
                 expect(await storeRevision(db)).toBe((revision ?? 0) + 1);
               } else {
-                expect(outcome.kind).toBe('incomplete');
+                expect(outcome.kind).toBe(effective === 'cancel-at' ? 'cancelled' : 'incomplete');
                 expect(withoutOperations(now)).toEqual(withoutOperations(before));
                 expect(await storeRevision(db)).toBe(revision);
+                // Only the operation marker changed: this run's marker is finalised in T3
+                // (every earlier marker is a committed one).
+                const unfinished = (
+                  now.operations as { status: string; failureCause?: string }[]
+                ).filter((m) => m.status !== 'committed');
+                expect(now.operations).toHaveLength(before.operations.length + 1);
+                expect(unfinished).toHaveLength(1);
+                expect(unfinished[0]).toMatchObject(
+                  effective === 'cancel-at'
+                    ? { status: 'cancelled', failureCause: 'cancelled' }
+                    : {
+                        status: 'failed',
+                        failureCause:
+                          effective === 'stall-at'
+                            ? 'stall'
+                            : effective === 'pair-limit'
+                              ? 'pair-limit'
+                              : effective === 'worker-error' || effective === 'crash-at'
+                                ? 'worker-error'
+                                : 'count-mismatch',
+                      },
+                );
               }
+              // No automatic retry: exactly one worker was started for this run.
+              expect(worker.startedCount()).toBe(1);
             } finally {
               db.close();
             }
           },
         ),
-        { numRuns: 100 },
+        {
+          numRuns: 100,
+          // Each task 14.1 behaviour is always exercised at least once, in addition to the
+          // generated cases: three similar records give three kept pairs and three messages.
+          examples: (['crash-at', 'stall-at', 'cancel-at', 'pair-limit'] as const).flatMap((b) =>
+            [0, 1, 2].map(
+              (
+                at,
+              ): [
+                ('similar' | 'other')[],
+                ('similar' | 'other')[],
+                Behaviour,
+                [number, number][],
+                number,
+                number,
+              ] => [['similar', 'similar'], ['similar'], b, [], at, at + 1],
+            ),
+          ),
+        },
       );
       expect(applied.get('normal') ?? 0).toBeGreaterThan(0);
+      for (const b of ['crash-at', 'stall-at', 'cancel-at', 'pair-limit'] as const) {
+        expect(applied.get(b) ?? 0).toBeGreaterThan(0);
+      }
       expect(
         BEHAVIOURS.filter((b) => b !== 'normal' && (applied.get(b) ?? 0) > 0).length,
       ).toBeGreaterThan(4);

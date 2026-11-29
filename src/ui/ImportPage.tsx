@@ -171,6 +171,8 @@ export function ImportPage({
   const [phase, setPhase] = useState<'importing' | 'screening' | null>(null);
   const busy = phase !== null;
   const [screening, setScreening] = useState<ScreeningView | null>(null);
+  const [cancelling, setCancelling] = useState(false);
+  const screeningAbort = useRef<AbortController | null>(null);
   const busyRef = useRef(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [shown, setShown] = useState<Shown | null>(null);
@@ -235,9 +237,13 @@ export function ImportPage({
       if (screenAfterImport !== null && isScreeningEligible(result)) {
         setPhase('screening');
         setScreening({ tone: 'running', text: copy.screeningAfterImportStarted });
+        const controller = new AbortController();
+        screeningAbort.current = controller;
+        setCancelling(false);
         let view: ScreeningView;
         try {
           const screened = await screenAfterImport(result, {
+            signal: controller.signal,
             onStatus: (status) => {
               if (status.kind === 'progress') setScreening({ tone: 'running', text: status.text });
             },
@@ -246,6 +252,8 @@ export function ImportPage({
         } catch {
           view = { tone: 'problem', text: copy.screeningAfterImportUnexpected };
         }
+        screeningAbort.current = null;
+        setCancelling(false);
         setScreening(view);
         announce(view.text);
       }
@@ -256,6 +264,14 @@ export function ImportPage({
       busyRef.current = false;
       setPhase(null);
     }
+  }
+
+  function cancelScreening() {
+    const controller = screeningAbort.current;
+    if (controller === null || controller.signal.aborted) return;
+    controller.abort();
+    setCancelling(true);
+    announce(copy.screeningCancelRequested);
   }
 
   const fileInvalid = outcome?.field === 'file';
@@ -344,7 +360,13 @@ export function ImportPage({
       {outcome !== null && (
         <OutcomeMessage outcome={outcome} id={ids.outcome} focusRef={outcomeRef} />
       )}
-      {screening !== null && <ScreeningStatus view={screening} />}
+      {screening !== null && (
+        <ScreeningStatus
+          view={screening}
+          cancelling={cancelling}
+          onCancel={phase === 'screening' ? cancelScreening : null}
+        />
+      )}
       {shown !== null && <ImportReportView report={shown.report} kind={shown.kind} />}
 
       <SampleFiles />
@@ -352,7 +374,16 @@ export function ImportPage({
   );
 }
 
-function ScreeningStatus({ view }: { view: ScreeningView }) {
+function ScreeningStatus({
+  view,
+  cancelling,
+  onCancel,
+}: {
+  view: ScreeningView;
+  cancelling: boolean;
+  /** "Cancel screening" while the automatic run is in progress (design 5.10; task 14.1). */
+  onCancel: (() => void) | null;
+}) {
   const headingId = useId();
   return (
     <section
@@ -368,6 +399,19 @@ function ScreeningStatus({ view }: { view: ScreeningView }) {
         {copy.screeningAfterImportHeading}
       </h2>
       <p className="font-medium">{view.text}</p>
+      {view.tone === 'running' && onCancel !== null && (
+        <div className="mt-3">
+          {cancelling && <p className="mb-2 font-medium">{copy.screeningCancelRequested}</p>}
+          <button
+            type="button"
+            disabled={cancelling}
+            onClick={onCancel}
+            className="min-h-11 min-w-11 rounded-control border border-primary bg-white px-6 py-2 font-semibold text-primary disabled:cursor-not-allowed disabled:border-slate-400 disabled:text-slate-500"
+          >
+            {copy.screeningCancel}
+          </button>
+        </div>
+      )}
     </section>
   );
 }

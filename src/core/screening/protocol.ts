@@ -17,7 +17,10 @@
 //   message (there is no chunk);
 // - `candidates` with at most CANDIDATE_MESSAGE_MAX_PAIRS kept pairs, numbered with
 //   consecutive sequence numbers starting at 0;
-// - `done` with { evaluated, expected, keptCount, messageCount }.
+// - `done` with { evaluated, expected, keptCount, messageCount };
+// - `stopped` with reason 'cancelled' (after a main-thread `cancel` message, at the next
+//   chunk boundary) or 'pair-limit' (more than STORED_PAIR_LIMIT kept pairs; task 14.1).
+//   A stopped run is never complete and nothing of it is saved.
 // Every message carries the run identifier. A kept pair is rule output: a stored
 // Candidate_Pair without `runFinishedAt`, which only the main thread knows.
 //
@@ -54,6 +57,18 @@ export const SCREENING_CHUNK_PAIRS = 2000;
 export const CANDIDATE_MESSAGE_MAX_PAIRS = 500;
 
 /**
+ * Stored-pair limit per Screening_Run: kept Candidate_Pairs and decision snapshots together
+ * (design 5.10, "Bounded memory"; design 14, E2). Unvalidated demonstration default.
+ */
+export const STORED_PAIR_LIMIT = 5000;
+
+/** A run fails when the worker sends no message for this long (design 5.10; design 14, E7). */
+export const SCREENING_STALL_TIMEOUT_MS = 30_000;
+
+/** After "Cancel screening", the worker is terminated if it has not stopped (design 14, E7). */
+export const SCREENING_CANCEL_GRACE_MS = 2_000;
+
+/**
  * A kept pair as the worker sends it: a stored Candidate_Pair ('candidate' when listed,
  * 'decision-snapshot' when not listed but its Pair_Key already has Decision_Entries),
  * without `runFinishedAt`, which the main thread adds from the Screening_Run.
@@ -70,6 +85,13 @@ export interface ScreeningStartMessage {
   configurationVersion: ConfigurationVersion;
   /** Pair_Keys that already have at least one Decision_Entry. */
   decisionPairKeys: PairKey[];
+  /** Kept-pair limit of this run; STORED_PAIR_LIMIT when absent (design 14, E2). */
+  storedPairLimit?: number;
+}
+
+/** Main thread -> worker: stop at the next chunk boundary (design 5.10, "Cancellation"). */
+export interface ScreeningCancelMessage {
+  kind: 'cancel';
 }
 
 export interface ScreeningProgressMessage {
@@ -95,8 +117,22 @@ export interface ScreeningDoneMessage {
   messageCount: number;
 }
 
+/**
+ * Worker -> main thread: the worker stopped without finishing, after a cancel message
+ * ('cancelled') or because the run would keep more than STORED_PAIR_LIMIT pairs
+ * ('pair-limit'). A stopped run is never complete.
+ */
+export interface ScreeningStoppedMessage {
+  kind: 'stopped';
+  runId: ScreeningRunId;
+  reason: 'cancelled' | 'pair-limit';
+}
+
 export type ScreeningWorkerMessage =
-  ScreeningProgressMessage | ScreeningCandidatesMessage | ScreeningDoneMessage;
+  | ScreeningProgressMessage
+  | ScreeningCandidatesMessage
+  | ScreeningDoneMessage
+  | ScreeningStoppedMessage;
 
 /** Why the completeness check refused a run. Never contains Source_Data. */
 export type CollectorProblem =
@@ -111,11 +147,13 @@ export type CollectorProblem =
   | 'pair-repeated'
   | 'pair-provenance'
   | 'pair-kind'
+  | 'pair-limit'
   | 'count-mismatch';
 
 export type CollectorState =
   | { status: 'collecting' }
   | { status: 'complete'; pairs: WorkerPair[]; evaluated: number; expected: number }
+  | { status: 'stopped'; reason: ScreeningStoppedMessage['reason'] }
   | { status: 'failed'; problem: CollectorProblem };
 
 export interface RunCollector {
@@ -133,6 +171,8 @@ export interface RunCollectorOptions {
   scope: ScreeningScope;
   configurationVersion: ConfigurationVersion;
   decisionPairKeys: readonly PairKey[];
+  /** Defaults to STORED_PAIR_LIMIT; more received pairs fail the run with 'pair-limit'. */
+  storedPairLimit?: number;
 }
 
 const RELATIONSHIPS: readonly string[] = ['Same_Batch', 'Cross_Import', 'Batch_Unknown'];
@@ -160,6 +200,10 @@ export function createRunCollector(options: RunCollectorOptions): RunCollector {
     throw new TypeError('The Screening_Run_ID does not have the documented format.');
   }
   const expected = expectedPairCount(scope);
+  const storedPairLimit = options.storedPairLimit ?? STORED_PAIR_LIMIT;
+  if (!Number.isSafeInteger(storedPairLimit) || storedPairLimit < 1) {
+    throw new RangeError('The stored-pair limit must be a positive whole number.');
+  }
   const primary = new Set<RecordId>(scope.kind === 'full' ? scope.ids : scope.newIds);
   const secondary = new Set<RecordId>(scope.kind === 'full' ? [] : scope.existingIds);
   const decisionKeys = new Set<PairKey>(options.decisionPairKeys);
@@ -228,7 +272,9 @@ export function createRunCollector(options: RunCollectorOptions): RunCollector {
 
   const accept = (message: unknown): CollectorState => {
     if (current.status === 'failed') return current;
-    if (current.status === 'complete') return fail('message-after-done');
+    if (current.status === 'complete' || current.status === 'stopped') {
+      return fail('message-after-done');
+    }
     if (!isRecord(message) || typeof message.kind !== 'string') return fail('malformed-message');
     if (message.runId !== runId) return fail('other-run');
     if (message.kind === 'progress') {
@@ -246,6 +292,7 @@ export function createRunCollector(options: RunCollectorOptions): RunCollector {
       if (message.sequence !== nextSequence) return fail('sequence-gap');
       if (list.length === 0) return fail('malformed-message');
       if (list.length > CANDIDATE_MESSAGE_MAX_PAIRS) return fail('oversized-message');
+      if (pairs.length + list.length > storedPairLimit) return fail('pair-limit');
       for (const item of list as unknown[]) {
         const problem = checkPair(item);
         if (problem !== null) return fail(problem);
@@ -278,6 +325,12 @@ export function createRunCollector(options: RunCollectorOptions): RunCollector {
         return fail('count-mismatch');
       }
       current = { status: 'complete', pairs: [...pairs], evaluated, expected };
+      return current;
+    }
+    if (message.kind === 'stopped') {
+      const { reason } = message;
+      if (reason !== 'cancelled' && reason !== 'pair-limit') return fail('malformed-message');
+      current = { status: 'stopped', reason };
       return current;
     }
     return fail('malformed-message');

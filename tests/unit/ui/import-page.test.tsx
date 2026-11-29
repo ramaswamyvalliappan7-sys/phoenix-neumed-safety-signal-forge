@@ -1257,6 +1257,52 @@ describe('Import page: automatic screening trigger', () => {
     expect(outcomeBox(savedText(sampleReport()))).toBeVisible();
   });
 
+  it('Cancel screening aborts the automatic run; the result says nothing was saved (task 14.1)', async () => {
+    let seen: AbortSignal | undefined;
+    const screenAfterImport = vi.fn<ScreenAfterImport>(async (_o, options) => {
+      seen = options?.signal;
+      options?.onStatus?.({
+        kind: 'progress',
+        runId: 'run_00000000-0000-4000-8000-000000000099',
+        evaluated: 2000,
+        expected: 4000,
+        text: 'Compared 2,000 of 4,000 pairs',
+      });
+      await new Promise<void>((resolve) => {
+        options?.signal?.addEventListener('abort', () => {
+          resolve();
+        });
+      });
+      return {
+        kind: 'cancelled' as const,
+        message: copy.screeningCancelled,
+        write: {
+          kind: 'cancelled' as const,
+          message: copy.writeCancelledNotice,
+          failureRecorded: true,
+        },
+      };
+    });
+    await submit(eligible(), screenAfterImport);
+    const section = region(copy.screeningAfterImportHeading);
+    const cancel = within(section).getByRole('button', { name: copy.screeningCancel });
+    expect(seen?.aborted).toBe(false);
+    await act(async () => {
+      fireEvent.click(cancel);
+      await flush();
+    });
+    expect(seen?.aborted).toBe(true);
+    const text = `${copy.screeningCancelled} The import above is saved and unchanged. ${copy.screeningNoAutomaticRetry}`;
+    await waitFor(() => expect(region(copy.screeningAfterImportHeading)).toHaveTextContent(text));
+    expect(statusRegion()).toHaveTextContent(text);
+    expect(
+      within(region(copy.screeningAfterImportHeading)).queryByRole('button', {
+        name: copy.screeningCancel,
+      }),
+    ).toBeNull();
+    expect(screenAfterImport).toHaveBeenCalledTimes(1);
+    expect(outcomeBox(savedText(sampleReport()))).toBeVisible();
+  });
   it('an exception from screening shows a generic message and keeps the import result', async () => {
     const screenAfterImport = vi.fn<ScreenAfterImport>(() =>
       Promise.reject(new Error('PLANTED SYN-4471 worker text')),

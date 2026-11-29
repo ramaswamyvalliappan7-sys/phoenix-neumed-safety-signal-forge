@@ -128,7 +128,7 @@ function ScientificStatement() {
 type RunState =
   | { kind: 'idle' }
   | { kind: 'started' | 'running'; text: string; evaluated: number; expected: number | null }
-  | { kind: 'completed' | 'refused' | 'incomplete' | 'failed'; text: string };
+  | { kind: 'completed' | 'refused' | 'incomplete' | 'cancelled' | 'failed'; text: string };
 
 const STATE_WORD: Record<Exclude<RunState['kind'], 'idle'>, string> = {
   started: copy.fullRunStateStarted,
@@ -137,6 +137,7 @@ const STATE_WORD: Record<Exclude<RunState['kind'], 'idle'>, string> = {
   refused: copy.fullRunStateRefused,
   incomplete: copy.fullRunStateIncomplete,
   failed: copy.fullRunStateFailed,
+  cancelled: copy.fullRunStateCancelled,
 };
 
 /** At most one progress announcement every 10 seconds (design 5.10 step 4). */
@@ -157,13 +158,25 @@ function describeOutcome(
       };
     case 'refused':
       return { kind: 'refused', text: fill(copy.fullRunRefused, { message: outcome.message }) };
+    // Failed and cancelled runs are never retried automatically (design 5.11; task 14.1).
     case 'incomplete':
       return {
         kind: 'incomplete',
-        text: fill(copy.fullRunIncomplete, { message: outcome.message }),
+        text: `${fill(
+          outcome.cause === 'pair-limit' ? copy.fullRunIncompleteStated : copy.fullRunIncomplete,
+          { message: outcome.message },
+        )} ${copy.screeningNoAutomaticRetry}`,
+      };
+    case 'cancelled':
+      return {
+        kind: 'cancelled',
+        text: `${outcome.message} ${copy.screeningNoAutomaticRetry}`,
       };
     default:
-      return { kind: 'failed', text: fill(copy.fullRunNotSaved, { message: outcome.message }) };
+      return {
+        kind: 'failed',
+        text: `${fill(copy.fullRunNotSaved, { message: outcome.message })} ${copy.screeningNoAutomaticRetry}`,
+      };
   }
 }
 
@@ -180,14 +193,19 @@ function FullRunControl({
   const writerState = useWriterState(writer);
   const confirmed = isConfirmedWriter(writerState);
   const [state, setState] = useState<RunState>({ kind: 'idle' });
+  const [cancelling, setCancelling] = useState(false);
   const busyRef = useRef(false);
+  const abortRef = useRef<AbortController | null>(null);
   const lastProgressAnnounced = useRef<number | null>(null);
   const resultRef = useRef<HTMLParagraphElement>(null);
   const headingId = useId();
   const availabilityId = useId();
   const busy = state.kind === 'started' || state.kind === 'running';
   const problem =
-    state.kind === 'refused' || state.kind === 'incomplete' || state.kind === 'failed';
+    state.kind === 'refused' ||
+    state.kind === 'incomplete' ||
+    state.kind === 'cancelled' ||
+    state.kind === 'failed';
 
   // A refused or failed run moves focus to its message (design 12.6).
   useLayoutEffect(() => {
@@ -206,12 +224,16 @@ function FullRunControl({
     // Synchronous guard: a second activation before the re-render is ignored.
     if (busyRef.current || !canStart) return;
     busyRef.current = true;
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setCancelling(false);
     lastProgressAnnounced.current = null;
     setState({ kind: 'started', text: copy.fullRunRequested, evaluated: 0, expected: null });
     announce(copy.fullRunRequested);
     let final: Exclude<RunState, { kind: 'idle' | 'started' | 'running' }>;
     try {
       const outcome = await startFullScreeningRun({
+        signal: controller.signal,
         onStatus: (status) => {
           if (status.kind === 'started') {
             const text = fill(copy.fullRunStarted, { expected: formatCount(status.expected) });
@@ -241,9 +263,19 @@ function FullRunControl({
       final = { kind: 'failed', text: copy.fullRunUnexpected };
     }
     busyRef.current = false;
+    abortRef.current = null;
+    setCancelling(false);
     setState(final);
     announce(final.text);
     if (final.kind !== 'refused') onFinished();
+  }
+
+  function cancel() {
+    const controller = abortRef.current;
+    if (controller === null || controller.signal.aborted) return;
+    controller.abort();
+    setCancelling(true);
+    announce(copy.screeningCancelRequested);
   }
 
   return (
@@ -294,6 +326,19 @@ function FullRunControl({
             </strong>{' '}
             {state.text}
           </p>
+          {busy && (
+            <div className="mt-3">
+              {cancelling && <p className="mb-2 font-medium">{copy.screeningCancelRequested}</p>}
+              <button
+                type="button"
+                disabled={cancelling}
+                onClick={cancel}
+                className="min-h-11 min-w-11 rounded-control border border-primary bg-white px-6 py-2 font-semibold text-primary disabled:cursor-not-allowed disabled:border-slate-400 disabled:text-slate-500"
+              >
+                {copy.screeningCancel}
+              </button>
+            </div>
+          )}
         </div>
       )}
     </section>
