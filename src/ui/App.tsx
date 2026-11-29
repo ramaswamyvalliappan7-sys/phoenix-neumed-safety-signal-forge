@@ -11,13 +11,17 @@ import type {
   ScreenAfterImport,
   StartFullScreeningRun,
   SubmitDisposition,
+  ValidateAllCases,
 } from '../services/browser-import-service.ts';
+import type { BatchReader } from '../services/batch-reader.ts';
 import type { CandidateReader } from '../services/candidate-reader.ts';
 import type { CaseReader } from '../services/case-reader.ts';
 import type { ComparisonReader } from '../services/comparison-reader.ts';
 import type { DecisionHistoryReader } from '../services/decision-history-reader.ts';
 import type { ImportService } from '../services/import-service.ts';
+import type { ValidationRunReader } from '../services/validation-run-reader.ts';
 import { AnnouncerProvider, type Announcement } from './announcer.ts';
+import { BatchesPage } from './BatchesPage.tsx';
 import { CaseDetailPage, CaseListPage } from './CasesPage.tsx';
 import { ComparisonPage } from './ComparisonPage.tsx';
 import { copy } from './copy.ts';
@@ -27,6 +31,7 @@ import { PageErrorBoundary } from './ErrorBoundary.tsx';
 import { ImportPage } from './ImportPage.tsx';
 import { NotFoundPage, OverviewPage } from './pages.tsx';
 import { StatusBar, type WriterStatusSource } from './StatusBar.tsx';
+import { ValidationPage } from './ValidationPage.tsx';
 
 // Application shell (design 12.3, 12.6; INT-8.1 to INT-8.3, INT-9.5; ADS-20.5; task 11.1):
 // the persistent synthetic-data banner, the status bar (polite live region), the primary
@@ -38,6 +43,8 @@ import { StatusBar, type WriterStatusSource } from './StatusBar.tsx';
 export const PRIMARY_NAVIGATION = [
   { path: '/import', label: copy.navImport },
   { path: '/cases', label: copy.navCases },
+  { path: '/batches', label: copy.navBatches },
+  { path: '/validation', label: copy.navValidation },
   { path: '/duplicate-candidates', label: copy.navDuplicateCandidates },
   { path: '/decision-history', label: copy.navDecisionHistory },
 ] as const;
@@ -59,6 +66,9 @@ export function App({
   comparisonReader = null,
   submitDisposition = null,
   decisionHistoryReader = null,
+  batchReader = null,
+  validationRunReader = null,
+  validateAllCases = null,
 }: {
   writer: WriterStatusSource;
   /** The accepted ImportService of this tab (task 11.2); without it, import is unavailable. */
@@ -77,6 +87,12 @@ export function App({
   submitDisposition?: SubmitDisposition | null;
   /** Read-only access to every stored Decision_Entry (task 11.6). */
   decisionHistoryReader?: DecisionHistoryReader | null;
+  /** Read-only access to every stored Import_Batch (task 13.2). */
+  batchReader?: BatchReader | null;
+  /** Read-only access to every stored ValidationRun (task 13.2). */
+  validationRunReader?: ValidationRunReader | null;
+  /** The accepted ValidationService.validateAllCases of this tab (task 13.2). */
+  validateAllCases?: ValidateAllCases | null;
 }) {
   return (
     <AppShell writer={writer}>
@@ -94,6 +110,17 @@ export function App({
         />
         <Route path="/cases" element={<CaseListPage reader={caseReader} />} />
         <Route path="/cases/:recordId" element={<CaseDetailPage reader={caseReader} />} />
+        <Route path="/batches" element={<BatchesPage reader={batchReader} />} />
+        <Route
+          path="/validation"
+          element={
+            <ValidationPage
+              writer={writer}
+              validateAllCases={validateAllCases}
+              reader={validationRunReader}
+            />
+          }
+        />
         <Route
           path="/duplicate-candidates"
           element={

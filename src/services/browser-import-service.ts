@@ -1,6 +1,7 @@
 // Browser composition of the ImportService and the ScreeningService for the Import page
 // (task 11.2; design 3 step 6, 5.11, 8.1, 8.2; ADS-2.1), and of the ReviewService for the
-// Comparison_View (task 11.5; design 7). It adds no import, validation, privacy, screening,
+// Comparison_View (task 11.5; design 7), and of the ValidationService for the Validation page (task 13.2;
+// design 4). It adds no import, validation, privacy, screening,
 // review, or storage logic: it opens the Local_Store on first use (never while
 // a page is only rendered), creates one runWrite with this tab's one WriterCoordinator, and
 // delegates to the accepted services.
@@ -37,6 +38,12 @@ import {
   type ScreeningService,
   type StartScreeningWorker,
 } from './screening-service.ts';
+import {
+  createValidationService,
+  type ValidationOutcome,
+  type ValidationRequest,
+  type ValidationService,
+} from './validation-service.ts';
 
 export interface BrowserServicesDependencies {
   /** The WriterCoordinator of this tab (the same object the status bar reads). */
@@ -62,6 +69,9 @@ export type SubmitDisposition = (submission: DispositionSubmission) => Promise<R
 /** Starts a full Screening_Run ("Start full screening run", ADS-2.2). */
 export type StartFullScreeningRun = (options?: ScreeningRunOptions) => Promise<ScreeningOutcome>;
 
+/** Starts "Run validation on all cases" through the accepted ValidationService (task 13.2). */
+export type ValidateAllCases = (request: ValidationRequest) => Promise<ValidationOutcome>;
+
 export interface BrowserServices {
   importService: ImportService;
   screenAfterImport: ScreenAfterImport;
@@ -69,6 +79,8 @@ export interface BrowserServices {
   startFullScreeningRun: StartFullScreeningRun;
   /** The accepted ReviewService.submitDisposition of this tab (task 11.5). */
   submitDisposition: SubmitDisposition;
+  /** The ValidationService.validateAllCases of this tab (task 13.2). */
+  validateAllCases: ValidateAllCases;
 }
 
 /** True only for an import that stored cases (WriteKind 'import'); see design 5.11. */
@@ -89,6 +101,7 @@ export function createBrowserServices(deps: BrowserServicesDependencies): Browse
     importer: ImportService;
     screening: ScreeningService;
     review: ReviewService;
+    validation: ValidationService;
   };
   let services: Promise<TabServices> | null = null;
 
@@ -120,6 +133,8 @@ export function createBrowserServices(deps: BrowserServicesDependencies): Browse
             clock: deps.clock,
             ids: deps.ids,
           }),
+          // The same runWrite, so a validation run is saved only in the confirmed Writer_Tab.
+          validation: createValidationService({ ...common, db }),
         };
       });
       // A failed open is not cached, so that a later attempt can try again.
@@ -163,10 +178,14 @@ export function createBrowserServices(deps: BrowserServicesDependencies): Browse
   const submitDisposition: SubmitDisposition = async (submission) =>
     (await ready()).review.submitDisposition(submission);
 
+  const validateAllCases: ValidateAllCases = async (request) =>
+    (await ready()).validation.validateAllCases(request);
+
   return Object.freeze({
     importService,
     screenAfterImport,
     startFullScreeningRun,
     submitDisposition,
+    validateAllCases,
   });
 }

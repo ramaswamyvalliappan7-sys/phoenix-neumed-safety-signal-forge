@@ -2,11 +2,13 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { HashRouter } from 'react-router';
 import { browserWriterLockManager, createWriterCoordinator } from './coordination/index.ts';
+import { createBatchReader } from './services/batch-reader.ts';
 import { createBrowserServices, type BrowserServices } from './services/browser-import-service.ts';
 import { createCandidateReader } from './services/candidate-reader.ts';
 import { createCaseReader } from './services/case-reader.ts';
 import { createComparisonReader } from './services/comparison-reader.ts';
 import { createDecisionHistoryReader } from './services/decision-history-reader.ts';
+import { createValidationRunReader } from './services/validation-run-reader.ts';
 import {
   createBrowserClock,
   createBrowserHasher,
@@ -90,6 +92,11 @@ const comparisonReader = createComparisonReader({ openDatabase: openLocalStore }
 // Read-only access to every stored Decision_Entry for the Decision history page (task 11.6),
 // also available in a Read_Only_Tab. It never writes.
 const decisionHistoryReader = createDecisionHistoryReader({ openDatabase: openLocalStore });
+// Read-only access to stored Import_Batches and ValidationRuns for the Batches and Validation
+// pages (task 13.2), also available in a Read_Only_Tab. Running validation goes through the
+// ValidationService, which uses this tab's one runWrite and writer role.
+const batchReader = createBatchReader({ openDatabase: openLocalStore });
+const validationRunReader = createValidationRunReader({ openDatabase: openLocalStore });
 
 createRoot(rootElement).render(
   <StrictMode>
@@ -104,6 +111,9 @@ createRoot(rootElement).render(
         comparisonReader={comparisonReader}
         submitDisposition={services?.submitDisposition ?? null}
         decisionHistoryReader={decisionHistoryReader}
+        batchReader={batchReader}
+        validationRunReader={validationRunReader}
+        validateAllCases={services?.validateAllCases ?? null}
       />
     </HashRouter>
   </StrictMode>,

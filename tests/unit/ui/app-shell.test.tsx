@@ -86,7 +86,14 @@ describe('application shell: navigation and routing', () => {
     const names = within(nav)
       .getAllByRole('link')
       .map((link) => link.textContent);
-    expect(names).toEqual(['Import', 'Cases', 'Duplicate candidates', 'Decision history']);
+    expect(names).toEqual([
+      'Import',
+      'Cases',
+      'Batches',
+      'Validation',
+      'Duplicate candidates',
+      'Decision history',
+    ]);
   });
 
   it.each(PRIMARY_NAVIGATION)('marks "$label" as the current page on its route', (item) => {
@@ -109,7 +116,8 @@ describe('application shell: navigation and routing', () => {
 
   it('no primary navigation entry is still a placeholder page', () => {
     // Import (task 11.2), Cases (11.3), Duplicate candidates (11.4), and Decision history
-    // (11.6, tests/unit/ui/decision-history-page.test.tsx) are all built pages now.
+    // (11.6, tests/unit/ui/decision-history-page.test.tsx), Batches and Validation (13.2) are
+    // all built pages now.
     for (const item of PRIMARY_NAVIGATION) {
       const view = renderAt(`#${item.path}`);
       expect(screen.getByRole('main')).not.toHaveTextContent(copy.pagePlaceholderNotice);

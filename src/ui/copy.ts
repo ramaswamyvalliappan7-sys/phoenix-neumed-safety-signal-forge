@@ -23,11 +23,13 @@ export const copy = {
   // Primary navigation (design 12.3; task 11.1). Other entries are added in later tasks.
   navImport: 'Import',
   navCases: 'Cases',
+  navBatches: 'Batches',
+  navValidation: 'Validation',
   navDuplicateCandidates: 'Duplicate candidates',
   navDecisionHistory: 'Decision history',
   overviewHeading: 'Overview',
   overviewScaffoldNotice:
-    'This demonstration is being built step by step. Synthetic case files can be imported on the Import page, and duplicate screening runs automatically once after each import that stores cases. Stored cases can be read on the Cases page, and listed duplicate candidate pairs on the Duplicate candidates page, where each pair opens its Comparison_View for a human review disposition. Every recorded disposition is shown on the Decision history page. Human comments are not yet available in the browser.',
+    'This demonstration is being built step by step. Synthetic case files can be imported on the Import page, and duplicate screening runs automatically once after each import that stores cases. Stored cases can be read on the Cases page, and listed duplicate candidate pairs on the Duplicate candidates page, where each pair opens its Comparison_View for a human review disposition. Every recorded disposition is shown on the Decision history page. Import_Batches are listed on the Batches page, and the validation rules can be run again on all stored cases on the Validation page. Human comments are not yet available in the browser.',
   // Shown on every page whose content is built in a later task. No control is shown.
   pagePlaceholderNotice:
     'This page is not available yet in this version. It is added in a later development step. Nothing can be imported, reviewed, or saved from this page.',
@@ -632,4 +634,101 @@ export const copy = {
     'The link opens the stored result of the Screening_Run this entry cites, not a newer result. The Comparison_View states whether that result is still the current one for this pair.',
   decisionHistoryEvidenceMissing:
     'The stored screening result this entry cites (Screening_Run {runId} for this Pair_Key) is not available in this browser, so its Comparison_View cannot be opened. The evidence values recorded with the entry are shown above.',
+  // Batches page (design 3 "Batch provenance", 12.4; ADS-1.5, ADS-1.6; task 13.2). Reading
+  // needs no writer access. {placeholders} are filled only with whole numbers.
+  batchesIntro:
+    'Every Import_Batch stored in this browser, one row per Batch_ID, in import order. Each import that stored cases created its own Import_Batch. Batches with the same file name are separate imports and are never merged.',
+  batchesFileNameNote:
+    'File names are shown exactly as stored after privacy screening. A name that matched a privacy pattern was stored only as [REDACTED]; the original name was never kept, so it cannot be shown.',
+  batchesCountNote:
+    'Stored cases are counted from the stored records that carry each Batch_ID, one count per Record_ID.',
+  batchesLoading: 'Reading the stored Import_Batches in this browser.',
+  batchesUnavailable:
+    'Import_Batches cannot be shown because local browser storage is not available in this tab.',
+  batchesReadFailed:
+    'The stored Import_Batches could not be read in this tab. Nothing was changed. Reload the application and try again.',
+  batchesEmpty:
+    'No Import_Batch is stored in this browser yet. An Import_Batch is created by each import that stores at least one synthetic case.',
+  batchesTotals: 'Stored Import_Batches: {batches}. Stored records: {cases}.',
+  batchesTableCaption: 'Stored Import_Batches, one row per Batch_ID',
+  batchesColumnBatchId: 'Batch_ID',
+  batchesColumnImportedAt: 'Import timestamp (UTC)',
+  batchesColumnFileName: 'Case_File name (as stored after privacy screening)',
+  batchesColumnStoredCases: 'Stored cases',
+  batchesFileNameNotRecorded: 'File name not recorded',
+  batchesImportTimeNotRecorded: 'Import time not recorded',
+  batchesRecordedCountDiffers: 'Recorded at import: {count}',
+  batchesRecordedCountMissing: 'No count recorded at import',
+  batchesCasesWithoutBatch:
+    'Stored records without a Batch_ID (shown as "Batch unknown" on the Cases page): {count}. They are not counted in any batch.',
+  batchesCasesWithUnlistedBatch:
+    'Stored records whose Batch_ID names no stored Import_Batch: {count}. They are not counted in any batch.',
+
+  // Validation page (design 4, 12.4; INT-6.1, INT-6.2, INT-6.4, INT-6.13, INT-6.14, INT-7.2,
+  // INT-9.6, INT-9.7; task 13.2). {placeholders} are filled only with whole numbers, stored
+  // identifiers, stored dates, and fixed rule identifiers, never with case text.
+  validationIntro:
+    'Validation applies the deterministic validation rules to every stored case with the reference date you state. Each run is stored as a new validation run with its own identifier, reference date, and Severity_Configuration. Earlier runs and their Findings are kept unchanged. Findings are rule output from unvalidated demonstration settings, for human review, not clinical conclusions.',
+  validationMipNote:
+    'The Minimum_Information_Profile is a demonstration completeness check of fictional patient and reporter attributes only. Meeting it does not establish regulatory case validity, reportability, or acceptability.',
+  validationFormLabel: 'Run validation on all stored cases',
+  validationFormHeading: 'Run validation',
+  validationReferenceDateHint:
+    "Date rules compare case dates with this date. Write it as YYYY-MM-DD. The date offered is today's date in UTC; change it if needed. It is stored with the validation run.",
+  validationRunButton: 'Run validation on all cases',
+  validationReady: 'Ready to validate. Stored cases: {count}.',
+  validationReadyNoCases:
+    'No cases are stored in this browser yet. Import a synthetic Case_File before running validation.',
+  validationWriterPending:
+    'Validation is unavailable for now. This tab is still checking whether it can have exclusive access to save data.',
+  validationWriterUnavailable:
+    'Validation is unavailable in this tab because it does not have exclusive access to save data. The rule catalogue and the stored validation runs can still be read here.',
+  validationServiceUnavailable:
+    'Validation is unavailable because local storage could not be prepared in this tab.',
+  validationRunning:
+    'Validation started. Every validation rule is being applied to every stored case in this tab. Please wait; the button is unavailable until this finishes.',
+  validationSaved:
+    'Validation run saved. Cases checked: {caseCount}. Findings: Error {errors}, Warning {warnings}, Information {information}. Validation run ID: {runId}. Reference date (Reference_Date): {referenceDate}. Earlier validation runs are kept unchanged. The Cases page now shows the Findings of this run.',
+  validationErrorHeading: 'Validation was not completed',
+  validationReferenceDateInvalid:
+    'The reference date must be a real calendar date written as YYYY-MM-DD. Validation was not started and nothing was saved.',
+  validationConfigurationInvalid:
+    'The validation configuration could not be used. Validation was not started and nothing was saved.',
+  validationNoCases:
+    'No cases are stored in this browser yet, so validation was not started. Nothing was saved. Import a synthetic Case_File first.',
+  validationNotSavedNotWriter:
+    'Nothing was saved because this tab did not have exclusive access to save data when the validation run was stored. Earlier validation runs are unchanged.',
+  validationNotSaved: '{message} Earlier validation runs are unchanged.',
+  validationUnexpectedFailure:
+    'Validation could not be completed because of an unexpected problem in this tab. No save was confirmed. Earlier validation runs are unchanged. Reload the application before trying again.',
+  validationRunsHeading: 'Stored validation runs (rule output)',
+  validationRunsIntro:
+    'Every validation run stored in this browser, oldest first, including the run made at each import. For each case, the Cases page shows the Findings recorded at import and the Findings of the latest run that covered that case.',
+  validationRunsLoading: 'Reading the stored validation runs in this browser.',
+  validationRunsUnavailable:
+    'Stored validation runs cannot be shown because local browser storage is not available in this tab.',
+  validationRunsReadFailed:
+    'The stored validation runs could not be read in this tab. Nothing was changed. Reload the application and try again.',
+  validationRunsEmpty: 'No validation run is stored in this browser yet.',
+  validationRunsCaption: 'Stored validation runs, oldest first',
+  validationRunsColumnId: 'Validation run ID',
+  validationRunsColumnCreatedAt: 'Created (UTC)',
+  validationRunsColumnReferenceDate: 'Reference date (Reference_Date)',
+  validationRunsColumnSeverityConfiguration: 'Severity_Configuration ID',
+  validationRunsColumnCases: 'Cases covered',
+  validationRunsColumnFindings: 'Findings by severity (rule output)',
+  validationCatalogueHeading: 'Validation rule catalogue (rule output definitions)',
+  validationCatalogueDefaults: 'Unvalidated demonstration defaults for scientific-lead review.',
+  validationCatalogueIntro:
+    'Each deterministic rule, what it checks, and the severity that the active Severity_Configuration assigns to it. An Error means only that the demonstration configuration treats the rule as blocking for review readiness; it is not a statement about the clinical accuracy of the data.',
+  validationCatalogueConfiguration: 'Configuration: {label}. Status: {status}.',
+  validationCatalogueUnavailable:
+    'The rule catalogue cannot be shown because the validation configuration could not be used. Validation is not available. Problems found:',
+  validationCatalogueCaption: 'Validation rules and their configured severities',
+  validationCatalogueColumnRule: 'Rule ID',
+  validationCatalogueColumnDescription: 'What the rule checks',
+  validationCatalogueColumnSeverity: 'Severity (Severity_Configuration)',
+  validationCatalogueColumnApplied: 'When the rule is applied',
+  validationCatalogueAppliedEachRun: 'In every validation run, including the run at import',
+  validationCatalogueAppliedImport: 'At import only; not repeated by a validation run',
 } as const;
