@@ -21,6 +21,7 @@ import type { CommentReader } from '../services/comment-reader.ts';
 import type { ComparisonReader } from '../services/comparison-reader.ts';
 import type { DecisionHistoryReader } from '../services/decision-history-reader.ts';
 import type { ImportService } from '../services/import-service.ts';
+import type { SettingsReader } from '../services/settings-reader.ts';
 import type { ValidationRunReader } from '../services/validation-run-reader.ts';
 import { AnnouncerProvider, type Announcement } from './announcer.ts';
 import { BatchesPage } from './BatchesPage.tsx';
@@ -32,6 +33,7 @@ import { DuplicateCandidatesPage } from './DuplicateCandidatesPage.tsx';
 import { PageErrorBoundary } from './ErrorBoundary.tsx';
 import { ImportPage } from './ImportPage.tsx';
 import { NotFoundPage, OverviewPage } from './pages.tsx';
+import { SettingsPage } from './SettingsPage.tsx';
 import { StatusBar, type WriterStatusSource } from './StatusBar.tsx';
 import { ValidationPage } from './ValidationPage.tsx';
 
@@ -49,6 +51,7 @@ export const PRIMARY_NAVIGATION = [
   { path: '/validation', label: copy.navValidation },
   { path: '/duplicate-candidates', label: copy.navDuplicateCandidates },
   { path: '/decision-history', label: copy.navDecisionHistory },
+  { path: '/settings', label: copy.navSettings },
 ] as const;
 
 const MAIN_ID = 'main-content';
@@ -73,6 +76,7 @@ export function App({
   validateAllCases = null,
   commentReader = null,
   submitComment = null,
+  settingsReader = null,
 }: {
   writer: WriterStatusSource;
   /** The accepted ImportService of this tab (task 11.2); without it, import is unavailable. */
@@ -101,6 +105,8 @@ export function App({
   commentReader?: CommentReader | null;
   /** The CommentService.submitComment of this tab (task 13.3). */
   submitComment?: SubmitComment | null;
+  /** Read-only access to the configuration shown on the Settings page (task 13.4). */
+  settingsReader?: SettingsReader | null;
 }) {
   return (
     <AppShell writer={writer}>
@@ -163,6 +169,7 @@ export function App({
           path="/decision-history"
           element={<DecisionHistoryPage reader={decisionHistoryReader} />}
         />
+        <Route path="/settings" element={<SettingsPage reader={settingsReader} />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </AppShell>

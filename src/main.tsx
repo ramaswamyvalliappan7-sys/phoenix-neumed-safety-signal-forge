@@ -9,6 +9,7 @@ import { createCaseReader } from './services/case-reader.ts';
 import { createCommentReader } from './services/comment-reader.ts';
 import { createComparisonReader } from './services/comparison-reader.ts';
 import { createDecisionHistoryReader } from './services/decision-history-reader.ts';
+import { createSettingsReader } from './services/settings-reader.ts';
 import { createValidationRunReader } from './services/validation-run-reader.ts';
 import {
   createBrowserClock,
@@ -103,6 +104,12 @@ const validationRunReader = createValidationRunReader({ openDatabase: openLocalS
 // this tab's one runWrite and writer role.
 const commentReader = createCommentReader({ openDatabase: openLocalStore });
 
+// Read-only access to the configuration for the Settings page (task 13.4), also available in a
+// Read_Only_Tab. It never writes.
+const settingsReader = createSettingsReader({
+  openDatabase: openLocalStore,
+  hasher: createBrowserHasher(),
+});
 createRoot(rootElement).render(
   <StrictMode>
     <HashRouter>
@@ -121,6 +128,7 @@ createRoot(rootElement).render(
         validateAllCases={services?.validateAllCases ?? null}
         commentReader={commentReader}
         submitComment={services?.submitComment ?? null}
+        settingsReader={settingsReader}
       />
     </HashRouter>
   </StrictMode>,

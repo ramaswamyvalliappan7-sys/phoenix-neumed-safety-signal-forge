@@ -93,6 +93,7 @@ describe('application shell: navigation and routing', () => {
       'Validation',
       'Duplicate candidates',
       'Decision history',
+      'Settings',
     ]);
   });
 
@@ -181,7 +182,7 @@ describe('application shell: narrow-screen navigation drawer', () => {
     renderAt('');
     fireEvent.click(menuButton());
     const close = screen.getByRole('button', { name: copy.navMenuClose });
-    const last = screen.getByRole('link', { name: 'Decision history' });
+    const last = screen.getByRole('link', { name: 'Settings' });
     last.focus();
     fireEvent.keyDown(last, { key: 'Tab' });
     expect(close).toHaveFocus();
