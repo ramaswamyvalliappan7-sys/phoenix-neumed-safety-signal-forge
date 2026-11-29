@@ -21,21 +21,27 @@ import {
   type CaseSortColumn,
   type SortDirection,
 } from '../services/case-list-query.ts';
+import type { SubmitComment } from '../services/browser-import-service.ts';
+import type { CommentReader } from '../services/comment-reader.ts';
 import { useAnnounce } from './announcer.ts';
+import { HumanCommentsSection } from './CaseComments.tsx';
 import { copy } from './copy.ts';
 import { RuleOutputLabel, SeverityLabel } from './labels.tsx';
+import type { WriterStatusSource } from './StatusBar.tsx';
 
 // Case list and Case detail views (task 11.3; design 4, 12.2, 12.4, 12.6; INT-1.6, INT-3.4,
 // INT-4.1, INT-4.8, INT-5.1 to INT-5.4, INT-5.10, INT-7.1, INT-9.3; ADS-1.4, ADS-1.5).
 //
-// Both views only read. They use the CaseReader, which reads the Local_Store and never
+// Both views only read stored cases. They use the CaseReader, which reads the Local_Store and never
 // writes, so they work in a Writer_Tab and in a Read_Only_Tab and never ask for writer
 // access. They show stored data as stored: Source_Data, the stored Normalized_Values beside
 // it, and the stored Rule_Output Findings. Nothing is normalized, validated, or screened
 // again here. Every value from a case is rendered as a React text node, never as markup
 // (INT-1.6, design 12.6). The case list search, filters, and sort controls (task 13.1;
-// INT-4.2 to INT-4.7) only choose and order the rows shown; human comments come in a later
-// task.
+// INT-4.2 to INT-4.7) only choose and order the rows shown. The Case detail view also shows the
+// Human comments section (task 13.3, CaseComments.tsx): stored Reviewer_Comments are read with the
+// read-only CommentReader, and a new comment is saved only through the CommentService in the
+// confirmed Writer_Tab; neither changes the Source_Data or Rule_Output shown here.
 
 function fill(template: string, values: Record<string, string | number>): string {
   return template.replace(/\{(\w+)\}/g, (whole, name: string) =>
@@ -457,7 +463,20 @@ function BackToList() {
   );
 }
 
-export function CaseDetailPage({ reader }: { reader: CaseReader | null }) {
+export function CaseDetailPage({
+  reader,
+  commentReader = null,
+  writer = null,
+  submitComment = null,
+}: {
+  reader: CaseReader | null;
+  /** Read-only access to stored Reviewer_Comments (task 13.3). */
+  commentReader?: CommentReader | null;
+  /** This tab's writer status; a comment is saved only in the confirmed Writer_Tab. */
+  writer?: WriterStatusSource | null;
+  /** The CommentService.submitComment of this tab (task 13.3). */
+  submitComment?: SubmitComment | null;
+}) {
   const { recordId = '' } = useParams();
   if (reader === null) {
     return (
@@ -469,10 +488,29 @@ export function CaseDetailPage({ reader }: { reader: CaseReader | null }) {
     );
   }
   // A new loader per Record_ID, so that a different case never shows the previous one.
-  return <CaseDetailLoader key={recordId} reader={reader} recordId={recordId} />;
+  return (
+    <CaseDetailLoader
+      key={recordId}
+      reader={reader}
+      recordId={recordId}
+      comments={{ reader: commentReader, writer, submitComment }}
+    />
+  );
 }
 
-function CaseDetailLoader({ reader, recordId }: { reader: CaseReader; recordId: string }) {
+function CaseDetailLoader({
+  reader,
+  recordId,
+  comments,
+}: {
+  reader: CaseReader;
+  recordId: string;
+  comments: {
+    reader: CommentReader | null;
+    writer: WriterStatusSource | null;
+    submitComment: SubmitComment | null;
+  };
+}) {
   const [state, setState] = useState<Loaded<CaseDetailData | null>>({ status: 'loading' });
   useEffect(() => {
     let active = true;
@@ -506,7 +544,18 @@ function CaseDetailLoader({ reader, recordId }: { reader: CaseReader; recordId: 
       <h1 className="mb-4 text-2xl font-semibold">{copy.caseDetailHeading}</h1>
       {state.status === 'loading' && <p aria-busy="true">{copy.caseDetailLoading}</p>}
       {state.status === 'failed' && <ProblemMessage text={copy.caseDetailReadFailed} />}
-      {state.status === 'loaded' && state.value !== null && <CaseDetailView data={state.value} />}
+      {state.status === 'loaded' && state.value !== null && (
+        <>
+          <CaseDetailView data={state.value} />
+          {/* Attached to the Record_ID of the stored case shown, never to a Case_Reference. */}
+          <HumanCommentsSection
+            recordId={state.value.record.recordId}
+            reader={comments.reader}
+            writer={comments.writer}
+            submitComment={comments.submitComment}
+          />
+        </>
+      )}
     </>
   );
 }

@@ -6,6 +6,7 @@ import { createBatchReader } from './services/batch-reader.ts';
 import { createBrowserServices, type BrowserServices } from './services/browser-import-service.ts';
 import { createCandidateReader } from './services/candidate-reader.ts';
 import { createCaseReader } from './services/case-reader.ts';
+import { createCommentReader } from './services/comment-reader.ts';
 import { createComparisonReader } from './services/comparison-reader.ts';
 import { createDecisionHistoryReader } from './services/decision-history-reader.ts';
 import { createValidationRunReader } from './services/validation-run-reader.ts';
@@ -97,6 +98,10 @@ const decisionHistoryReader = createDecisionHistoryReader({ openDatabase: openLo
 // ValidationService, which uses this tab's one runWrite and writer role.
 const batchReader = createBatchReader({ openDatabase: openLocalStore });
 const validationRunReader = createValidationRunReader({ openDatabase: openLocalStore });
+// Read-only access to stored Reviewer_Comments for the Case detail view (task 13.3), also
+// available in a Read_Only_Tab. Saving a comment goes through the CommentService, which uses
+// this tab's one runWrite and writer role.
+const commentReader = createCommentReader({ openDatabase: openLocalStore });
 
 createRoot(rootElement).render(
   <StrictMode>
@@ -114,6 +119,8 @@ createRoot(rootElement).render(
         batchReader={batchReader}
         validationRunReader={validationRunReader}
         validateAllCases={services?.validateAllCases ?? null}
+        commentReader={commentReader}
+        submitComment={services?.submitComment ?? null}
       />
     </HashRouter>
   </StrictMode>,

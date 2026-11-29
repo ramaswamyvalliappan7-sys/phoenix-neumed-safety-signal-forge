@@ -62,3 +62,23 @@ export function SourceDataLabel() {
     </span>
   );
 }
+
+/** "Human comment" provenance badge (design 12.2: amber-brown badge with a "person" icon). */
+export function HumanCommentLabel() {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-control bg-provenance-human px-2 py-0.5 text-sm font-semibold text-white">
+      <svg
+        width={16}
+        height={16}
+        viewBox="0 0 16 16"
+        aria-hidden={true}
+        className="inline shrink-0"
+        data-icon="person"
+      >
+        <circle cx="8" cy="5" r="3" fill="currentColor" />
+        <path d="M2 15c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5z" fill="currentColor" />
+      </svg>
+      {copy.labelHumanComment}
+    </span>
+  );
+}

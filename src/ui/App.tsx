@@ -10,12 +10,14 @@ import { Link, NavLink, Route, Routes, useLocation } from 'react-router';
 import type {
   ScreenAfterImport,
   StartFullScreeningRun,
+  SubmitComment,
   SubmitDisposition,
   ValidateAllCases,
 } from '../services/browser-import-service.ts';
 import type { BatchReader } from '../services/batch-reader.ts';
 import type { CandidateReader } from '../services/candidate-reader.ts';
 import type { CaseReader } from '../services/case-reader.ts';
+import type { CommentReader } from '../services/comment-reader.ts';
 import type { ComparisonReader } from '../services/comparison-reader.ts';
 import type { DecisionHistoryReader } from '../services/decision-history-reader.ts';
 import type { ImportService } from '../services/import-service.ts';
@@ -69,6 +71,8 @@ export function App({
   batchReader = null,
   validationRunReader = null,
   validateAllCases = null,
+  commentReader = null,
+  submitComment = null,
 }: {
   writer: WriterStatusSource;
   /** The accepted ImportService of this tab (task 11.2); without it, import is unavailable. */
@@ -93,6 +97,10 @@ export function App({
   validationRunReader?: ValidationRunReader | null;
   /** The accepted ValidationService.validateAllCases of this tab (task 13.2). */
   validateAllCases?: ValidateAllCases | null;
+  /** Read-only access to stored Reviewer_Comments (task 13.3). */
+  commentReader?: CommentReader | null;
+  /** The CommentService.submitComment of this tab (task 13.3). */
+  submitComment?: SubmitComment | null;
 }) {
   return (
     <AppShell writer={writer}>
@@ -109,7 +117,17 @@ export function App({
           }
         />
         <Route path="/cases" element={<CaseListPage reader={caseReader} />} />
-        <Route path="/cases/:recordId" element={<CaseDetailPage reader={caseReader} />} />
+        <Route
+          path="/cases/:recordId"
+          element={
+            <CaseDetailPage
+              reader={caseReader}
+              commentReader={commentReader}
+              writer={writer}
+              submitComment={submitComment}
+            />
+          }
+        />
         <Route path="/batches" element={<BatchesPage reader={batchReader} />} />
         <Route
           path="/validation"

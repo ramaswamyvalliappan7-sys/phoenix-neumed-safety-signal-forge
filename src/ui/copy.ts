@@ -359,6 +359,60 @@ export const copy = {
   caseFindingsNone: 'No Findings are recorded for this record.',
   caseFindingsCaption: 'Findings of this record',
   caseColumnProvenance: 'Provenance',
+  // Human comments section of the Case detail view (task 13.3; design 2, 12.4; INT-2.9,
+  // INT-2.11, INT-3.10, INT-5.1, INT-5.5 to INT-5.10). {placeholders} are filled only with
+  // whole numbers, stored identifiers, fixed field labels, and privacy category names, never
+  // with entered or stored comment text.
+  caseCommentsHeading: 'Human comments',
+  caseCommentsIntro:
+    'Notes written by people with a synthetic reviewer name and a role label. Each Human comment is attached to this Record_ID and stored apart from the source data and the rule output, which it never changes. A Human comment is not a final medical assessment.',
+  caseCommentsSyntheticOnly:
+    'Synthetic demonstration comments only. Do not enter real patient, reporter, or reviewer information. Every entry is checked by the heuristic privacy screener before it is stored. Heuristic privacy screening does not guarantee privacy or anonymity: it can miss personal information and can flag harmless text.',
+  caseCommentsUnavailable:
+    'Human comments cannot be shown because local browser storage is not available in this tab.',
+  caseCommentsLoading: 'Reading the stored human comments of this record in this browser.',
+  caseCommentsReadFailed:
+    'The stored human comments of this record could not be read in this tab. Nothing was changed. Reload the application and try again.',
+  caseCommentsListHeading: 'Stored human comments of this record',
+  caseCommentsCount: 'Human comments stored for this record: {count}. Oldest first.',
+  caseCommentsEmpty: 'No human comment is stored for this record.',
+  caseCommentHeading: 'Human comment {number} of {total}',
+  caseCommentId: 'Comment_ID',
+  caseCommentRecordId: 'Attached to Record_ID',
+  caseCommentRecordedAt: 'Recorded (UTC)',
+  caseCommentFieldReviewerName: 'Synthetic reviewer name',
+  caseCommentFieldRoleLabel: 'Role label',
+  caseCommentFieldText: 'Comment',
+  caseCommentFormHeading: 'Add a human comment',
+  caseCommentFormInstructions:
+    'All three items are required: a synthetic reviewer name, a role label, and the comment text. Nothing is filled in for you. Every item is checked by the privacy screener before anything is saved. The comment is attached to Record_ID {recordId}.',
+  caseCommentReviewerNameHint: 'Use an invented name only, for example Reviewer A (demo).',
+  caseCommentRoleLabelHint: 'Use a role description, for example Drug safety physician (demo).',
+  caseCommentTextHint:
+    'Synthetic demonstration text only. Line breaks are kept. Do not enter personal information.',
+  caseCommentNameRequired: 'A synthetic reviewer name is required',
+  caseCommentRoleRequired: 'A role label is required',
+  // Exact wording of the task 13.3 text for an empty comment (INT-5.8).
+  caseCommentTextRequired: 'A comment is required',
+  caseCommentNothingSaved: 'Nothing was saved.',
+  caseCommentStrongMatchRefused:
+    'Nothing from this comment was saved because it contains text that looks like personal information: {items}. Change the marked text and submit again.',
+  caseCommentSubmit: 'Save comment',
+  caseCommentSubmitting: 'Saving the comment. Wait for the result.',
+  caseCommentWriterPending:
+    'A comment cannot be saved yet. This tab is still checking whether it can have exclusive access to save data.',
+  caseCommentReadOnly:
+    'A comment cannot be saved in this tab because it does not have exclusive access to save data. Stored comments can still be read here.',
+  caseCommentServiceUnavailable:
+    'A comment cannot be saved because local storage could not be prepared in this tab.',
+  caseCommentCaseUnavailable:
+    'This record could not be found in local storage, so the comment was not saved. Reload the data and try again.',
+  caseCommentUnexpected:
+    'The comment was not saved because of an unexpected problem in this tab. No save was confirmed. Your entries are still in the form.',
+  caseCommentSaved:
+    'The Human comment was saved and attached to this record. Not a final medical assessment. Source data and rule output are unchanged.',
+  caseCommentReloadFailed:
+    'The comment was saved, but the stored comments could not be read again in this tab. Reload the page to see them.',
   // Duplicate candidates list (design 5.8, 5.11, 5.12, 12.4; ADS-5.12, ADS-6.3, ADS-7.3,
   // ADS-7.4, ADS-7.9, ADS-7.11, ADS-7.13, ADS-8.9, ADS-12.4, ADS-12.5; task 11.4). Reading
   // needs no writer access. {placeholders} are filled only with whole numbers, stored

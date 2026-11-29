@@ -693,11 +693,12 @@ describe('Case detail', () => {
     const final = within(main()).getByRole('region', { name: FINAL_TEXT });
     expect(ai.textContent).toBe(AI_TEXT);
     expect(final.textContent).toBe(FINAL_TEXT);
-    // Sections in order: Source data, Rule output, AI suggestion, final medical assessment.
+    // Sections in order: Source data, Rule output, AI suggestion, final medical assessment,
+    // and the Human comments section of task 13.3 (INT-5.1).
     const headings = within(main())
       .getAllByRole('heading', { level: 2 })
       .map((h) => h.textContent);
-    expect(headings).toEqual(['Source data', 'Rule output', AI_TEXT, FINAL_TEXT]);
+    expect(headings).toEqual(['Source data', 'Rule output', AI_TEXT, FINAL_TEXT, 'Human comments']);
   });
 
   it('offers no control and states no screening or medical conclusion', async () => {
