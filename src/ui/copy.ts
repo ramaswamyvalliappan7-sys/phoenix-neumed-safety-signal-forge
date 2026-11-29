@@ -282,6 +282,31 @@ export const copy = {
   casesEmpty: 'No cases are stored in this browser yet. Import a synthetic Case_File to add cases.',
   casesEmptyLink: 'Go to the Import page',
   casesCount: 'Stored records: {count}.',
+  // Case list search, filters, and sorting (design 12.4; INT-4.2 to INT-4.7; task 13.1).
+  // {placeholders} are filled only with whole numbers.
+  casesControlsLabel: 'Search, filter, and sort the case list',
+  casesSearchLabel: 'Search cases',
+  casesSearchHint:
+    'Shows cases whose Record_ID, Case_Reference, or a source data value contains this text, ignoring letter case. Spaces at the start and end are ignored. Normalized values and Findings are not searched.',
+  casesSeverityLabel: 'Finding severity',
+  casesSeverityHint: 'Shows only cases with at least one Finding of this severity.',
+  casesSeverityAny: 'Any severity (no filter)',
+  casesRuleLabel: 'Rule identifier',
+  casesRuleHint: 'Shows only cases with at least one Finding of this rule.',
+  casesRuleAny: 'Any rule (no filter)',
+  casesSortColumnLabel: 'Sort by',
+  casesSortDirectionLabel: 'Sort direction',
+  casesSortAscending: 'Ascending',
+  casesSortDescending: 'Descending',
+  casesSortFindings: 'Findings (Error count, then Warning, then Information)',
+  casesSortHint:
+    'Missing values come last. Equal values keep the default order: import time, row in the Case_File, then Record_ID.',
+  casesClearFilters: 'Clear filters',
+  casesFilterNote:
+    'Search and filters only choose which stored cases are shown. They change no case and say nothing about duplicates.',
+  casesShownCount: 'Cases shown: {shown} of {count}.',
+  casesNoMatch:
+    'No cases match the current search and filters. The stored cases are unchanged. Select "Clear filters" to show all {count} stored cases.',
   casesTableCaption: 'Stored cases, one row per Record_ID',
   caseColumnRecordId: 'Record_ID',
   caseColumnCaseReference: 'Case_Reference',

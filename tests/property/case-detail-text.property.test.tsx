@@ -129,6 +129,8 @@ describe('P34: Imported text is rendered as text (Case detail and Case list)', (
                 importedAt: null,
                 rowNumber: 2,
                 findingCounts: { Error: 0, Warning: 0, Information: 0 },
+                ruleIds: [],
+                sourceFields: [],
               },
             ]),
           getCase: () => Promise.resolve(null),

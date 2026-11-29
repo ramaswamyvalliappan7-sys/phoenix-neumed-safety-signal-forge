@@ -48,6 +48,10 @@ export interface CaseListEntry {
   importedAt: IsoUtc | null;
   rowNumber: number;
   findingCounts: Record<Severity, number>;
+  /** The rule identifiers of the shown Findings, each once, in code-unit order (task 13.1). */
+  ruleIds: string[];
+  /** The displayed Source_Data values as stored, for the case list search (task 13.1). */
+  sourceFields: SourceField[];
 }
 
 /** Everything the Case detail view shows for one Record_ID. */
@@ -194,8 +198,8 @@ export function countBySeverity(findings: readonly Finding[]): Record<Severity, 
 
 /**
  * Default display order of the Case list: import time, then row in the Case_File, then
- * Record_ID; records without an import time come last. This is a fixed order only; sort
- * controls are added by task 13.1.
+ * Record_ID; records without an import time come last. The case list sort controls
+ * (case-list-query.ts, task 13.1) use the same order as their default and tie-breaker.
  */
 function compareEntries(a: CaseListEntry, b: CaseListEntry): number {
   if (a.importedAt !== b.importedAt) {
@@ -230,6 +234,8 @@ export function createCaseReader(deps: { openDatabase: () => Promise<PnssfDataba
             importedAt: record.importedAt ?? null,
             rowNumber: record.rowNumber,
             findingCounts: countBySeverity(findings),
+            ruleIds: [...new Set(findings.map((item) => item.ruleId))].sort(compareText),
+            sourceFields: sourceDataFields(record),
           };
         }),
       );
