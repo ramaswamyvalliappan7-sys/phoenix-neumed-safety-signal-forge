@@ -544,6 +544,23 @@ export const copy = {
     'The {count} pairs shown come from {runs} completed Screening_Runs. Each pair shows the result of the most recent run that compared it, labelled with that run. A pair that a later run did not compare keeps its earlier result.',
   candidatesOrderNote:
     'Ranking order: Heuristic similarity score from highest to lowest, then Evidence_Coverage from highest to lowest, then the lower and the higher Record_ID.',
+  candidatesFilterControlsLabel: 'Search and filter the listed Candidate_Pairs',
+  candidatesFilterNote:
+    'Search and filters only choose which listed pairs are shown. They change no stored pair, screening result, or review, and say nothing about whether records describe the same case. Rank numbers are positions in the full list.',
+  candidatesSearchLabel: 'Search by Record_ID or Case_Reference',
+  candidatesSearchHint:
+    'Shows pairs where either record has a Record_ID or Case_Reference containing the text. Letter case is ignored.',
+  candidatesRelationshipFilterLabel: 'Pair_Relationship',
+  candidatesBandFilterLabel: 'Similarity_Band',
+  candidatesDispositionFilterLabel: 'Current_Disposition',
+  candidatesLimitedFilterLabel: 'Limited_Information_Flag',
+  candidatesFilterAny: 'Any',
+  candidatesFilterLimitedFlagged: 'Flagged: limited information',
+  candidatesFilterLimitedNotFlagged: 'Not flagged',
+  candidatesClearFilters: 'Clear filters',
+  candidatesShownCount: 'Candidate pairs shown: {shown} of {count}.',
+  candidatesNoMatch:
+    'No candidate pairs match the current search and filters. The {count} listed pairs are unchanged. Select "Clear filters" to show them all.',
   candidatesTableCaption: 'Listed Candidate_Pairs in ranking order (rule output)',
   candidatesCardListLabel: 'Listed Candidate_Pairs in ranking order (rule output), as cards',
   candidateCardHeading: 'Candidate pair {rank}',

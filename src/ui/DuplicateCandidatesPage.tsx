@@ -1,7 +1,15 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { Link } from 'react-router';
 import { SIGNAL_LABELS } from '../core/config/index.ts';
-import { scoreTenthsText } from '../core/decisions/index.ts';
+import { DISPOSITIONS, scoreTenthsText } from '../core/decisions/index.ts';
 import { PAIR_EXPLANATION_TEXT, type CandidateSummaryItem } from '../core/screening/index.ts';
 import type {
   PairFreshness,
@@ -19,6 +27,15 @@ import type {
   CandidateReader,
   CandidateRecord,
 } from '../services/candidate-reader.ts';
+import {
+  EMPTY_CANDIDATE_FILTER,
+  NOT_YET_REVIEWED,
+  bandChoices,
+  filterCandidates,
+  hasCandidateFilters,
+  type CandidateFilter,
+  type DispositionFilter,
+} from '../services/candidate-list-query.ts';
 import type { ScreeningOutcome } from '../services/screening-service.ts';
 import { formatCount, recordLimitText } from '../services/screening-service.ts';
 import { useAnnounce } from './announcer.ts';
@@ -45,7 +62,8 @@ import {
 // confirmed Writer_Tab; success is reported only after the service returns a committed run.
 // Every value from a case is rendered as a React text node, never as markup (design 12.6).
 // Each pair links to its Comparison_View by Screening_Run_ID and Pair_Key (task 11.5).
-// Filters, search, and CSV export are later tasks.
+// Search and filters (task 15.2) choose which listed pairs are shown, through the pure
+// filterCandidates; they keep the ranking order and read or write nothing. CSV export is a later task.
 
 function fill(template: string, values: Record<string, string | number>): string {
   return template.replace(/\{(\w+)\}/g, (whole, name: string) =>
@@ -737,6 +755,13 @@ function CandidateList({ data }: { data: CandidateListData }) {
 
 function RankedCandidates({ data }: { data: CandidateListData }) {
   const { entries } = data;
+  const announce = useAnnounce();
+  const [filter, setFilter] = useState<CandidateFilter>(EMPTY_CANDIDATE_FILTER);
+  const shown = useMemo(() => filterCandidates(entries, filter), [entries, filter]);
+  const rows = useMemo(() => {
+    const rankOf = new Map(entries.map((entry, index) => [entry.pair.pairKey, index + 1]));
+    return shown.map((entry) => ({ entry, rank: rankOf.get(entry.pair.pairKey) ?? 0 }));
+  }, [entries, shown]);
   const firstRun = entries[0]?.run.screeningRunId ?? '';
   return (
     <>
@@ -760,12 +785,225 @@ function RankedCandidates({ data }: { data: CandidateListData }) {
           : fill(copy.candidatesFromSeveralRuns, { count: entries.length, runs: data.runsShown })}
       </p>
       <p className="mb-4 max-w-prose text-sm text-ink-muted">{copy.candidatesOrderNote}</p>
-      <CandidateTable entries={entries} />
-      <CandidateCards entries={entries} />
+      <CandidateFilters
+        entries={entries}
+        filter={filter}
+        shownCount={shown.length}
+        onChange={(next) => {
+          setFilter(next);
+          const count = filterCandidates(entries, next).length;
+          announce(
+            count === 0
+              ? fill(copy.candidatesNoMatch, { count: entries.length })
+              : fill(copy.candidatesShownCount, { shown: count, count: entries.length }),
+          );
+        }}
+      />
+      {rows.length === 0 ? (
+        <p
+          data-no-match="true"
+          className="max-w-prose rounded-card border border-slate-200 bg-white px-4 py-3 font-medium"
+        >
+          {fill(copy.candidatesNoMatch, { count: entries.length })}
+        </p>
+      ) : (
+        <>
+          <CandidateTable rows={rows} />
+          <CandidateCards rows={rows} />
+        </>
+      )}
     </>
   );
 }
 
+// ---------------------------------------------------------------------------------------
+// Search and filters (task 15.2; ADS-7.5 to ADS-7.8)
+// ---------------------------------------------------------------------------------------
+
+/** One shown pair with its position in the full ranking, which filtering never changes. */
+interface RankedRow {
+  entry: CandidateListEntry;
+  rank: number;
+}
+
+const FILTER_CONTROL =
+  'min-h-11 w-full max-w-full rounded-control border border-slate-400 bg-white px-3 py-2';
+const RELATIONSHIPS: readonly PairRelationship[] = ['Same_Batch', 'Cross_Import', 'Batch_Unknown'];
+const DISPOSITION_OPTIONS: readonly DispositionFilter[] = [NOT_YET_REVIEWED, ...DISPOSITIONS];
+
+function isRelationship(value: string): value is PairRelationship {
+  return RELATIONSHIPS.some((known) => known === value);
+}
+
+function isDispositionFilter(value: string): value is DispositionFilter {
+  return DISPOSITION_OPTIONS.some((known) => known === value);
+}
+
+function CandidateFilters({
+  entries,
+  filter,
+  shownCount,
+  onChange,
+}: {
+  entries: readonly CandidateListEntry[];
+  filter: CandidateFilter;
+  shownCount: number;
+  onChange: (next: CandidateFilter) => void;
+}) {
+  const id = useId();
+  const searchRef = useRef<HTMLInputElement>(null);
+  const ids = {
+    search: `${id}-search`,
+    searchHint: `${id}-search-hint`,
+    relationship: `${id}-relationship`,
+    band: `${id}-band`,
+    disposition: `${id}-disposition`,
+    limited: `${id}-limited`,
+  };
+  const bands = useMemo(() => {
+    const choices = bandChoices(entries);
+    // Keep a selected band selectable if a refreshed list no longer holds it.
+    if (filter.band !== null && !choices.some((choice) => choice.id === filter.band)) {
+      choices.push({ id: filter.band, label: filter.band });
+    }
+    return choices;
+  }, [entries, filter.band]);
+  const limitedValue =
+    filter.limitedInformation === null ? '' : filter.limitedInformation ? 'flagged' : 'not-flagged';
+  return (
+    <div
+      role="search"
+      aria-label={copy.candidatesFilterControlsLabel}
+      className="mb-4 max-w-5xl rounded-card border border-slate-200 bg-white px-4 py-3"
+    >
+      <p className="mb-3 max-w-prose text-sm text-ink-muted">{copy.candidatesFilterNote}</p>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="sm:col-span-2 lg:col-span-3">
+          <label htmlFor={ids.search} className="block font-semibold">
+            {copy.candidatesSearchLabel}
+          </label>
+          <p id={ids.searchHint} className="mb-2 max-w-prose text-sm text-ink-muted">
+            {copy.candidatesSearchHint}
+          </p>
+          <input
+            ref={searchRef}
+            id={ids.search}
+            type="search"
+            autoComplete="off"
+            spellCheck={false}
+            value={filter.search}
+            aria-describedby={ids.searchHint}
+            onChange={(event) => onChange({ ...filter, search: event.currentTarget.value })}
+            className={`${FILTER_CONTROL} sm:max-w-xl`}
+          />
+        </div>
+        <div>
+          <label htmlFor={ids.relationship} className="block font-semibold">
+            {copy.candidatesRelationshipFilterLabel}
+          </label>
+          <select
+            id={ids.relationship}
+            value={filter.relationship ?? ''}
+            onChange={(event) => {
+              const value = event.currentTarget.value;
+              onChange({ ...filter, relationship: isRelationship(value) ? value : null });
+            }}
+            className={FILTER_CONTROL}
+          >
+            <option value="">{copy.candidatesFilterAny}</option>
+            {RELATIONSHIPS.map((relationship) => (
+              <option key={relationship} value={relationship}>
+                {RELATIONSHIP_TEXT[relationship]}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor={ids.band} className="block font-semibold">
+            {copy.candidatesBandFilterLabel}
+          </label>
+          <select
+            id={ids.band}
+            value={filter.band ?? ''}
+            onChange={(event) => {
+              const value = event.currentTarget.value;
+              onChange({ ...filter, band: bands.find((b) => b.id === value)?.id ?? null });
+            }}
+            className={FILTER_CONTROL}
+          >
+            <option value="">{copy.candidatesFilterAny}</option>
+            {bands.map((band) => (
+              <option key={band.id} value={band.id}>
+                {band.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor={ids.disposition} className="block font-semibold">
+            {copy.candidatesDispositionFilterLabel}
+          </label>
+          <select
+            id={ids.disposition}
+            value={filter.disposition ?? ''}
+            onChange={(event) => {
+              const value = event.currentTarget.value;
+              onChange({ ...filter, disposition: isDispositionFilter(value) ? value : null });
+            }}
+            className={FILTER_CONTROL}
+          >
+            <option value="">{copy.candidatesFilterAny}</option>
+            {DISPOSITION_OPTIONS.map((option) => (
+              <option key={option} value={option}>
+                {option === NOT_YET_REVIEWED ? copy.candidateNotYetReviewed : option}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor={ids.limited} className="block font-semibold">
+            {copy.candidatesLimitedFilterLabel}
+          </label>
+          <select
+            id={ids.limited}
+            value={limitedValue}
+            onChange={(event) => {
+              const value = event.currentTarget.value;
+              onChange({
+                ...filter,
+                limitedInformation:
+                  value === 'flagged' ? true : value === 'not-flagged' ? false : null,
+              });
+            }}
+            className={FILTER_CONTROL}
+          >
+            <option value="">{copy.candidatesFilterAny}</option>
+            <option value="flagged">{copy.candidatesFilterLimitedFlagged}</option>
+            <option value="not-flagged">{copy.candidatesFilterLimitedNotFlagged}</option>
+          </select>
+        </div>
+        <div className="flex items-end">
+          <button
+            type="button"
+            onClick={() => {
+              onChange(EMPTY_CANDIDATE_FILTER);
+              searchRef.current?.focus();
+            }}
+            className="min-h-11 min-w-11 rounded-control border border-primary bg-white px-4 py-2 font-medium text-primary"
+          >
+            {copy.candidatesClearFilters}
+          </button>
+        </div>
+      </div>
+      <p
+        className="mt-3 text-sm"
+        data-filter-active={hasCandidateFilters(filter) ? 'true' : 'false'}
+      >
+        {fill(copy.candidatesShownCount, { shown: shownCount, count: entries.length })}
+      </p>
+    </div>
+  );
+}
 // ---------------------------------------------------------------------------------------
 // Fields shared by the table rows and the cards
 // ---------------------------------------------------------------------------------------
@@ -1018,7 +1256,7 @@ const FIELDS: readonly Field[] = [
 ];
 
 /** Wide screens (768 CSS pixels and wider): one table row per pair. */
-function CandidateTable({ entries }: { entries: CandidateListEntry[] }) {
+function CandidateTable({ rows }: { rows: readonly RankedRow[] }) {
   return (
     <div
       role="region"
@@ -1044,14 +1282,14 @@ function CandidateTable({ entries }: { entries: CandidateListEntry[] }) {
           </tr>
         </thead>
         <tbody>
-          {entries.map((entry, index) => (
+          {rows.map(({ entry, rank }) => (
             <tr key={entry.pair.pairKey} className="border-t border-slate-200">
               <th scope="row" className={`${CELL} tabular-nums`}>
-                {index + 1}
+                {rank}
               </th>
               {FIELDS.map((field) => (
                 <td key={field.label} className={`${CELL} ${field.className ?? ''}`}>
-                  {field.render(entry, index + 1)}
+                  {field.render(entry, rank)}
                 </td>
               ))}
             </tr>
@@ -1063,15 +1301,15 @@ function CandidateTable({ entries }: { entries: CandidateListEntry[] }) {
 }
 
 /** Narrow screens (below 768 CSS pixels): one card per pair, in ranking order. */
-function CandidateCards({ entries }: { entries: CandidateListEntry[] }) {
+function CandidateCards({ rows }: { rows: readonly RankedRow[] }) {
   return (
     <ol
       aria-label={copy.candidatesCardListLabel}
       data-layout="cards"
       className="space-y-4 md:hidden"
     >
-      {entries.map((entry, index) => (
-        <CandidateCard key={entry.pair.pairKey} entry={entry} rank={index + 1} />
+      {rows.map(({ entry, rank }) => (
+        <CandidateCard key={entry.pair.pairKey} entry={entry} rank={rank} />
       ))}
     </ol>
   );
