@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import { SIGNAL_IDS, SIGNAL_LABELS } from '../core/config/index.ts';
 import { scoreTenthsText } from '../core/decisions/index.ts';
 import { PAIR_EXPLANATION_TEXT, pointsText } from '../core/screening/index.ts';
 import type {
+  AgeDerivation,
   ExplanationLine,
+  ItemPairing,
   PairKey,
   ScreeningRunId,
   SignalId,
@@ -292,7 +294,7 @@ export function ComparisonView({ data, review }: { data: ComparisonData; review:
         <p className="mb-3">
           <RuleOutputLabel />
         </p>
-        <SignalComparison pair={data.pair} />
+        <SignalComparison pair={data.pair} ageDerivations={data.ageDerivations} />
         <PairExplanationView data={data} />
       </section>
 
@@ -632,7 +634,13 @@ function Points({ tenths }: { tenths: number | undefined }) {
   );
 }
 
-function SignalComparison({ pair }: { pair: StoredCandidatePair }) {
+function SignalComparison({
+  pair,
+  ageDerivations,
+}: {
+  pair: StoredCandidatePair;
+  ageDerivations: readonly (AgeDerivation | null)[];
+}) {
   const headingId = useId();
   const rows = signalRows(pair);
   return (
@@ -678,34 +686,47 @@ function SignalComparison({ pair }: { pair: StoredCandidatePair }) {
           </thead>
           <tbody>
             {rows.map((row) => (
-              <tr key={row.signal} data-signal={row.signal} className="border-t border-slate-200">
-                <th scope="row" className={`${CELL} min-w-28 font-semibold`}>
-                  {SIGNAL_LABELS[row.signal]}
-                </th>
-                {row.result === undefined ? (
-                  <td colSpan={5} className={CELL}>
-                    {copy.comparisonSignalMissing}
-                  </td>
-                ) : (
-                  <>
-                    <td className={`${CELL} min-w-44`}>
-                      <SourceFields fields={row.result.sourceFieldsA} />
+              <Fragment key={row.signal}>
+                <tr data-signal={row.signal} className="border-t border-slate-200">
+                  <th scope="row" className={`${CELL} min-w-28 font-semibold`}>
+                    {SIGNAL_LABELS[row.signal]}
+                  </th>
+                  {row.result === undefined ? (
+                    <td colSpan={5} className={CELL}>
+                      {copy.comparisonSignalMissing}
                     </td>
-                    <td className={`${CELL} min-w-44`}>
-                      <SourceFields fields={row.result.sourceFieldsB} />
+                  ) : (
+                    <>
+                      <td className={`${CELL} min-w-44`}>
+                        <SourceFields fields={row.result.sourceFieldsA} />
+                      </td>
+                      <td className={`${CELL} min-w-44`}>
+                        <SourceFields fields={row.result.sourceFieldsB} />
+                      </td>
+                      <td className={`${CELL} min-w-48`}>
+                        <ComparisonValues result={row.result} />
+                      </td>
+                      <td className={`${CELL} min-w-48`}>
+                        <Outcome result={row.result} line={row.line} />
+                      </td>
+                      <td className={`${CELL} min-w-24`}>
+                        <Points tenths={row.tenths} />
+                      </td>
+                    </>
+                  )}
+                </tr>
+                {row.result !== undefined && hasDetail(row.result) && (
+                  <tr data-signal-detail={row.signal}>
+                    <td colSpan={6} className={`${CELL} bg-surface`}>
+                      <SignalDetail
+                        result={row.result}
+                        ageDerivations={ageDerivations}
+                        layout="table"
+                      />
                     </td>
-                    <td className={`${CELL} min-w-48`}>
-                      <ComparisonValues result={row.result} />
-                    </td>
-                    <td className={`${CELL} min-w-48`}>
-                      <Outcome result={row.result} line={row.line} />
-                    </td>
-                    <td className={`${CELL} min-w-24`}>
-                      <Points tenths={row.tenths} />
-                    </td>
-                  </>
+                  </tr>
                 )}
-              </tr>
+              </Fragment>
             ))}
           </tbody>
         </table>
@@ -718,14 +739,20 @@ function SignalComparison({ pair }: { pair: StoredCandidatePair }) {
         className="space-y-3 md:hidden"
       >
         {rows.map((row) => (
-          <SignalCard key={row.signal} row={row} />
+          <SignalCard key={row.signal} row={row} ageDerivations={ageDerivations} />
         ))}
       </ol>
     </section>
   );
 }
 
-function SignalCard({ row }: { row: SignalRow }) {
+function SignalCard({
+  row,
+  ageDerivations,
+}: {
+  row: SignalRow;
+  ageDerivations: readonly (AgeDerivation | null)[];
+}) {
   const headingId = useId();
   const field = (label: string, content: ReactNode) => (
     <div>
@@ -759,8 +786,348 @@ function SignalCard({ row }: { row: SignalRow }) {
             {field(copy.comparisonColumnPoints, <Points tenths={row.tenths} />)}
           </dl>
         )}
+        {row.result !== undefined && hasDetail(row.result) && (
+          <div className="mt-3 border-t border-slate-200 pt-3">
+            <SignalDetail result={row.result} ageDerivations={ageDerivations} layout="cards" />
+          </div>
+        )}
       </article>
     </li>
+  );
+}
+
+// ---------------------------------------------------------------------------------------
+// Item pairing, composite sub-attributes, age-group derivation (task 15.1; ADS-3.5, ADS-3.8,
+// ADS-9.5). Everything is shown as stored in the SignalResult; no item is paired again.
+// ---------------------------------------------------------------------------------------
+
+type DetailLayout = 'table' | 'cards';
+
+function hasDetail(result: SignalResult): boolean {
+  return (
+    result.signal === 'ageGroup' || result.items !== undefined || result.subResults !== undefined
+  );
+}
+
+function pairingLabel(p: ItemPairing): string {
+  if (p.outcome === 'exact') return copy.comparisonItemExact;
+  if (p.outcome === 'approximate') return copy.comparisonItemApproximate;
+  return p.a !== undefined && p.b === undefined
+    ? copy.comparisonItemNoCounterpartB
+    : copy.comparisonItemNoCounterpartA;
+}
+
+function ItemCell({
+  field,
+  source,
+  comparison,
+}: {
+  field: string | undefined;
+  source: string | undefined;
+  comparison: string | undefined;
+}) {
+  if (source === undefined && comparison === undefined) {
+    return <span className="italic text-ink-muted">{copy.comparisonItemNoItem}</span>;
+  }
+  return (
+    <>
+      {field !== undefined && (
+        <span className="block font-mono text-xs text-ink-muted">{field}</span>
+      )}
+      <span className={`block ${TEXT_WRAP}`}>
+        {copy.comparisonItemSource} {source ?? comparison}
+      </span>
+      <span className={`block text-xs text-ink-muted ${TEXT_WRAP}`}>
+        {copy.comparisonItemComparison} {comparison}
+      </span>
+    </>
+  );
+}
+
+function PairingResult({ pairing }: { pairing: ItemPairing }) {
+  return (
+    <>
+      <span className="block font-semibold">{pairingLabel(pairing)}</span>
+      {pairing.outcome === 'approximate' && pairing.similarity !== undefined && (
+        <span className="block text-xs text-ink-muted">
+          {fill(copy.comparisonItemSimilarity, { similarity: pairing.similarity.toFixed(2) })}
+        </span>
+      )}
+    </>
+  );
+}
+
+function ItemPairings({ result, layout }: { result: SignalResult; layout: DetailLayout }) {
+  const items = result.items ?? [];
+  const name = SIGNAL_LABELS[result.signal];
+  const counts = result.itemCounts;
+  const excluded = (['A', 'B'] as const).flatMap((side) =>
+    (side === 'A' ? result.sourceFieldsA : result.sourceFieldsB)
+      .filter((f) => f.absent !== null && f.absent !== 'blank')
+      .map((f) => ({ side, field: f })),
+  );
+  let body: ReactNode;
+  if (items.length === 0) {
+    body = <p>{copy.comparisonItemsNone}</p>;
+  } else if (layout === 'table') {
+    body = (
+      <table className="min-w-full text-sm">
+        <caption className="py-1 text-left font-semibold">
+          {fill(copy.comparisonItemsCaption, { signal: name })}
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col" className={CELL}>
+              {copy.comparisonItemColumnA}
+            </th>
+            <th scope="col" className={CELL}>
+              {copy.comparisonItemColumnB}
+            </th>
+            <th scope="col" className={CELL}>
+              {copy.comparisonItemColumnResult}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((p, index) => (
+            <tr key={index} data-pairing={p.outcome} className="border-t border-slate-200">
+              <td className={CELL}>
+                <ItemCell field={p.fieldA} source={p.sourceA} comparison={p.a} />
+              </td>
+              <td className={CELL}>
+                <ItemCell field={p.fieldB} source={p.sourceB} comparison={p.b} />
+              </td>
+              <td className={CELL}>
+                <PairingResult pairing={p} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    );
+  } else {
+    body = (
+      <ol aria-label={fill(copy.comparisonItemsCardsLabel, { signal: name })} className="space-y-2">
+        {items.map((p, index) => (
+          <li
+            key={index}
+            data-pairing={p.outcome}
+            className="rounded-card border border-slate-200 bg-white p-3"
+          >
+            <dl className="space-y-1">
+              <div>
+                <dt className="font-semibold text-ink-muted">{copy.comparisonItemColumnA}</dt>
+                <dd>
+                  <ItemCell field={p.fieldA} source={p.sourceA} comparison={p.a} />
+                </dd>
+              </div>
+              <div>
+                <dt className="font-semibold text-ink-muted">{copy.comparisonItemColumnB}</dt>
+                <dd>
+                  <ItemCell field={p.fieldB} source={p.sourceB} comparison={p.b} />
+                </dd>
+              </div>
+              <div>
+                <dt className="font-semibold text-ink-muted">{copy.comparisonItemColumnResult}</dt>
+                <dd>
+                  <PairingResult pairing={p} />
+                </dd>
+              </div>
+            </dl>
+          </li>
+        ))}
+      </ol>
+    );
+  }
+  return (
+    <div data-item-pairing={result.signal} className={`space-y-2 ${BREAK}`}>
+      {body}
+      {counts !== undefined && (
+        <p className="text-sm">
+          {fill(copy.comparisonItemCounts, {
+            usableA: counts.usableA,
+            usableB: counts.usableB,
+            exact: counts.exact,
+            approximate: counts.approximate,
+            unmatchedA: counts.unmatchedA,
+            unmatchedB: counts.unmatchedB,
+          })}
+        </p>
+      )}
+      {excluded.length > 0 && (
+        <div data-item-excluded>
+          <p className="font-semibold">{copy.comparisonItemExcludedList}</p>
+          <ul className="space-y-1 text-sm">
+            {excluded.map(({ side, field }) => (
+              <li key={`${side}-${field.field}`}>
+                {fill(copy.comparisonItemExcludedSide, { side, field: field.field })}:{' '}
+                <FieldValue field={field} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SubResults({ result, layout }: { result: SignalResult; layout: DetailLayout }) {
+  const subs = result.subResults ?? [];
+  const name = SIGNAL_LABELS[result.signal];
+  const fieldName = (s: SignalResult) => s.field ?? s.sourceFieldsA[0]?.field ?? '';
+  const outcome = (s: SignalResult) => `${OUTCOME_LABELS[s.outcome]} (${s.outcome})`;
+  return (
+    <div data-sub-results={result.signal} className={`space-y-2 ${BREAK}`}>
+      {layout === 'table' ? (
+        <table className="min-w-full text-sm">
+          <caption className="py-1 text-left font-semibold">
+            {fill(copy.comparisonSubCaption, { signal: name })}
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col" className={CELL}>
+                {copy.comparisonSubColumnField}
+              </th>
+              <th scope="col" className={CELL}>
+                {copy.comparisonSubColumnA}
+              </th>
+              <th scope="col" className={CELL}>
+                {copy.comparisonSubColumnB}
+              </th>
+              <th scope="col" className={CELL}>
+                {copy.comparisonSubColumnOutcome}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {subs.map((s, index) => (
+              <tr key={index} className="border-t border-slate-200">
+                <th scope="row" className={`${CELL} font-mono text-xs`}>
+                  {fieldName(s)}
+                </th>
+                <td className={CELL}>
+                  <SourceFields fields={s.sourceFieldsA} />
+                </td>
+                <td className={CELL}>
+                  <SourceFields fields={s.sourceFieldsB} />
+                </td>
+                <td className={`${CELL} font-semibold`}>{outcome(s)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <ol aria-label={fill(copy.comparisonSubCardsLabel, { signal: name })} className="space-y-2">
+          {subs.map((s, index) => (
+            <li key={index} className="rounded-card border border-slate-200 bg-white p-3">
+              <p className="font-mono text-xs font-semibold">{fieldName(s)}</p>
+              <dl className="space-y-1">
+                <div>
+                  <dt className="font-semibold text-ink-muted">{copy.comparisonSubColumnA}</dt>
+                  <dd>
+                    <SourceFields fields={s.sourceFieldsA} />
+                  </dd>
+                </div>
+                <div>
+                  <dt className="font-semibold text-ink-muted">{copy.comparisonSubColumnB}</dt>
+                  <dd>
+                    <SourceFields fields={s.sourceFieldsB} />
+                  </dd>
+                </div>
+                <div>
+                  <dt className="font-semibold text-ink-muted">
+                    {copy.comparisonSubColumnOutcome}
+                  </dt>
+                  <dd className="font-semibold">{outcome(s)}</dd>
+                </div>
+              </dl>
+            </li>
+          ))}
+        </ol>
+      )}
+      {result.incompleteEvidence === true && (
+        <p className="text-sm text-ink-muted">{copy.comparisonSubIncomplete}</p>
+      )}
+    </div>
+  );
+}
+
+function AgeDetail({
+  result,
+  ageDerivations,
+}: {
+  result: SignalResult;
+  ageDerivations: readonly (AgeDerivation | null)[];
+}) {
+  const sides = [
+    {
+      side: 'A',
+      group: result.comparisonA,
+      fields: result.sourceFieldsA,
+      derivation: ageDerivations[0],
+    },
+    {
+      side: 'B',
+      group: result.comparisonB,
+      fields: result.sourceFieldsB,
+      derivation: ageDerivations[1],
+    },
+  ];
+  return (
+    <div role="group" aria-label={copy.comparisonAgeHeading} data-age-derivation className={BREAK}>
+      <p className="font-semibold">{copy.comparisonAgeHeading}</p>
+      <ul className="space-y-1 text-sm">
+        {sides.map(({ side, group, fields, derivation }) => {
+          const age = fields.find((f) => f.field === 'patient_age');
+          let content: ReactNode;
+          if (derivation !== null && derivation !== undefined && derivation.groupId === group) {
+            content = fill(copy.comparisonAgeDerived, {
+              age: age?.sourceText ?? '',
+              unit: derivation.unit,
+              conversion: derivation.conversion,
+              years: String(Number(derivation.ageYears.toFixed(4))),
+              label: derivation.groupLabel,
+              groupId: derivation.groupId,
+            });
+          } else if (group !== '') {
+            content = fill(copy.comparisonAgeDetailUnavailable, { groupId: group });
+          } else {
+            content = (
+              <>
+                {copy.comparisonAgeNotDerived} <SourceFields fields={fields} />
+              </>
+            );
+          }
+          return (
+            <li key={side}>
+              <span className="font-semibold">{fill(copy.comparisonAgeRecord, { side })}: </span>
+              {content}
+            </li>
+          );
+        })}
+      </ul>
+      <p className="mt-1 text-xs text-ink-muted">{copy.comparisonAgeGroupNote}</p>
+    </div>
+  );
+}
+
+function SignalDetail({
+  result,
+  ageDerivations,
+  layout,
+}: {
+  result: SignalResult;
+  ageDerivations: readonly (AgeDerivation | null)[];
+  layout: DetailLayout;
+}) {
+  return (
+    <div className="space-y-3">
+      {result.signal === 'ageGroup' && (
+        <AgeDetail result={result} ageDerivations={ageDerivations} />
+      )}
+      {result.items !== undefined && <ItemPairings result={result} layout={layout} />}
+      {result.subResults !== undefined && <SubResults result={result} layout={layout} />}
+    </div>
   );
 }
 

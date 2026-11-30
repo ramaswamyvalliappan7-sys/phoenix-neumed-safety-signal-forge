@@ -344,7 +344,7 @@ describe('Comparison_View: header, summary, sections, and signals', () => {
       // Table: exact caption, columns, and one row per signal in documented order.
       expect(table.closest('[role="region"]')).toHaveAttribute('tabindex', '0');
       expect(table.closest('[role="region"]')).toHaveClass('hidden', 'md:block');
-      expect([...table.querySelectorAll('thead th')].map((th) => th.textContent)).toEqual([
+      expect([...table.querySelectorAll(':scope > thead th')].map((th) => th.textContent)).toEqual([
         'Signal',
         'Record A source value',
         'Record B source value',
@@ -352,7 +352,7 @@ describe('Comparison_View: header, summary, sections, and signals', () => {
         'Outcome',
         'Points',
       ]);
-      const rows = within(table).getAllByRole('row').slice(1);
+      const rows = [...table.querySelectorAll<HTMLElement>('tr[data-signal]')];
       expect(rows.map((row) => row.querySelector('th')?.textContent)).toEqual(
         SIGNAL_IDS.map((id) => SIGNAL_LABELS[id]),
       );

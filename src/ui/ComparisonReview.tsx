@@ -2,6 +2,9 @@ import { useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNod
 import { SIGNAL_IDS, SIGNAL_LABELS } from '../core/config/index.ts';
 import {
   DISPOSITIONS,
+  EVIDENCE_CHANGED_NOTICE_TEXT,
+  evidenceChanged,
+  evidenceChangedNotice,
   scoreTenthsText,
   type DispositionFormField,
 } from '../core/decisions/index.ts';
@@ -102,6 +105,7 @@ export function HumanReviewSection({
                 decisionEntryId: current.decisionEntryId,
               })}
             </p>
+            <EvidenceChangedNotice data={data} current={current} />
           </>
         )}
       </div>
@@ -122,6 +126,64 @@ export function HumanReviewSection({
   );
 }
 
+/**
+ * Evidence_Changed_Notice (design 5.12, 7; ADS-11.7): the Current_Disposition's stored
+ * evidence against the latest stored result of the Pair_Key, by the accepted
+ * evidenceChangedNotice. A decision snapshot is never listed. Nothing is changed.
+ * Unavailable evidence, a latest run that retained no result, and changed evidence are
+ * worded differently; unchanged evidence of a listed result shows no notice.
+ */
+function EvidenceChangedNotice({
+  data,
+  current,
+}: {
+  data: ComparisonData;
+  current: DecisionEntry;
+}) {
+  const latest = data.latestResult;
+  let text: string | null;
+  let basis = '';
+  let kind: string;
+  if (latest === null) {
+    kind = 'unavailable';
+    text = copy.comparisonEvidenceNoticeNoRun;
+  } else if (latest.pair === null) {
+    // The latest run compared the pair but retained no result for it.
+    kind = 'not-retained';
+    text = EVIDENCE_CHANGED_NOTICE_TEXT.notListed;
+    basis = fill(copy.comparisonEvidenceNoticeNoResult, { latestRunId: latest.runId });
+  } else {
+    basis = fill(copy.comparisonEvidenceNoticeBasis, {
+      latestRunId: latest.runId,
+      entryRunId: current.screeningRunId,
+    });
+    try {
+      const snapshot = {
+        ...latest.pair,
+        listed: latest.pair.kind === 'candidate' && latest.pair.listed,
+      };
+      text = evidenceChangedNotice(current, snapshot);
+      // With no changed evidence, the only sentence left is the no-longer-listed note.
+      kind = evidenceChanged(current, snapshot) ? 'changed' : 'not-listed';
+    } catch {
+      kind = 'invalid';
+      text = copy.comparisonEvidenceNoticeInvalid;
+    }
+  }
+  if (text === null) return null;
+  return (
+    <div
+      role="note"
+      data-evidence-changed-notice={kind}
+      className="mt-3 rounded-card border border-warning-text/40 bg-warning-bg px-3 py-2 text-warning-text"
+    >
+      <p className="font-semibold">{copy.comparisonEvidenceNoticeLabel}</p>
+      <p>{text}</p>
+      {basis !== '' && <p className="mt-1 text-sm">{basis}</p>}
+      <p className="mt-1 text-sm">{copy.comparisonEvidenceNoticeUnchangedDisposition}</p>
+    </div>
+  );
+}
 function DispositionFormBlock({
   data,
   writer,

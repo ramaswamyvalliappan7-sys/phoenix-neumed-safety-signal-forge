@@ -150,7 +150,7 @@ describe('Comparison_View over the Duplicate_Sample_Set', () => {
         if (golden.conflictRetention) {
           expect(summary, name).toHaveTextContent(GOLDEN_RETENTION_TEXT[name] ?? 'missing');
         }
-        const rows = within(table).getAllByRole('row').slice(1);
+        const rows = [...table.querySelectorAll<HTMLElement>('tr[data-signal]')];
         expect(rows).toHaveLength(9);
         const expected = OUTCOMES[name];
         for (const [index, id] of SIGNAL_IDS.entries()) {

@@ -23,7 +23,9 @@
 // historyFor; the Current_Disposition is the accepted currentDisposition of that history.
 import { currentDisposition, historyFor } from '../core/decisions/index.ts';
 import { isIdentifier, isRecordId } from '../core/ids.ts';
+import { toComparable } from '../core/screening/index.ts';
 import type {
+  AgeDerivation,
   ConfigurationVersion,
   DecisionEntry,
   PairKey,
@@ -74,6 +76,20 @@ export interface ComparisonData {
   history: DecisionEntry[];
   /** The Current_Disposition of the Pair_Key (currentDisposition), or null. */
   currentDisposition: DecisionEntry | null;
+  /**
+   * The latest result for the Pair_Key (design 5.12, 7; ADS-11.7): the result stored by the
+   * most recent committed run that compared the two records. pair is null when that run
+   * stored no result for the pair. The whole value is null when no committed run compared
+   * the two records.
+   */
+  latestResult: { runId: ScreeningRunId; pair: StoredCandidatePair | null } | null;
+  /**
+   * The age-group derivation of each record (ADS-3.5), produced by the accepted
+   * toComparable with the stored Screening_Configuration of this result's
+   * Configuration_Version. Null for a record when its case or that configuration is not
+   * stored, or when no age group could be derived.
+   */
+  ageDerivations: [AgeDerivation | null, AgeDerivation | null];
 }
 
 export interface ComparisonReader {
@@ -148,11 +164,24 @@ export function createComparisonReader(deps: {
       ]);
       const history = historyFor(key, await decisionEntriesByPairKey(db, key));
 
+      let latestPair: StoredCandidatePair | null = null;
+      if (latestComparingRunId === pair.runId) latestPair = pair;
+      else if (latestComparingRunId !== null) {
+        latestPair = (await getCandidatePair(db, latestComparingRunId, key)) ?? null;
+      }
+
       const versions = new Set<ConfigurationVersion>([pair.configurationVersion]);
       for (const entry of history) versions.add(entry.configurationVersion);
       const bandLabels: Record<string, Record<string, string>> = {};
+      let ageDerivations: ComparisonData['ageDerivations'] = [null, null];
       for (const version of versions) {
         const stored = await getScreeningConfig(db, version);
+        if (version === pair.configurationVersion && stored !== undefined) {
+          const config = stored.config;
+          const derive = (c: StoredCase | undefined) =>
+            c === undefined ? null : (toComparable(c, config).signals.ageGroup.age ?? null);
+          ageDerivations = [derive(lower), derive(higher)];
+        }
         bandLabels[version] = Object.fromEntries(
           (stored?.config.bands ?? []).map((band) => [band.id, band.label]),
         );
@@ -170,6 +199,9 @@ export function createComparisonReader(deps: {
         bandLabels,
         history,
         currentDisposition: currentDisposition(history) ?? null,
+        latestResult:
+          latestComparingRunId === null ? null : { runId: latestComparingRunId, pair: latestPair },
+        ageDerivations,
       };
     },
   });

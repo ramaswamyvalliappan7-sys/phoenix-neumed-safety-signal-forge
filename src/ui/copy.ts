@@ -738,6 +738,57 @@ export const copy = {
   comparisonEntryScore: 'Similarity score snapshot',
   comparisonEntryBand: 'Similarity_Band snapshot',
   comparisonEntryOutcomes: 'Signal_Outcome snapshot',
+  // Item pairing, composite sub-attributes, and age-group derivation (task 15.1; design 12.5;
+  // ADS-3.5, ADS-3.8, ADS-9.5).
+  comparisonItemsCaption: '{signal}: item-level pairing (Rule output)',
+  comparisonItemsCardsLabel: '{signal}: item-level pairing, one card per item',
+  comparisonItemColumnA: 'Record A item',
+  comparisonItemColumnB: 'Record B item',
+  comparisonItemColumnResult: 'Pairing result',
+  comparisonItemSource: 'Source value:',
+  comparisonItemComparison: 'Comparison value:',
+  comparisonItemSimilarity: 'Levenshtein similarity {similarity}',
+  comparisonItemExact: 'Paired: exact match',
+  comparisonItemApproximate: 'Paired: approximate match',
+  comparisonItemNoCounterpartB: 'No counterpart in Record B',
+  comparisonItemNoCounterpartA: 'No counterpart in Record A',
+  comparisonItemNoItem: 'No item (no counterpart)',
+  comparisonItemsNone:
+    'No item-level pairing is stored for this signal. The outcome above states why no items were paired.',
+  comparisonItemCounts:
+    'Usable items: Record A {usableA}, Record B {usableB}. Exact pairs: {exact}. Approximate pairs: {approximate}. Without counterpart: Record A {unmatchedA}, Record B {unmatchedB}.',
+  comparisonItemExcludedList: 'Not available for pairing',
+  comparisonItemExcludedSide: 'Record {side}: {field}',
+  comparisonSubCaption: '{signal}: composite sub-attribute results (Rule output)',
+  comparisonSubCardsLabel: '{signal}: composite sub-attribute results, one card per sub-attribute',
+  comparisonSubColumnField: 'Sub-attribute',
+  comparisonSubColumnA: 'Record A value',
+  comparisonSubColumnB: 'Record B value',
+  comparisonSubColumnOutcome: 'Sub-attribute outcome',
+  comparisonSubIncomplete:
+    'At least one sub-attribute was left out of the signal outcome because its value was not available. This is shown as incomplete evidence, not as a difference.',
+  comparisonAgeHeading: 'Age-group derivation (from the fictional age fields)',
+  comparisonAgeRecord: 'Record {side}',
+  comparisonAgeDerived:
+    'Stated age {age} {unit}; {conversion} gives {years} years; age group {label} ({groupId}).',
+  comparisonAgeGroupNote:
+    'Age groups are those of the Screening_Configuration of this result. The group was derived by the screener; it is not calculated again by this page.',
+  comparisonAgeNotDerived:
+    'No age group was derived for this record from the source fields shown. This is unavailable source information, not a comparison outcome.',
+  comparisonAgeDetailUnavailable:
+    'The stored result names age group {groupId}, but the derivation details could not be read in this tab.',
+  // Evidence_Changed_Notice (task 15.1; design 5.12, 7; ADS-11.7).
+  comparisonEvidenceNoticeLabel: 'Evidence_Changed_Notice',
+  comparisonEvidenceNoticeBasis:
+    'Compared with the latest stored result for this pair (Screening_Run {latestRunId}). The Current_Disposition was recorded with the evidence of Screening_Run {entryRunId}.',
+  comparisonEvidenceNoticeNoResult:
+    'The latest Screening_Run that compared this pair ({latestRunId}) stored no result for it, so no values can be compared.',
+  comparisonEvidenceNoticeNoRun:
+    'No completed Screening_Run is recorded as having compared these two records, so the evidence recorded with the Current_Disposition cannot be compared with a latest result.',
+  comparisonEvidenceNoticeInvalid:
+    'The evidence recorded with the Current_Disposition could not be compared with the latest result because a stored value is not valid. Nothing was changed.',
+  comparisonEvidenceNoticeUnchangedDisposition:
+    'The Current_Disposition above is unchanged. It is a human screening judgment about the earlier evidence. New screening results never change it; only a person can record a new Review_Disposition.',
   // Decision history page (task 11.6; design 7, 12.4; ADS-11.1, ADS-11.5, ADS-11.6,
   // ADS-11.8, ADS-11.9, ADS-15.23). {placeholders} are filled only with whole numbers and
   // stored identifiers.
