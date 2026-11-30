@@ -1,8 +1,15 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { HashRouter } from 'react-router';
-import { browserWriterLockManager, createWriterCoordinator } from './coordination/index.ts';
+import {
+  browserWriterLockManager,
+  createStoreChannel,
+  createStoreSync,
+  createWriterCoordinator,
+  type StoreSync,
+} from './coordination/index.ts';
 import { createBatchReader } from './services/batch-reader.ts';
+import type { ScreeningStatusEvent } from './services/screening-service.ts';
 import { createBrowserServices, type BrowserServices } from './services/browser-import-service.ts';
 import { createCandidateReader } from './services/candidate-reader.ts';
 import { createCaseReader } from './services/case-reader.ts';
@@ -17,8 +24,10 @@ import {
   createBrowserIdGenerator,
   createBrowserScreeningWorker,
 } from './services/platform/index.ts';
-import { openPnssfDatabase, type PnssfDatabase } from './storage/index.ts';
+import { getMetaRecord, openPnssfDatabase, type PnssfDatabase } from './storage/index.ts';
 import { App } from './ui/App.tsx';
+import { copy } from './ui/copy.ts';
+import { createDataRefresh } from './ui/data-refresh.ts';
 import './ui/styles.css';
 
 const rootElement = document.getElementById('root');
@@ -38,9 +47,25 @@ function indexedDbPresent(): boolean {
 // One WriterCoordinator per tab (design 8.1; task 8.3). On start-up it requests the
 // pnssf-writer lock once in "if available" mode; only a granted lock makes this tab the
 // Writer_Tab. The status bar (task 11.1) only reads its state.
+//
+// Task 18.1: the tab also joins the BroadcastChannel `pnssf-store` (null without
+// BroadcastChannel, then the tab polls), queues for the lock when another tab is the writer,
+// and accepts a handover only after reloadData() has read the stored data.
+const channel = createStoreChannel();
+const dataRefresh = createDataRefresh();
+// Declared before use below; assigned once the Local_Store opener exists.
+let storeSync: StoreSync | null = null;
 const writer = createWriterCoordinator({
   locks: browserWriterLockManager(),
   indexedDbAvailable: indexedDbPresent(),
+  channel,
+  // Reads the real Store_Revision (this fails when the Local_Store cannot be read, which keeps
+  // the tab read-only), then reloads every view. Writes stay refused until this succeeds.
+  reloadData: async () => {
+    if (storeSync === null) throw new Error('The stored data cannot be read.');
+    await storeSync.reload();
+    dataRefresh.apply();
+  },
 });
 void writer.start();
 
@@ -57,6 +82,58 @@ function openLocalStore(): Promise<PnssfDatabase> {
   return localStore;
 }
 
+// The real Store_Revision, read from IndexedDB. A channel message is only a hint to read it.
+async function readStoreRevision(): Promise<number> {
+  const record = await getMetaRecord(await openLocalStore(), 'storeRevision');
+  if (record === undefined) throw new Error('The stored revision is missing.');
+  return record.value;
+}
+storeSync = createStoreSync({
+  channel,
+  readRevision: readStoreRevision,
+  isWriter: () => writer.role() === 'writer',
+  onChanged: () => dataRefresh.markChanged(),
+  focusTarget: typeof window === 'undefined' ? null : window,
+});
+const sync = storeSync;
+sync.start();
+// Screening progress from another tab is shown as one line of text (counts only).
+const stopScreeningText =
+  channel === null
+    ? (): void => undefined
+    : channel.onScreeningProgress((state, evaluated, expected) => {
+        if (writer.role() === 'writer') return;
+        dataRefresh.setScreening(
+          state === 'running'
+            ? copy.screeningElsewhere
+                .replace('{evaluated}', String(evaluated))
+                .replace('{expected}', String(expected))
+            : null,
+        );
+      });
+// Tells the other tabs about this tab's screening run: whole numbers only, at most twice a
+// second while it runs.
+let lastProgressPost = 0;
+function shareScreeningStatus(event: ScreeningStatusEvent): void {
+  if (channel === null) return;
+  if (event.kind === 'started') {
+    channel.postScreeningProgress('running', 0, event.expected);
+  } else if (event.kind === 'progress') {
+    const now = Date.now();
+    if (now - lastProgressPost < 500) return;
+    lastProgressPost = now;
+    channel.postScreeningProgress('running', event.evaluated, event.expected);
+  } else {
+    channel.postScreeningProgress('ended', 0, 0);
+  }
+}
+// Releases the channel, timers, and listeners when the page is really closed (not when it only
+// enters the back/forward cache).
+window.addEventListener('pagehide', (event) => {
+  if (event.persisted) return;
+  stopScreeningText();
+  sync.dispose();
+});
 // The ImportService and ScreeningService of this tab (task 11.2). They use the same
 // coordinator, so runWrite refuses every write unless this tab is the confirmed Writer_Tab.
 // The Local_Store is opened on the first import; the screening Web Worker is started only
@@ -71,6 +148,11 @@ function createServicesForTab(): BrowserServices | null {
       hasher: createBrowserHasher(),
       startWorker: createBrowserScreeningWorker,
       openDatabase: openLocalStore,
+      onCommitted: (revision, kind) => {
+        sync.noteCommitted(revision);
+        writer.notifyCommitted(revision, kind);
+      },
+      onScreeningStatus: shareScreeningStatus,
     });
   } catch {
     return null;
@@ -115,6 +197,9 @@ createRoot(rootElement).render(
     <HashRouter>
       <App
         writer={writer}
+        handover={writer}
+        dataRefresh={dataRefresh}
+        broadcastChannelAvailable={channel !== null}
         importService={services?.importService ?? null}
         screenAfterImport={services?.screenAfterImport ?? null}
         caseReader={caseReader}

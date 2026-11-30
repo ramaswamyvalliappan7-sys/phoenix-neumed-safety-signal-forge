@@ -95,17 +95,22 @@ describe('second tab is read-only (ADS-20.15)', () => {
     expect(first.role()).toBe('writer');
     expect(locks.isHeld('pnssf-writer')).toBe(true);
   });
-  it('places no queued request: the second tab stays read-only after the writer stops', async () => {
+  it('places one queued request; after the writer stops the second tab is offered the lock but stays read-only (task 18.1)', async () => {
     const locks = createSimulatedLockManager();
     const first = tab(locks);
     await first.start();
     const second = tab(locks);
     await second.start();
+    expectReadOnly(second, 'lock-held-elsewhere');
     first.stop();
     await flush();
-    expect(locks.isHeld('pnssf-writer')).toBe(false);
-    expectReadOnly(second, 'lock-held-elsewhere');
-    expect(locks.requests).toHaveLength(2);
+    expect(locks.isHeld('pnssf-writer')).toBe(true);
+    expect(second.phase()).toBe('offered');
+    expect(second.offerAvailable()).toBe(true);
+    expect(second.role()).toBe('read-only');
+    expect(second.readOnlyReason()).not.toBeNull();
+    expect(locks.requests).toHaveLength(3);
+    expect(locks.requests[2]?.options.ifAvailable).toBeUndefined();
   });
 });
 describe('missing Web Locks makes the tab read-only (ADS-20.4)', () => {
@@ -280,15 +285,31 @@ describe('release and lifecycle', () => {
     const pending = c.start();
     locks.answer(null);
     await pending;
-    expect(locks.answer({ name: 'pnssf-writer', mode: 'exclusive' })).toBeUndefined();
-    expectReadOnly(c, 'lock-held-elsewhere');
+    // The next answer belongs to the queued request (task 18.1). Even a valid lock only
+    // makes an offer: the tab is never writable without acceptWriterRole().
+    expect(locks.calls).toBe(2);
+    locks.answer({ name: 'pnssf-writer', mode: 'exclusive' });
+    expect(c.phase()).toBe('offered');
+    expect(c.role()).toBe('read-only');
   });
 });
 describe('public interface', () => {
   it('offers no way to set the role and cannot be modified', () => {
     const c = tab(createSimulatedLockManager());
     expect(Object.keys(c).sort()).toEqual(
-      ['onRoleChange', 'phase', 'readOnlyReason', 'role', 'start', 'stop'].sort(),
+      [
+        'acceptWriterRole',
+        'declineWriterRole',
+        'notifyCommitted',
+        'offerAvailable',
+        'onRemoteCommit',
+        'onRoleChange',
+        'phase',
+        'readOnlyReason',
+        'role',
+        'start',
+        'stop',
+      ].sort(),
     );
     expect(Object.isFrozen(c)).toBe(true);
     expect(() => {
@@ -343,7 +364,12 @@ describe('against a real Web Locks implementation (Node navigator.locks)', () =>
     expect(await second.start()).toEqual({ role: 'read-only', reason: 'lock-held-elsewhere' });
     first.stop();
     await new Promise((r) => setTimeout(r, 0));
+    // The queued second tab now holds the lock as an offer; the third tab sees it held.
+    expect(second.phase()).toBe('offered');
     const third = tab(nodeLocks);
-    expect(await third.start()).toEqual({ role: 'writer', reason: null });
+    expect(await third.start()).toEqual({ role: 'read-only', reason: 'lock-held-elsewhere' });
+    second.stop();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(third.phase()).toBe('offered');
   });
 });

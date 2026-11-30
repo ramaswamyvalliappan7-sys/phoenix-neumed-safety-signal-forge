@@ -21,17 +21,27 @@
 // released by stop(), ended unexpectedly, or a request that threw or rejected. No function
 // can make the tab a writer without a lock granted by the lock manager.
 //
-// Not in this task (task 18.1): queued requests in Read_Only_Tabs, the handover offer,
-// BroadcastChannel notifications, and revision polling. A Read_Only_Tab therefore stays
-// read-only until it is reloaded. A stopped coordinator cannot be started again; a new
-// coordinator (a reloaded tab) must request the lock.
+// Queue and handover (task 18.1; ADS-20.6). When the "if available" request finds the lock
+// held, the tab stays read-only (reason 'lock-held-elsewhere') and places one queued request
+// for the same lock. When the browser grants it, the tab holds the lock but is NOT the
+// Writer_Tab: phase 'offered', role 'read-only', so runWrite refuses every write. Only
+// acceptWriterRole() makes it the writer, and only after reloadData() has succeeded; if the
+// reload fails the tab stays read-only and keeps the offer. declineWriterRole() releases the
+// lock so the next queued tab is offered it; a declining tab does not queue again (it would
+// be offered the lock again at once), so it stays read-only until it is reloaded.
+// notifyCommitted/onRemoteCommit delegate to the optional StoreChannel and carry only a
+// revision number and a write kind.
+//
+// A stopped coordinator cannot be started again; a new coordinator (a reloaded tab) must
+// request the lock.
 //
 // Limits. Web Locks coordinate only the tabs of one browser profile on one device. The
 // Store_Revision check in runWrite is an additional data-integrity safeguard and never
 // grants permission to write.
-import type { ReadOnlyReason, TabRole } from '../core/types.ts';
+import type { ReadOnlyReason, TabRole, WriteKind } from '../core/types.ts';
 import type { WriterRole } from '../storage/run-write.ts';
 import { copy } from '../ui/copy.ts';
+import type { StoreChannel } from './store-channel.ts';
 /** The name of the exclusive Writer_Lock (design 8.1). */
 export const WRITER_LOCK_NAME = 'pnssf-writer';
 /** The fields of a granted Web Lock (the browser's Lock object) that the coordinator checks. */
@@ -39,10 +49,14 @@ export interface GrantedLock {
   readonly name: string;
   readonly mode: string;
 }
-/** The only lock options the coordinator uses: exclusive, no waiting. */
+/**
+ * The only lock options the coordinator uses: exclusive without waiting (`ifAvailable`), or
+ * queued with an abort signal that stop() uses to leave the queue.
+ */
 export interface WriterLockOptions {
   mode: 'exclusive';
-  ifAvailable: true;
+  ifAvailable?: true;
+  signal?: AbortSignal;
 }
 /** The part of the browser's LockManager (navigator.locks) that the coordinator needs. */
 export interface WriterLockManager {
@@ -56,11 +70,14 @@ export interface WriterLockManager {
  * Lifecycle of the coordinator. Only 'writer' allows writes.
  * - 'not-started': start() has not been called.
  * - 'requesting': the lock request is pending.
- * - 'writer': this tab holds the confirmed exclusive lock.
- * - 'read-only': the lock was not obtained, or it ended.
+ * - 'writer': this tab holds the confirmed exclusive lock and may write.
+ * - 'offered': the lock was handed to this tab from the queue and awaits the user's
+ *   acceptance (task 18.1). The tab is read-only until acceptWriterRole() succeeds.
+ * - 'read-only': the lock was not obtained, was declined, or it ended.
  * - 'stopped': stop() was called; any held lock has been released.
  */
-export type CoordinatorPhase = 'not-started' | 'requesting' | 'writer' | 'read-only' | 'stopped';
+export type CoordinatorPhase =
+  'not-started' | 'requesting' | 'writer' | 'offered' | 'read-only' | 'stopped';
 /** The role reported when start-up finished (or stop() ended a pending start-up). */
 export interface StartOutcome {
   role: TabRole;
@@ -85,12 +102,34 @@ export interface WriterCoordinator extends WriterRole {
    * and an error thrown by a listener is ignored so that it cannot affect the lock.
    */
   onRoleChange(listener: (role: TabRole) => void): () => void;
+  /** True while the lock was passed to this tab and awaits the user's acceptance. */
+  offerAvailable(): boolean;
+  /**
+   * Reloads the stored data, then makes this tab the Writer_Tab. Rejects, leaving the tab
+   * read-only (offer still open), when no offer is open, the reload fails, or the lock was
+   * lost, declined, or stopped meanwhile.
+   */
+  acceptWriterRole(): Promise<void>;
+  /** Releases the offered lock so that the next queued tab receives the offer. */
+  declineWriterRole(): void;
+  /** Tells the other tabs that a Write_Operation committed (revision and kind only). */
+  notifyCommitted(revision: number, kind: WriteKind): void;
+  /** Calls `callback` for each commit announced by another tab. Returns an unsubscribe. */
+  onRemoteCommit(callback: (revision: number, kind: WriteKind) => void): () => void;
 }
 export interface WriterCoordinatorOptions {
   /** The lock manager, normally browserWriterLockManager(); null or undefined when missing. */
   locks: WriterLockManager | null | undefined;
   /** false when IndexedDB is unavailable; the lock is then not requested. */
   indexedDbAvailable?: boolean;
+  /**
+   * Reloads the stored data of every view. acceptWriterRole() calls it before the tab may
+   * write; it must reject when the data cannot be read. Without it a handover cannot be
+   * accepted (fail closed).
+   */
+  reloadData?: () => Promise<void>;
+  /** The cross-tab channel for commit notifications; optional. */
+  channel?: StoreChannel | null;
 }
 /**
  * Returns navigator.locks when it exists and has a request function, otherwise null.
@@ -136,6 +175,9 @@ export function createWriterCoordinator(options: WriterCoordinatorOptions): Writ
   let releaseLock: (() => void) | null = null;
   let finishStartup: (() => void) | null = null;
   let startup: Promise<StartOutcome> | null = null;
+  let queued = false;
+  let abortQueued: (() => void) | null = null;
+  let accepting: Promise<void> | null = null;
   const listeners = new Set<(role: TabRole) => void>();
   let notifiedState = `${phase}|${reason}`;
   // Tells the listeners about a change of phase or reason; repeated states are not reported.
@@ -160,6 +202,47 @@ export function createWriterCoordinator(options: WriterCoordinatorOptions): Writ
     reason = why;
     notify();
   };
+  // Places the one queued request for the lock (ADS-20.6). The tab stays read-only until the
+  // browser grants it, and then only 'offered': the user must accept before any write.
+  function queueForHandover(request: RequestFn): void {
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const finished = (): void => {
+      queued = false;
+      abortQueued = null;
+      // The request ended: an offered or held lock no longer exists.
+      if (phase === 'offered' || phase === 'writer') {
+        releaseLock = null;
+        toReadOnly('lock-request-failed');
+      }
+    };
+    const granted = (lock: GrantedLock | null): unknown => {
+      // Stopped or no longer waiting: return at once so that the lock is released.
+      if (!queued || phase !== 'read-only' || !isWriterLock(lock)) return undefined;
+      const held = new Promise<void>((resolveHeld) => {
+        releaseLock = resolveHeld;
+      });
+      phase = 'offered';
+      reason = 'lock-request-failed';
+      notify();
+      return held;
+    };
+    let pending: unknown;
+    try {
+      queued = true;
+      abortQueued = () => controller?.abort();
+      const lockOptions: WriterLockOptions =
+        controller === null
+          ? { mode: 'exclusive' }
+          : { mode: 'exclusive', signal: controller.signal };
+      pending = request(WRITER_LOCK_NAME, lockOptions, granted);
+    } catch {
+      // The tab stays read-only without a queued request; reloading it asks again.
+      queued = false;
+      abortQueued = null;
+      return;
+    }
+    Promise.resolve(pending).then(finished, finished);
+  }
   function acquire(): Promise<StartOutcome> {
     if (options.indexedDbAvailable === false) {
       toReadOnly('no-indexeddb');
@@ -189,6 +272,7 @@ export function createWriterCoordinator(options: WriterCoordinatorOptions): Writ
         }
         if (lock === null) {
           toReadOnly('lock-held-elsewhere');
+          queueForHandover(request);
           report();
           return undefined;
         }
@@ -208,8 +292,10 @@ export function createWriterCoordinator(options: WriterCoordinatorOptions): Writ
       };
       // The request has finished, so this tab no longer holds the lock.
       const ended = (): void => {
-        releaseLock = null;
-        if (phase === 'writer' || phase === 'requesting') toReadOnly('lock-request-failed');
+        if (phase === 'writer' || phase === 'requesting') {
+          releaseLock = null;
+          toReadOnly('lock-request-failed');
+        }
         report();
       };
       let pending: unknown;
@@ -237,6 +323,10 @@ export function createWriterCoordinator(options: WriterCoordinatorOptions): Writ
       if (phase === 'stopped') return;
       if (phase !== 'read-only') reason = 'lock-request-failed';
       phase = 'stopped';
+      const leaveQueue = abortQueued;
+      abortQueued = null;
+      queued = false;
+      if (leaveQueue !== null) leaveQueue();
       const release = releaseLock;
       releaseLock = null;
       if (release !== null) release();
@@ -251,6 +341,48 @@ export function createWriterCoordinator(options: WriterCoordinatorOptions): Writ
         listeners.delete(entry);
       };
     },
+    offerAvailable: () => phase === 'offered',
+    acceptWriterRole: () => {
+      if (phase !== 'offered') {
+        return Promise.reject(new Error('No offer to enable editing is open in this tab.'));
+      }
+      if (accepting !== null) return accepting;
+      const reload = options.reloadData;
+      const attempt = (async (): Promise<void> => {
+        if (typeof reload !== 'function') {
+          throw new Error('The stored data cannot be reloaded, so editing is not enabled.');
+        }
+        await reload();
+        // Declined, stopped, or lost during the reload: the tab must not become writable.
+        if (phase !== 'offered') {
+          throw new Error('The offer to enable editing ended before the data was reloaded.');
+        }
+        phase = 'writer';
+        notify();
+      })();
+      const guarded = attempt.finally(() => {
+        accepting = null;
+      });
+      accepting = guarded;
+      return guarded;
+    },
+    declineWriterRole: () => {
+      if (phase !== 'offered') return;
+      phase = 'read-only';
+      reason = 'lock-request-failed';
+      const release = releaseLock;
+      releaseLock = null;
+      if (release !== null) release();
+      notify();
+    },
+    notifyCommitted: (revision, kind) => {
+      try {
+        options.channel?.postCommit(revision, kind);
+      } catch {
+        // A failed notification never affects a committed write.
+      }
+    },
+    onRemoteCommit: (callback) => options.channel?.onCommit(callback) ?? (() => undefined),
   };
   return Object.freeze(coordinator);
 }

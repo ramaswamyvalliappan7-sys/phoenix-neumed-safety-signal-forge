@@ -114,6 +114,7 @@ export function DuplicateCandidatesPage({
   startFullScreeningRun = null,
   startScreeningRun = null,
   isScreeningRunning = null,
+  broadcastChannelAvailable = true,
 }: {
   writer: WriterStatusSource;
   reader: CandidateReader | null;
@@ -122,6 +123,8 @@ export function DuplicateCandidatesPage({
   startScreeningRun?: StartFullScreeningRun | null;
   /** True while this tab's ScreeningService runs (for example the run after an import). */
   isScreeningRunning?: (() => boolean) | null;
+  /** False when the browser has no BroadcastChannel: the page then cannot see other tabs' progress. */
+  broadcastChannelAvailable?: boolean;
 }) {
   const announce = useAnnounce();
   const writerState = useWriterState(writer);
@@ -179,6 +182,7 @@ export function DuplicateCandidatesPage({
         upToDate={upToDate}
         startFullScreeningRun={startFullScreeningRun}
         startScreeningRun={startScreeningRun}
+        broadcastChannelAvailable={broadcastChannelAvailable}
         onRunningChange={(running) => {
           if (running) ownChange.current = true;
           setRunningHere(running);
@@ -350,7 +354,7 @@ function failureReason(failure: ScreeningFailure): string {
 }
 
 /** The banner text of design 5.11 for a status; null when no banner is shown. */
-function bannerText(status: ScreeningStatus, confirmed: boolean): string | null {
+function bannerText(status: ScreeningStatus, confirmed: boolean, noChannel = false): string | null {
   const readOnly = confirmed ? '' : ` ${copy.screeningBannerReadOnlyAddendum}`;
   switch (status.state) {
     case 'not-yet-screened':
@@ -363,8 +367,10 @@ function bannerText(status: ScreeningStatus, confirmed: boolean): string | null 
             })
       }${readOnly}`;
     case 'in-progress':
-      return status.progress === 'here'
-        ? copy.screeningBannerInProgressHere
+      if (status.progress === 'here') return copy.screeningBannerInProgressHere;
+      // Without BroadcastChannel this tab cannot tell whether the other tab's run is running.
+      return noChannel
+        ? copy.screeningBannerInProgressNoChannel
         : copy.screeningBannerInProgressElsewhere;
     case 'failed':
       return `${fill(copy.screeningBannerFailed, {
@@ -389,15 +395,28 @@ function bannerText(status: ScreeningStatus, confirmed: boolean): string | null 
   }
 }
 
-function StatusDisplay({ status, confirmed }: { status: ScreeningStatus; confirmed: boolean }) {
-  const banner = bannerText(status, confirmed);
+function StatusDisplay({
+  status,
+  confirmed,
+  noChannel,
+}: {
+  status: ScreeningStatus;
+  confirmed: boolean;
+  noChannel: boolean;
+}) {
+  // A read-only tab without BroadcastChannel only knows that a run was started. It does not
+  // know that the run is still going, so the badge says that it may be running (ADS-20.15).
+  const fallback = noChannel && !confirmed && status.progress === 'possibly-elsewhere';
+  const banner = bannerText(status, confirmed, fallback);
   return (
     <div className="mb-3" data-screening-state={status.state}>
       <p className="mb-2 font-medium">
         {copy.screeningStatusLabel}{' '}
         <span className="inline-flex items-center gap-1 rounded-control border border-slate-400 bg-slate-50 px-2 py-1 font-semibold">
           <span aria-hidden="true">{BADGE_ICON[status.state]}</span>
-          <span data-screening-badge>{BADGE_TEXT[status.state]}</span>
+          <span data-screening-badge data-screening-fallback={fallback || undefined}>
+            {fallback ? copy.screeningMayBeRunningElsewhere : BADGE_TEXT[status.state]}
+          </span>
         </span>
       </p>
       {banner !== null && (
@@ -429,6 +448,7 @@ function ScreeningPanel({
   upToDate,
   startFullScreeningRun,
   startScreeningRun,
+  broadcastChannelAvailable,
   onRunningChange,
   onFinished,
 }: {
@@ -438,6 +458,8 @@ function ScreeningPanel({
   upToDate: boolean;
   startFullScreeningRun: StartFullScreeningRun | null;
   startScreeningRun: StartFullScreeningRun | null;
+  /** False when the browser has no BroadcastChannel (task 18.1 fallback text). */
+  broadcastChannelAvailable: boolean;
   onRunningChange: (running: boolean) => void;
   onFinished: () => void;
 }) {
@@ -582,7 +604,11 @@ function ScreeningPanel({
       </h2>
       <p className="mb-3">{copy.fullRunIntro}</p>
       {data !== null && status !== null && data.storedCaseCount > 0 && (
-        <StatusDisplay status={status} confirmed={confirmed} />
+        <StatusDisplay
+          status={status}
+          confirmed={confirmed}
+          noChannel={!broadcastChannelAvailable}
+        />
       )}
       {availability !== null && (
         <p id={availabilityId} className="mb-3 font-medium">

@@ -16,7 +16,7 @@
 // saved, a refusal) never reaches the ScreeningService. The ScreeningService itself also
 // runs at most once per Import_Batch in this tab and is never retried automatically. The
 // import is already committed when screening starts; a failed run never changes it.
-import type { Clock, Hasher, IdGenerator } from '../core/types.ts';
+import type { Clock, Hasher, IdGenerator, WriteKind } from '../core/types.ts';
 import {
   createRunWrite,
   openPnssfDatabase,
@@ -41,6 +41,7 @@ import {
   type AutomaticScreeningOutcome,
   type ScreeningOutcome,
   type ScreeningRunOptions,
+  type ScreeningStatusEvent,
   type ScreeningService,
   type StartScreeningWorker,
 } from './screening-service.ts';
@@ -61,6 +62,10 @@ export interface BrowserServicesDependencies {
   startWorker: StartScreeningWorker;
   /** Defaults to opening the pnssf database (schema version 1). */
   openDatabase?: () => Promise<PnssfDatabase>;
+  /** Called after a Write_Operation committed (task 18.1 tells the other tabs). */
+  onCommitted?: (revision: number, kind: WriteKind) => void;
+  /** Called with the status events of every screening run (task 18.1 tells the other tabs). */
+  onScreeningStatus?: (event: ScreeningStatusEvent) => void;
 }
 
 /** Starts the automatic Screening_Run for a committed import (design 5.11). */
@@ -130,6 +135,7 @@ export function createBrowserServices(deps: BrowserServicesDependencies): Browse
           clock: deps.clock,
           ids: deps.ids,
           tabSession,
+          ...(deps.onCommitted === undefined ? {} : { onCommitted: deps.onCommitted }),
         });
         const common = { runWrite, clock: deps.clock, ids: deps.ids, hasher: deps.hasher };
         return {
@@ -176,7 +182,7 @@ export function createBrowserServices(deps: BrowserServicesDependencies): Browse
   let pendingScreening: Promise<unknown> = Promise.resolve();
   // Runs of this tab that have started and have not yet returned; read only, never stored.
   let runningScreenings = 0;
-  const tracked = <T,>(attempt: Promise<T>): Promise<T> => {
+  const tracked = <T>(attempt: Promise<T>): Promise<T> => {
     runningScreenings += 1;
     const done = (): void => {
       runningScreenings -= 1;
@@ -185,6 +191,23 @@ export function createBrowserServices(deps: BrowserServicesDependencies): Browse
     return attempt;
   };
 
+  // Passes the status events of a run to the tab-level hook as well (task 18.1). A failing
+  // hook never affects the run or the caller's own status handler.
+  const withStatus = (options?: ScreeningRunOptions): ScreeningRunOptions => {
+    const hook = deps.onScreeningStatus;
+    if (hook === undefined) return options ?? {};
+    return {
+      ...options,
+      onStatus: (event) => {
+        try {
+          hook(event);
+        } catch {
+          // Ignored: telling other tabs is best effort.
+        }
+        options?.onStatus?.(event);
+      },
+    };
+  };
   const importService: ImportService = Object.freeze({
     importCaseFile: async (request: Parameters<ImportService['importCaseFile']>[0]) => {
       await pendingScreening;
@@ -196,7 +219,9 @@ export function createBrowserServices(deps: BrowserServicesDependencies): Browse
     if (!isScreeningEligible(outcome)) {
       throw new TypeError('screenAfterImport requires a committed import that stored cases.');
     }
-    const attempt = ready().then((s) => s.screening.screenAfterImport(outcome, options));
+    const attempt = ready().then((s) =>
+      s.screening.screenAfterImport(outcome, withStatus(options)),
+    );
     pendingScreening = attempt.catch(() => undefined);
     return tracked(attempt);
   };
@@ -204,14 +229,16 @@ export function createBrowserServices(deps: BrowserServicesDependencies): Browse
   // A full run (task 11.4) is also awaited by a new import, so that the import's one automatic
   // run is not refused as 'already running'. An earlier pending run is still awaited too.
   const startFullScreeningRun: StartFullScreeningRun = async (options) => {
-    const attempt = ready().then((s) => s.screening.startFullScreeningRun(options));
+    const attempt = ready().then((s) => s.screening.startFullScreeningRun(withStatus(options)));
     const previous = pendingScreening;
     pendingScreening = Promise.all([previous, attempt.catch(() => undefined)]);
     return tracked(attempt);
   };
 
   const startScreeningRun: StartFullScreeningRun = async (options) => {
-    const attempt = ready().then((s) => s.screening.startIncrementalScreeningRun(options));
+    const attempt = ready().then((s) =>
+      s.screening.startIncrementalScreeningRun(withStatus(options)),
+    );
     const previous = pendingScreening;
     pendingScreening = Promise.all([previous, attempt.catch(() => undefined)]);
     return tracked(attempt);

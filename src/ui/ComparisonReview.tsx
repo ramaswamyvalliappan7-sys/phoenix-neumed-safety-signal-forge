@@ -10,6 +10,7 @@ import {
 } from '../core/decisions/index.ts';
 import type { DecisionEntry, Disposition } from '../core/types.ts';
 import type { SubmitDisposition } from '../services/browser-import-service.ts';
+import { useUnsavedWork } from './unsaved-work.ts';
 import type { ComparisonData } from '../services/comparison-reader.ts';
 import {
   FICTIONAL_REVIEWER_IDENTITIES,
@@ -207,6 +208,11 @@ function DispositionFormBlock({
   const busyRef = useRef(false);
   const [result, setResult] = useState<Result | null>(null);
   const resultRef = useRef<HTMLParagraphElement>(null);
+  // Any entry in the form is unsaved work: a selected disposition (even with an empty
+  // rationale), a reviewer identity, a rationale, or an accepted redaction (task 18.1).
+  useUnsavedWork(
+    disposition !== null || identity !== '' || rationale !== '' || accepted.length > 0,
+  );
   const id = useId();
   const ids = {
     heading: `${id}-heading`,

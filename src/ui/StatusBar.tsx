@@ -69,8 +69,11 @@ export function readOnlyReasonText(reason: ReadOnlyReason | null): string {
 export function StatusBar({
   writer,
   announcement = null,
+  notice = null,
 }: {
   writer: WriterStatusSource;
+  /** One line about a screening run in another tab (task 18.1). */
+  notice?: string | null;
   /** The latest page announcement (task 11.2), read in this polite live region. */
   announcement?: Announcement | null;
 }) {
@@ -85,6 +88,7 @@ export function StatusBar({
     >
       <div className="mx-auto max-w-7xl">
         <WriterStatusText phase={phase} reason={reason} />
+        {notice !== null && notice !== '' && <p className="mt-1">{notice}</p>}
         {announcement !== null && (
           <p key={announcement.id} className="mt-1 font-medium">
             {announcement.text}

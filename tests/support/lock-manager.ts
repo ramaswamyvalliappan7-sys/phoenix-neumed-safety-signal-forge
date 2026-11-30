@@ -23,7 +23,23 @@ export interface SimulatedLockManager extends WriterLockManager {
 }
 export function createSimulatedLockManager(): SimulatedLockManager {
   const held = new Map<string, (error: Error) => void>();
+  const waiting = new Map<string, Array<() => void>>();
   const requests: RecordedRequest[] = [];
+  // Runs the holder of the lock; when it ends, the next queued request is granted.
+  async function hold(name: string, callback: (lock: GrantedLock | null) => unknown) {
+    let end: (error: Error) => void = () => undefined;
+    const ended = new Promise<never>((_resolve, reject) => {
+      end = reject;
+    });
+    held.set(name, end);
+    try {
+      const lock: GrantedLock = { name, mode: 'exclusive' };
+      return await Promise.race([Promise.resolve(callback(lock)), ended]);
+    } finally {
+      held.delete(name);
+      waiting.get(name)?.shift()?.();
+    }
+  }
   return {
     requests,
     isHeld: (name) => held.has(name),
@@ -32,22 +48,30 @@ export function createSimulatedLockManager(): SimulatedLockManager {
     },
     async request(name, options, callback) {
       requests.push({ name, options: { ...options } });
-      if (options.mode !== 'exclusive' || options.ifAvailable !== true) {
-        throw new Error('This simulation supports only exclusive "if available" requests.');
+      if (options.mode !== 'exclusive') {
+        throw new Error('This simulation supports only exclusive requests.');
       }
       await Promise.resolve();
-      if (held.has(name)) return callback(null);
-      let end: (error: Error) => void = () => undefined;
-      const ended = new Promise<never>((_resolve, reject) => {
-        end = reject;
+      if (!held.has(name)) return hold(name, callback);
+      if (options.ifAvailable === true) return callback(null);
+      // Queued request (task 18.1): granted in order when the holder ends, or removed when
+      // its abort signal fires (the browser then rejects it with an AbortError).
+      return new Promise<unknown>((resolve, reject) => {
+        const queue = waiting.get(name) ?? [];
+        waiting.set(name, queue);
+        const turn = (): void => {
+          options.signal?.removeEventListener('abort', onAbort);
+          hold(name, callback).then(resolve, reject);
+        };
+        const onAbort = (): void => {
+          const at = queue.indexOf(turn);
+          if (at >= 0) queue.splice(at, 1);
+          reject(new DOMException('The lock request was aborted.', 'AbortError'));
+        };
+        if (options.signal?.aborted === true) return onAbort();
+        queue.push(turn);
+        options.signal?.addEventListener('abort', onAbort, { once: true });
       });
-      held.set(name, end);
-      try {
-        const lock: GrantedLock = { name, mode: 'exclusive' };
-        return await Promise.race([Promise.resolve(callback(lock)), ended]);
-      } finally {
-        held.delete(name);
-      }
     },
   };
 }

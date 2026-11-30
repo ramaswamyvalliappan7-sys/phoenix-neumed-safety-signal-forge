@@ -125,6 +125,26 @@ export const copy = {
   readOnlyStatus: 'Read-only in this tab',
   readOnlyExplanation:
     'Editing is unavailable in this tab because exclusive access could not be confirmed.',
+  // Handover offer and changes made in another tab (design 8.1; ADS-20.3, ADS-20.6; task 18.1).
+  handoverLabel: 'Editing offer',
+  handoverOfferText: 'Editing is now available in this tab. Reload data and enable editing?',
+  handoverAccept: 'Reload data and enable editing',
+  handoverDecline: 'Not now',
+  handoverReloading: 'Reloading data',
+  handoverUnsavedWarning:
+    'Entries you made in this tab (for example a selected disposition, a reviewer identity, or text) have not been saved and will be removed when the data is reloaded. Press the button again to continue, or press "Not now".',
+  handoverReloadFailed:
+    'The stored data could not be reloaded, so editing was not enabled. This tab stays read-only. You can try again.',
+  handoverAccepted: 'Data reloaded. Editing is now enabled in this tab.',
+  handoverDeclined:
+    'Editing was not enabled. This tab stays read-only. Reload this tab to ask for editing again.',
+  remoteChangeLabel: 'Data changed in another tab',
+  remoteChangeReloaded: 'The stored data was changed in another tab. The views were reloaded.',
+  remoteChangeKept:
+    'The stored data was changed in another tab. Entries you made in this tab have not been saved and were kept. Reloading the data removes them.',
+  remoteChangeReload: 'Reload data',
+  screeningElsewhere:
+    'Screening is running in another tab: compared {evaluated} of {expected} pairs.',
   // Duplicate screening runs (design 5.8, 5.10, 5.11; ADS-2.7, ADS-2.8, ADS-2.10; task 9.2).
   // {placeholders} are filled with whole numbers only, never with stored values.
   startFullScreeningRun: 'Run full screening',
@@ -474,6 +494,10 @@ export const copy = {
     '{count} records have not been screened. The candidate list does not include pairs involving them.',
   screeningBannerInProgressHere:
     'Screening is in progress in this tab. Earlier results stay visible and are labelled with their own run.',
+  // Read-only tab without BroadcastChannel (design 5.11): the badge and banner say so (task 18.1).
+  screeningMayBeRunningElsewhere: 'Screening may be running in another tab',
+  screeningBannerInProgressNoChannel:
+    'This tab cannot tell whether that run is still going or was interrupted. Earlier results stay visible and are labelled with their own run.',
   screeningBannerInProgressElsewhere:
     'Screening may be running in another tab. This tab cannot tell whether that run is still going or was interrupted. Earlier results stay visible and are labelled with their own run.',
   screeningBannerFailed:

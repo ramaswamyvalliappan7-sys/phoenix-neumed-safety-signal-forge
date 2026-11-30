@@ -3,6 +3,7 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
@@ -28,13 +29,16 @@ import { BatchesPage } from './BatchesPage.tsx';
 import { CaseDetailPage, CaseListPage } from './CasesPage.tsx';
 import { ComparisonPage } from './ComparisonPage.tsx';
 import { copy } from './copy.ts';
+import { parseDataRefreshSnapshot, type DataRefresh } from './data-refresh.ts';
 import { DecisionHistoryPage } from './DecisionHistoryPage.tsx';
 import { DuplicateCandidatesPage } from './DuplicateCandidatesPage.tsx';
 import { PageErrorBoundary } from './ErrorBoundary.tsx';
+import { HandoverOffer, type HandoverSource } from './HandoverOffer.tsx';
 import { ImportPage } from './ImportPage.tsx';
 import { NotFoundPage, OverviewPage } from './pages.tsx';
 import { SettingsPage } from './SettingsPage.tsx';
 import { StatusBar, type WriterStatusSource } from './StatusBar.tsx';
+import { hasUnsavedWork } from './unsaved-work.ts';
 import { ValidationPage } from './ValidationPage.tsx';
 
 // Application shell (design 12.3, 12.6; INT-8.1 to INT-8.3, INT-9.5; ADS-20.5; task 11.1):
@@ -79,8 +83,17 @@ export function App({
   commentReader = null,
   submitComment = null,
   settingsReader = null,
+  handover = null,
+  dataRefresh = null,
+  broadcastChannelAvailable = true,
 }: {
   writer: WriterStatusSource;
+  /** False when the browser has no BroadcastChannel (task 18.1 fallback text). */
+  broadcastChannelAvailable?: boolean;
+  /** The queued-lock handover controls of this tab's WriterCoordinator (task 18.1). */
+  handover?: HandoverSource | null;
+  /** Reloads the views after a change in another tab (task 18.1). */
+  dataRefresh?: DataRefresh | null;
   /** The accepted ImportService of this tab (task 11.2); without it, import is unavailable. */
   importService?: ImportService | null;
   /** Starts the automatic Screening_Run after a committed import (design 5.11). */
@@ -115,7 +128,7 @@ export function App({
   settingsReader?: SettingsReader | null;
 }) {
   return (
-    <AppShell writer={writer}>
+    <AppShell writer={writer} handover={handover} dataRefresh={dataRefresh}>
       <Routes>
         <Route path="/" element={<OverviewPage />} />
         <Route
@@ -160,6 +173,7 @@ export function App({
               startFullScreeningRun={startFullScreeningRun}
               startScreeningRun={startScreeningRun}
               isScreeningRunning={isScreeningRunning}
+              broadcastChannelAvailable={broadcastChannelAvailable}
             />
           }
         />
@@ -185,11 +199,17 @@ export function App({
 }
 
 /** The persistent chrome around any page content. */
+const NO_SUBSCRIPTION = (): (() => void) => () => undefined;
+const NO_SNAPSHOT = (): string => '0|0|0|';
 export function AppShell({
   writer,
+  handover = null,
+  dataRefresh = null,
   children,
 }: {
   writer: WriterStatusSource;
+  handover?: HandoverSource | null;
+  dataRefresh?: DataRefresh | null;
   children: ReactNode;
 }) {
   const location = useLocation();
@@ -216,6 +236,25 @@ export function AppShell({
     [pathname],
   );
   const announcement = announced !== null && announced.at === pathname ? announced.item : null;
+  // A change made in another tab (task 18.1): the views are reloaded at once, unless a text
+  // area holds text that has not been saved. That text is kept, and the user chooses when to
+  // reload (ADS-20.10).
+  const refresh = parseDataRefreshSnapshot(
+    useSyncExternalStore(
+      dataRefresh?.subscribe ?? NO_SUBSCRIPTION,
+      dataRefresh?.snapshot ?? NO_SNAPSHOT,
+    ),
+  );
+  useEffect(() => {
+    if (dataRefresh === null || !refresh.pending) return;
+    if (hasUnsavedWork()) {
+      dataRefresh.holdBack(true);
+      return;
+    }
+    dataRefresh.apply();
+    // Announced after the effect, so that no state is set while the effect runs.
+    queueMicrotask(() => announce(copy.remoteChangeReloaded));
+  }, [dataRefresh, refresh.pending, announce]);
 
   // Focus management (design 12.3): opening moves focus into the drawer; closing returns it
   // to the menu button (Escape, close button) or to the main content (after navigation).
@@ -315,7 +354,28 @@ export function AppShell({
             </button>
           </div>
         </div>
-        <StatusBar writer={writer} announcement={announcement} />
+        <StatusBar writer={writer} announcement={announcement} notice={refresh.screening} />
+        {handover !== null && <HandoverOffer handover={handover} announce={announce} />}
+        {dataRefresh !== null && refresh.pending && refresh.kept && (
+          <section
+            aria-label={copy.remoteChangeLabel}
+            className="border-b border-warning-text/30 bg-warning-bg px-4 py-3 text-sm text-warning-text"
+          >
+            <div className="mx-auto max-w-7xl">
+              <p role="alert">{copy.remoteChangeKept}</p>
+              <button
+                type="button"
+                className="mt-2 min-h-11 min-w-11 rounded-control border border-warning-text px-4 py-2 font-medium"
+                onClick={() => {
+                  dataRefresh.apply();
+                  announce(copy.remoteChangeReloaded);
+                }}
+              >
+                {copy.remoteChangeReload}
+              </button>
+            </div>
+          </section>
+        )}
       </header>
 
       <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col px-4 lg:flex-row lg:gap-8">
@@ -367,7 +427,9 @@ export function AppShell({
         >
           {/* A new boundary per route, so that another page can be opened after a failure. */}
           <AnnouncerProvider value={announce}>
-            <PageErrorBoundary key={location.pathname}>{children}</PageErrorBoundary>
+            <PageErrorBoundary key={`${location.pathname}|${refresh.version}`}>
+              {children}
+            </PageErrorBoundary>
           </AnnouncerProvider>
         </main>
       </div>

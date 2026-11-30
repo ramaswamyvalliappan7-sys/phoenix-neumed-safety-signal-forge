@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useUnsavedWork } from './unsaved-work.ts';
 import { COMMENT_FORM_FIELDS, type CommentFormField } from '../core/comments/index.ts';
 import { REDACTED_PLACEHOLDER } from '../core/privacy/screen.ts';
 import type { ReviewerComment } from '../core/types.ts';
@@ -337,6 +338,8 @@ function CommentFormView({
   const busyRef = useRef(false);
   const [result, setResult] = useState<Result | null>(null);
   const resultRef = useRef<HTMLDivElement>(null);
+  // Any entry in a comment field, or an accepted redaction, is unsaved work (task 18.1).
+  useUnsavedWork(Object.values(values).some((value) => value !== '') || accepted.length > 0);
   const id = useId();
   const ids = {
     heading: `${id}-heading`,
