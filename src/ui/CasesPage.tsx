@@ -25,7 +25,9 @@ import type { SubmitComment } from '../services/browser-import-service.ts';
 import type { CommentReader } from '../services/comment-reader.ts';
 import { useAnnounce } from './announcer.ts';
 import { HumanCommentsSection } from './CaseComments.tsx';
+import type { ExportService } from '../services/export-service.ts';
 import { copy } from './copy.ts';
+import { ExportPanel } from './ExportPanel.tsx';
 import { RuleOutputLabel, SeverityLabel } from './labels.tsx';
 import type { WriterStatusSource } from './StatusBar.tsx';
 
@@ -116,7 +118,14 @@ function ProblemMessage({ text }: { text: string }) {
 // Case list
 // ---------------------------------------------------------------------------------------
 
-export function CaseListPage({ reader }: { reader: CaseReader | null }) {
+export function CaseListPage({
+  reader,
+  exporter,
+}: {
+  reader: CaseReader | null;
+  /** CSV export of human comments (task 20.1); the panel is shown only when given. */
+  exporter?: ExportService | null | undefined;
+}) {
   return (
     <>
       <h1 className="mb-4 text-2xl font-semibold">{copy.navCases}</h1>
@@ -126,6 +135,7 @@ export function CaseListPage({ reader }: { reader: CaseReader | null }) {
       ) : (
         <CaseListLoader reader={reader} />
       )}
+      {exporter !== undefined && <ExportPanel exporter={exporter} type="reviewer-comments" />}
     </>
   );
 }

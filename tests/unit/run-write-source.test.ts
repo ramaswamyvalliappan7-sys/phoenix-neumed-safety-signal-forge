@@ -25,15 +25,31 @@ function functionBody(source: string, start: string, next: string): string {
   return source.slice(from, to);
 }
 describe('runWrite source (task 8.2)', () => {
-  it('opens IndexedDB transactions in exactly one place in src/: run-write.ts', () => {
+  it('opens IndexedDB transactions only in run-write.ts and the read-only export snapshot', () => {
     const openers = tsFiles(path.join(root, 'src'))
       .map(
         (file) =>
           [path.relative(root, file).replaceAll('\\', '/'), readFileSync(file, 'utf8')] as const,
       )
       .map(([file, text]) => [file, (text.match(/\.transaction\(/g) ?? []).length] as const)
-      .filter(([, n]) => n > 0);
-    expect(openers).toEqual([['src/storage/run-write.ts', 1]]);
+      .filter(([, n]) => n > 0)
+      // Sorted by normalized relative path, so the comparison does not depend on directory order.
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    // Exactly these two files may open a transaction (task 20.1 added the read-only snapshot).
+    expect(openers).toEqual([
+      ['src/services/export-snapshot.ts', 1],
+      ['src/storage/run-write.ts', 1],
+    ]);
+  });
+  // A source check only. The runtime proof that the snapshot transaction is read-only is
+  // tests/integration/export-snapshot-readonly.test.ts.
+  it('the export snapshot names only the readonly mode and no write or writer-lock code', () => {
+    const source = readFileSync(path.join(root, 'src/services/export-snapshot.ts'), 'utf8');
+    // Comments may explain what the code does not do, so only the code itself is checked.
+    const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    expect(code).toContain("'readonly'");
+    expect(code).not.toMatch(/readwrite|runWrite|createRunWrite|locks/);
+    expect(code).not.toMatch(/\.(put|add|delete|clear)\(/);
   });
   it('T2 contains no clock, hashing, timer, network, worker, or extra microtask work', () => {
     const t2 = functionBody(runWriteSource, 'async function runT2(', 'async function runT3(');

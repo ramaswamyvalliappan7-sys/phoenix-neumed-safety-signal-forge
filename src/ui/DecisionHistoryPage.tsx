@@ -9,7 +9,9 @@ import type {
 import { caseDetailPath } from './CasesPage.tsx';
 import { comparisonPath } from './ComparisonPage.tsx';
 import { ENTRY_ROW, HistoryEntry } from './ComparisonReview.tsx';
+import type { ExportService } from '../services/export-service.ts';
 import { copy } from './copy.ts';
+import { ExportPanel } from './ExportPanel.tsx';
 
 // Decision history page (task 11.6; design 7, 12.4, 12.6; ADS-11.1, ADS-11.5, ADS-11.6,
 // ADS-11.8, ADS-11.9, ADS-15.23).
@@ -67,7 +69,14 @@ function Statement() {
   );
 }
 
-export function DecisionHistoryPage({ reader }: { reader: DecisionHistoryReader | null }) {
+export function DecisionHistoryPage({
+  reader,
+  exporter,
+}: {
+  reader: DecisionHistoryReader | null;
+  /** CSV export of the decision history (task 20.1); the panel is shown only when given. */
+  exporter?: ExportService | null | undefined;
+}) {
   return (
     <>
       <h1 className="mb-4 text-2xl font-semibold">{copy.navDecisionHistory}</h1>
@@ -78,6 +87,7 @@ export function DecisionHistoryPage({ reader }: { reader: DecisionHistoryReader 
       ) : (
         <DecisionHistoryLoader reader={reader} />
       )}
+      {exporter !== undefined && <ExportPanel exporter={exporter} type="decision-history" />}
     </>
   );
 }

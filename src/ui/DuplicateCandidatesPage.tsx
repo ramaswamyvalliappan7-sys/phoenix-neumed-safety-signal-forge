@@ -41,7 +41,9 @@ import { formatCount, recordLimitText } from '../services/screening-service.ts';
 import { useAnnounce } from './announcer.ts';
 import { SourceValueText, caseDetailPath } from './CasesPage.tsx';
 import { comparisonPath } from './ComparisonPage.tsx';
+import type { ExportService } from '../services/export-service.ts';
 import { copy } from './copy.ts';
+import { ExportPanel } from './ExportPanel.tsx';
 import { RuleOutputLabel } from './labels.tsx';
 import {
   isConfirmedWriter,
@@ -115,6 +117,7 @@ export function DuplicateCandidatesPage({
   startScreeningRun = null,
   isScreeningRunning = null,
   broadcastChannelAvailable = true,
+  exporter,
 }: {
   writer: WriterStatusSource;
   reader: CandidateReader | null;
@@ -125,6 +128,8 @@ export function DuplicateCandidatesPage({
   isScreeningRunning?: (() => boolean) | null;
   /** False when the browser has no BroadcastChannel: the page then cannot see other tabs' progress. */
   broadcastChannelAvailable?: boolean;
+  /** CSV export of the candidate list (task 20.1); the panel is shown only when given. */
+  exporter?: ExportService | null | undefined;
 }) {
   const announce = useAnnounce();
   const writerState = useWriterState(writer);
@@ -196,6 +201,7 @@ export function DuplicateCandidatesPage({
       ) : (
         <CandidateListView state={loaded} />
       )}
+      {exporter !== undefined && <ExportPanel exporter={exporter} type="candidate-list" />}
     </>
   );
 }

@@ -19,10 +19,12 @@ import { createCaseReader } from './services/case-reader.ts';
 import { createCommentReader } from './services/comment-reader.ts';
 import { createComparisonReader } from './services/comparison-reader.ts';
 import { createDecisionHistoryReader } from './services/decision-history-reader.ts';
+import { createExportService } from './services/export-service.ts';
 import { createSettingsReader } from './services/settings-reader.ts';
 import { createValidationRunReader } from './services/validation-run-reader.ts';
 import {
   createBrowserClock,
+  createBrowserDownload,
   createBrowserHasher,
   createBrowserIdGenerator,
   createBrowserScreeningWorker,
@@ -241,6 +243,15 @@ const settingsReader = createSettingsReader({
   openDatabase: openLocalStore,
   hasher: createReaderHasher(),
 });
+// CSV exports (task 20.1). The service only reads the Local_Store, in one read-only transaction, so it
+// needs no writer access and is also available in a Read_Only_Tab and offline. The file is delivered
+// as a browser download of an in-memory Blob; nothing is uploaded.
+const exportService = createExportService({
+  openDatabase: openLocalStore,
+  clock: createBrowserClock(),
+  hasher: createReaderHasher(),
+  download: createBrowserDownload(),
+});
 // Notices of operations that were not saved (task 18.2). Read only while this tab is the
 // confirmed Writer_Tab; acknowledging changes only the operation marker.
 const interruptedOperations = createInterruptedOperationsStore({
@@ -281,6 +292,7 @@ createRoot(rootElement).render(
         commentReader={commentReader}
         submitComment={services?.submitComment ?? null}
         settingsReader={settingsReader}
+        exporter={exportService}
       />
     </HashRouter>
   </StrictMode>,

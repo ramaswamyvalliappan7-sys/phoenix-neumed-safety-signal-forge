@@ -21,9 +21,11 @@ import type {
   ValidationRefusalReason,
   ValidationRequest,
 } from '../services/validation-service.ts';
+import type { ExportService } from '../services/export-service.ts';
 import type { ValidationOverview, ValidationRunReader } from '../services/validation-run-reader.ts';
 import { useAnnounce } from './announcer.ts';
 import { copy } from './copy.ts';
+import { ExportPanel } from './ExportPanel.tsx';
 import { todayUtcDate } from './ImportPage.tsx';
 import { RuleOutputLabel, SeverityLabel } from './labels.tsx';
 import {
@@ -109,6 +111,8 @@ export interface ValidationPageProps {
   configFile?: unknown;
   /** Today's UTC date for the Reference_Date offered in the form (design 4, S18). */
   todayUtc?: () => IsoDate;
+  /** CSV export of the validation report (task 20.1); the panel is shown only when given (null: unavailable). */
+  exporter?: ExportService | null | undefined;
 }
 
 export function ValidationPage({
@@ -117,6 +121,7 @@ export function ValidationPage({
   reader,
   configFile = DEFAULT_VALIDATION_CONFIG_FILE,
   todayUtc = todayUtcDate,
+  exporter,
 }: ValidationPageProps) {
   const announce = useAnnounce();
   const writerState = useWriterState(writer);
@@ -296,6 +301,7 @@ export function ValidationPage({
       )}
 
       <StoredRuns reader={reader} overview={overview} />
+      {exporter !== undefined && <ExportPanel exporter={exporter} type="validation-report" />}
       <RuleCatalogue config={config} />
     </>
   );

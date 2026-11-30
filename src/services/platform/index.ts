@@ -8,3 +8,4 @@ export { createBrowserScreeningWorker } from './browser-screening-worker.ts';
 export * from './capabilities.ts';
 export * from './storage-persistence.ts';
 export * from './write-crypto.ts';
+export { createBrowserDownload, OBJECT_URL_REVOKE_DELAY_MS } from './browser-download.ts';

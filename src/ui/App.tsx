@@ -22,6 +22,7 @@ import type { CommentReader } from '../services/comment-reader.ts';
 import type { ComparisonReader } from '../services/comparison-reader.ts';
 import type { DecisionHistoryReader } from '../services/decision-history-reader.ts';
 import type { ImportService } from '../services/import-service.ts';
+import type { ExportService } from '../services/export-service.ts';
 import type { SettingsReader } from '../services/settings-reader.ts';
 import type { CapabilityReport } from '../services/platform/capabilities.ts';
 import type { PersistenceMonitor } from '../services/platform/storage-persistence.ts';
@@ -88,6 +89,7 @@ export function App({
   commentReader = null,
   submitComment = null,
   settingsReader = null,
+  exporter,
   handover = null,
   dataRefresh = null,
   broadcastChannelAvailable = true,
@@ -140,6 +142,8 @@ export function App({
   submitComment?: SubmitComment | null;
   /** Read-only access to the configuration shown on the Settings page (task 13.4). */
   settingsReader?: SettingsReader | null;
+  /** The ExportService of this tab (task 20.1); null shows the export controls as unavailable, undefined shows none. */
+  exporter?: ExportService | null;
 }) {
   // Design 8.4: without IndexedDB no Core_Operation exists and only documentation pages show.
   const documentationOnly = capabilities?.missing.includes('indexeddb') === true;
@@ -168,7 +172,7 @@ export function App({
               />
             }
           />
-          <Route path="/cases" element={<CaseListPage reader={caseReader} />} />
+          <Route path="/cases" element={<CaseListPage reader={caseReader} exporter={exporter} />} />
           <Route
             path="/cases/:recordId"
             element={
@@ -188,6 +192,7 @@ export function App({
                 writer={writer}
                 validateAllCases={validateAllCases}
                 reader={validationRunReader}
+                exporter={exporter}
               />
             }
           />
@@ -201,6 +206,7 @@ export function App({
                 startScreeningRun={startScreeningRun}
                 isScreeningRunning={isScreeningRunning}
                 broadcastChannelAvailable={broadcastChannelAvailable}
+                exporter={exporter}
               />
             }
           />
@@ -216,7 +222,7 @@ export function App({
           />
           <Route
             path="/decision-history"
-            element={<DecisionHistoryPage reader={decisionHistoryReader} />}
+            element={<DecisionHistoryPage reader={decisionHistoryReader} exporter={exporter} />}
           />
           <Route
             path="/settings"

@@ -1139,4 +1139,53 @@ export const copy = {
   documentationOnlyBody:
     'Local browser storage (IndexedDB) is not available, so this page cannot be used. Only the overview and settings pages remain available as documentation.',
   persistenceAdvice: 'Keep a copy of any data you need.',
+  // CSV exports (task 20.1; design 9.1, 10, 12.4; ADS-18.4 to ADS-18.13).
+  exportHeading: 'Export as CSV',
+  exportStatementHeading: 'Before you export',
+  exportStatementMandatory:
+    'This file contains synthetic demonstration data only. It is not encrypted. It is not a regulatory-compliant audit trail. It must not be used to store real patient information.',
+  exportStatementScreening:
+    'Text values are checked with demonstration patterns before the file is created. The check misses some personal information and flags some harmless text. It does not guarantee privacy or anonymity.',
+  exportStatementViewingOnly:
+    'The CSV file is for viewing in a spreadsheet program. It cannot be restored into this application. Your browser decides where the file is saved.',
+  exportStatementScores:
+    'Scores in the file are heuristic numbers from unvalidated demonstration rules. A score is not a probability.',
+  exportAvailability:
+    'An export only reads stored data. It works offline and in a read-only tab, and nothing is sent anywhere.',
+  exportScopeValidation:
+    'The file lists the findings of the latest validation run. It contains no narrative text and no source values.',
+  exportScopeCandidates:
+    'The file lists the whole current candidate list, not only the rows that match the filters shown on this page. Its columns are rule output.',
+  exportScopeDecisions:
+    'The file lists every decision entry with the score, band, and settings stored when it was recorded.',
+  exportScopeComments:
+    'Human comments are exported only when you tick the box below. They are human comments, not final medical assessments, and no other export includes them.',
+  exportButtonValidation: 'Export validation report as CSV',
+  exportButtonCandidates: 'Export candidate list as CSV',
+  exportButtonDecisions: 'Export decision history as CSV',
+  exportButtonComments: 'Export human comments as CSV',
+  exportIncludeComments: 'Include human comments',
+  exportCommentsNeeded: 'Tick "Include human comments" to enable this export.',
+  exportUnavailable: 'Export is not available because the stored data cannot be opened.',
+  exportBusy: 'Preparing the export.',
+  exportProblemHeading: 'Export problem',
+  exportStarted:
+    'Export started: the browser was asked to download {fileName} with {count} data rows. The browser decides whether and where the file is saved, so this application cannot confirm that it was saved.',
+  exportRedactedNote:
+    '{count} text values were replaced with [REDACTED] in the file. Stored data is unchanged.',
+  exportRefusedPrivacy:
+    'Export refused, no file created. The text in field "{field}"{row} matched the {category} pattern. Stored data is unchanged.',
+  exportRefusedIdentifier:
+    'Export refused, no file created. The identifier in field "{field}"{row} does not have the expected format. Stored data is unchanged.',
+  exportRefusedNumeric:
+    'Export refused, no file created. A number in column "{column}" for item {rowId} is not valid. Stored data is unchanged.',
+  exportRefusedComments:
+    'No file created. Human comments are exported only when "Include human comments" is ticked.',
+  exportFailedRead: 'Export failed, no file created. The stored data could not be read.',
+  exportFailedProjection:
+    'Export failed, no file created. The export rows could not be assembled from the stored records.',
+  exportFailedProvenance:
+    'Export failed, no file created. A stored setting that the export needs is missing.',
+  exportFailedDownload: 'The browser could not start the download. This application saved nothing.',
+  exportFailedUnexpected: 'Export failed, no file created.',
 } as const;
