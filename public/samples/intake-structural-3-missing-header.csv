@@ -1,0 +1,2 @@
+case_reference,receipt_date,report_type,seriousness,patient_age,patient_age_unit,patient_sex,patient_weight_kg,reporter_qualification,reporter_country,suspect_1_name,suspect_1_dose,suspect_1_dose_unit,suspect_1_route,suspect_1_start_date,suspect_1_stop_date,event_1_term,event_1_onset_date,concomitant_1_name,lab_1_test,lab_1_result,lab_1_unit,lab_1_date,outcome
+SRJ-0001,2026-03-12,spontaneous,non-serious,36,years,female,64,physician,XA,Zentravir,20,mg,oral,2026-03-01,2026-03-08,Rash generalised,2026-03-03,Corvamib,ALT,40,U/L,2026-03-05,recovered

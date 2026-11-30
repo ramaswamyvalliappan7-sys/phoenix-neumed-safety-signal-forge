@@ -1,10 +1,93 @@
-# Duplicate_Sample_Set: synthetic sample Case_Files
+# Synthetic sample Case_Files (Sample_Dataset)
 
 > **All content is invented.** Every case, person, product, reporter, and narrative in these files is invented. No real patient, person, organisation, hospital, reporter, or product-use record is used. Product names such as Tralimode, Zentravir, or Kworvaphen are made up. Reporter countries use the invented codes XA, XB, XC, XD, and ZZ.
 
 > **Demonstration only.** Phoenix Neumed Safety Signal Forge is a demonstration prototype. Its potential duplicate screening is not a clinically validated or regulatory-approved duplicate detection system and must not be used for unsupervised medical decisions. Every result described below is **expected rule behaviour** of configurable, unvalidated demonstration rules. It is not a correct duplicate classification, and no pair below is a medically confirmed duplicate. Deciding whether two records describe the same case is always a human medical review decision.
 
-## Files and import order
+## Sample_Dataset overview
+
+The Sample_Dataset has two parts. Both are invented.
+
+| Part                       | Files                                                                                                                        | Stored cases | Purpose                                                                                                |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------ |
+| Duplicate_Sample_Set       | `duplicate-sample-set-1-first-import.csv`, `duplicate-sample-set-2-second-import.csv`                                        | 18           | Duplicate screening examples (sections below). Also: repeated Case_Reference, partial dates, unknowns. |
+| Intake sample files (16.1) | `intake-sample-1-validation-categories.csv`, `intake-sample-2-privacy-examples.csv`, and six `intake-structural-*.csv` files | 5            | Every validation rule category, privacy-screening examples, and one example per Structural_Rejection.  |
+
+Together the files give 23 stored invented cases (18 + 3 + 2). The privacy file has three rows, one of which is rejected and never stored. The files of the intake part are independent of each other and of the Duplicate_Sample_Set; import them in any order. Cases that are imported stay in the local store, so importing several files in one browser profile adds their cases together. The Import page's sample links list only the two Duplicate_Sample_Set files and this README; the intake files are in the same folder (`samples/`) and are chosen with the file picker after you download them from the repository.
+
+## Intake sample files
+
+Import each file with the Import page: choose the file, keep or enter the **Reference_Date: 2026-11-02**, and select Import. All values are invented. Expected results are rule output of configurable demonstration rules, not clinical statements. The expected results below were measured with the real importer, privacy screener, and validator, and are checked by `tests/integration/intake-sample-files.test.ts`.
+
+### Expected import results
+
+| File                                        | Rows read | Cases stored | Rejected | Errors | Warnings | Information |
+| ------------------------------------------- | --------- | ------------ | -------- | ------ | -------- | ----------- |
+| `intake-sample-1-validation-categories.csv` | 3         | 3            | 0        | 11     | 10       | 11          |
+| `intake-sample-2-privacy-examples.csv`      | 3         | 2            | 1        | 1      | 1        | 0           |
+
+### Validation examples: `intake-sample-1-validation-categories.csv`
+
+Purpose: every category of validation rule in the Severity_Configuration appears in at least one stored case. Each case below also has a purpose of its own.
+
+| Case     | Purpose                               | Expected Findings (rule id: field)                                                                                                                                                                                                                                                                                                                |
+| -------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| VAL-0001 | Date format and date sequence         | Error: `DATE-FORMAT` (lab_1_date, 2026-02-30 is not a real date). Warning: `NORMALIZATION-FAILED` (lab_1_date); `DATE-SEQ-AFTER-REFERENCE` for the start, stop, and onset dates (all after 2026-11-02); `DATE-SEQ-STOP-BEFORE-START`; `DATE-SEQ-ONSET-BEFORE-START`; `BLANK-OUTCOME`. Information: `DATE-SEQ-RECEIPT-BEFORE-ONSET`.               |
+| VAL-0002 | Controlled values                     | Seven Errors, one for each coded field outside its demonstration list: `CV-REPORT-TYPE`, `CV-SERIOUSNESS`, `CV-PATIENT-AGE-UNIT`, `CV-PATIENT-SEX`, `CV-REPORTER-QUALIFICATION`, `CV-REPORTER-COUNTRY`, `CV-OUTCOME`.                                                                                                                             |
+| VAL-0003 | Blank values, unknowns, partial dates | Error: `MIP-PATIENT-AGE`, `MIP-PATIENT-SEX`, `MIP-REPORTER-COUNTRY`. Warning: `BLANK-DOSE`, `BLANK-ONSET`, `BLANK-NARRATIVE`. Information: `UNKNOWN-STATED` for receipt date, reporter qualification, and outcome; `DATE-PARTIAL` for start date `2026-03` and stop date `2026`; `BLANK-CONCOMITANT`; `BLANK-LAB` for the four laboratory fields. |
+
+Rule categories and where each is triggered (all 28 configured rules are triggered by the shipped files, as measured):
+
+| Category                                     | Rules                                                                                                                    | Triggered by                                  |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------- |
+| Minimum_Information_Profile                  | `MIP-PATIENT-AGE`, `MIP-PATIENT-SEX`, `MIP-REPORTER-QUALIFICATION`, `MIP-REPORTER-COUNTRY`                               | VAL-0003 (three of four); DSS-0008 (all four) |
+| Blank optional field                         | `BLANK-DOSE`, `BLANK-ONSET`, `BLANK-OUTCOME`, `BLANK-NARRATIVE`, `BLANK-CONCOMITANT`, `BLANK-LAB`                        | VAL-0001 and VAL-0003                         |
+| Explicit_Unknown_Value                       | `UNKNOWN-STATED`                                                                                                         | VAL-0003; DSS-0010                            |
+| Partial date                                 | `DATE-PARTIAL`                                                                                                           | VAL-0003; DSS-0102                            |
+| Date format                                  | `DATE-FORMAT`                                                                                                            | VAL-0001                                      |
+| Date sequence                                | `DATE-SEQ-ONSET-BEFORE-START`, `DATE-SEQ-STOP-BEFORE-START`, `DATE-SEQ-AFTER-REFERENCE`, `DATE-SEQ-RECEIPT-BEFORE-ONSET` | VAL-0001                                      |
+| Controlled value                             | the seven `CV-*` rules                                                                                                   | VAL-0002                                      |
+| Repeated Case_Reference (recorded at import) | `IMPORT-DUP-REFERENCE`                                                                                                   | DSS-0001 (twice) and DSS-0011 (twice)         |
+| Privacy redaction (recorded at import)       | `PRIVACY-WEAK-REDACTED`                                                                                                  | PRV-0002                                      |
+| Normalization failure (recorded at import)   | `NORMALIZATION-FAILED`                                                                                                   | VAL-0001                                      |
+
+The two import diagnostics `PRIVACY-STRONG-REJECTED` and `ROW-UNPARSEABLE` are not configurable rules and are not part of the Severity_Configuration.
+
+### Privacy examples: `intake-sample-2-privacy-examples.csv`
+
+Every pattern is obviously fictional (the address uses the reserved `.invalid` domain). Screening is heuristic and does not guarantee privacy; these three rows only show the documented behaviour.
+
+| Row | Case     | Role                      | Expected outcome                                                                                                                                                                                                                                 |
+| --- | -------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 2   | PRV-0001 | Benign control            | Accepted and stored unchanged. Ordinary numbers, a dose, an ISO date, and a product code cause no privacy Finding and no Finding of any kind.                                                                                                    |
+| 3   | PRV-0002 | Weak_Indicator            | Accepted and stored. The narrative holds an invented capitalised word pair that looks like a personal name (category `personal-name-like`). It is replaced by `[REDACTED]`, with one Warning `PRIVACY-WEAK-REDACTED` on field `narrative`.       |
+| 4   | PRV-0003 | Strong_Identifier_Pattern | Rejected. The narrative holds an invented text shaped like an email address (category `email-like`). The whole row is rejected, nothing of it is stored, and one Error `PRIVACY-STRONG-REJECTED` on field `narrative` names the row number only. |
+
+### Structural_Rejection examples
+
+A Structural_Rejection rejects the whole file. The Import_Report shows the reason under "File-level rejection", no case is stored, and only the Import_Report itself is saved. Each shipped file below gives exactly one reason.
+
+| Shipped file                                  | Reason                    | What the file contains                                                          |
+| --------------------------------------------- | ------------------------- | ------------------------------------------------------------------------------- |
+| `intake-structural-1-not-csv.csv`             | `not-csv`                 | A header line with an unterminated quotation mark, so it cannot be read as CSV. |
+| `intake-structural-2-invalid-utf8.csv`        | `invalid-utf8`            | A valid header and row, followed by a byte sequence that is not valid UTF-8.    |
+| `intake-structural-3-missing-header.csv`      | `missing-required-header` | All required columns except `narrative`.                                        |
+| `intake-structural-4-unrecognised-header.csv` | `unrecognised-header`     | All required columns plus one undocumented column, `reporter_note`.             |
+| `intake-structural-5-duplicated-header.csv`   | `duplicated-header`       | All required columns plus a second `outcome` column.                            |
+| `intake-structural-6-too-many-rows.csv`       | `too-many-rows`           | 501 sparse data rows, one more than the limit of 500.                           |
+
+Two reasons cannot be shipped as a portable example file, so no file for them is in this folder. The automated test generates the input instead, and the expected result is the same: whole-file rejection, nothing stored except the Import_Report.
+
+| Reason       | How the test generates it                                                                                                                                      | Why it is not shipped                                                  |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `unreadable` | A file object whose read fails. The reason is a failure to read the file, which a file on disk cannot represent (for example a file the browser may not read). | There is no file content that causes it.                               |
+| `too-large`  | A generated file of 2 MB + 1 byte. The importer refuses it from its size, without reading it.                                                                  | A file over the 2 MB limit would add more than 2 MB to the repository. |
+
+The same test also generates a `not-csv` rejection of a different kind (a valid file whose name does not end in `.csv`); this is `generated by the automated test` as well. The shipped `not-csv` file covers the other cause (an unreadable header). The Import page's file picker offers `.csv` files only, which is why the shipped example uses the `.csv` name.
+
+The row limit and the size limit are the unvalidated demonstration defaults of the application (500 data rows, 2 MB).
+
+## Duplicate_Sample_Set: files and import order
 
 The files are intended to be imported one at a time, in this order, with the **Reference_Date: 2026-11-02** (the fixed date used by the automated tests).
 
@@ -13,7 +96,7 @@ The files are intended to be imported one at a time, in this order, with the **R
 | 1     | `duplicate-sample-set-1-first-import.csv`  | 16      | Same-batch examples: exact duplicate, misleading pair, conflicts, blank values, Explicit_Unknown_Values, repeated Case_Reference. Also the first records of the two cross-import pairs.       |
 | 2     | `duplicate-sample-set-2-second-import.csv` | 2       | Second records of the cross-import pairs: near-duplicate spelling, letter case, punctuation, date-tolerance, and partial-date variants, and a same-meaning product with a different spelling. |
 
-**Current state of the application.** The browser Import page can import these files: choose a file, enter the Reference_Date, and select Import. After each import that stores cases, the application starts one automatic duplicate screening run (`ScreeningService.screenAfterImport`) and shows its result separately from the Import_Report. The page that lists the candidate pairs is not built yet (it belongs to a later implementation task). The results below are those of the automated test, which works at service level: for each file in the order above it calls the import service (`ImportService.importCaseFile`) and then, for the committed import, the screening service (`ScreeningService.screenAfterImport`).
+**Current state of the application.** The browser Import page can import these files: choose a file, enter the Reference_Date, and select Import. After each import that stores cases, the application starts one automatic duplicate screening run (`ScreeningService.screenAfterImport`) and shows its result separately from the Import_Report. The Duplicate candidates page lists the pairs of a screening run. The results below are those of the automated test, which works at service level: for each file in the order above it calls the import service (`ImportService.importCaseFile`) and then, for the committed import, the screening service (`ScreeningService.screenAfterImport`).
 
 Both files are UTF-8 without a byte-order mark, use LF line breaks, contain exactly the 25 documented intake columns, and stay far below the file-size and row limits. Case_References have the form `DSS-0000` (four digits).
 
@@ -134,7 +217,7 @@ The application compares product and event terms by spelling only, after removin
 
 ## Observing Cross_Import behaviour
 
-Until the browser import and screening pages exist, Cross_Import behaviour is observed through the automated test, which follows this service-level sequence on an empty test database:
+Cross_Import behaviour is checked by the automated test, which follows this service-level sequence on an empty test database. The same order can be followed in the browser with the Import page, after which the Duplicate candidates page lists the pairs of a screening run:
 
 1. Import `duplicate-sample-set-1-first-import.csv` with Reference_Date 2026-11-02, then call `screenAfterImport()`. The run lists 7 Same_Batch pairs.
 2. Import `duplicate-sample-set-2-second-import.csv` with the same Reference_Date, then call `screenAfterImport()`. The run compares the 2 new records with each other and with the 16 earlier records, and lists pairs B and G, both marked Cross_Import.
@@ -143,4 +226,7 @@ The automated test checks only the documented order; other import orders are not
 
 ## Automated test
 
-`tests/integration/duplicate-sample-set.test.ts` reads these files from disk, imports them in the documented order through `ImportService`, screens each committed import through `ScreeningService.screenAfterImport()`, and checks the tables above. It runs with `npm test`. Pairs N and M, which the rules do not list, are checked through a direct comparison of the stored records.
+The Duplicate_Sample_Set test, `tests/integration/duplicate-sample-set.test.ts`, reads its two files from disk, imports them in the documented order through `ImportService`, screens each committed import through `ScreeningService.screenAfterImport()`, and checks the tables above. It runs with `npm test`. Pairs N and M, which the rules do not list, are checked through a direct comparison of the stored records.
+
+The intake sample files are checked by ests/integration/intake-sample-files.test.ts. It reads each shipped file from disk, imports it through ImportService (with the real parser, privacy screener, and validator), and checks the tables in the section Intake sample files. It also generates the inputs marked as generated above. It runs with
+pm test.
