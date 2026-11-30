@@ -35,6 +35,8 @@ import { DuplicateCandidatesPage } from './DuplicateCandidatesPage.tsx';
 import { PageErrorBoundary } from './ErrorBoundary.tsx';
 import { HandoverOffer, type HandoverSource } from './HandoverOffer.tsx';
 import { ImportPage } from './ImportPage.tsx';
+import { InterruptedOperationsNotice, NewerVersionNotice } from './InterruptedOperationsNotice.tsx';
+import type { InterruptedOperationsStore } from './interrupted-operations.ts';
 import { NotFoundPage, OverviewPage } from './pages.tsx';
 import { SettingsPage } from './SettingsPage.tsx';
 import { StatusBar, type WriterStatusSource } from './StatusBar.tsx';
@@ -86,10 +88,13 @@ export function App({
   handover = null,
   dataRefresh = null,
   broadcastChannelAvailable = true,
+  interruptedOperations = null,
 }: {
   writer: WriterStatusSource;
   /** False when the browser has no BroadcastChannel (task 18.1 fallback text). */
   broadcastChannelAvailable?: boolean;
+  /** Notices of operations that were not saved (task 18.2); null disables them. */
+  interruptedOperations?: InterruptedOperationsStore | null;
   /** The queued-lock handover controls of this tab's WriterCoordinator (task 18.1). */
   handover?: HandoverSource | null;
   /** Reloads the views after a change in another tab (task 18.1). */
@@ -128,7 +133,12 @@ export function App({
   settingsReader?: SettingsReader | null;
 }) {
   return (
-    <AppShell writer={writer} handover={handover} dataRefresh={dataRefresh}>
+    <AppShell
+      writer={writer}
+      handover={handover}
+      dataRefresh={dataRefresh}
+      interruptedOperations={interruptedOperations}
+    >
       <Routes>
         <Route path="/" element={<OverviewPage />} />
         <Route
@@ -205,11 +215,13 @@ export function AppShell({
   writer,
   handover = null,
   dataRefresh = null,
+  interruptedOperations = null,
   children,
 }: {
   writer: WriterStatusSource;
   handover?: HandoverSource | null;
   dataRefresh?: DataRefresh | null;
+  interruptedOperations?: InterruptedOperationsStore | null;
   children: ReactNode;
 }) {
   const location = useLocation();
@@ -356,6 +368,10 @@ export function AppShell({
         </div>
         <StatusBar writer={writer} announcement={announcement} notice={refresh.screening} />
         {handover !== null && <HandoverOffer handover={handover} announce={announce} />}
+        {interruptedOperations !== null && (
+          <InterruptedOperationsNotice store={interruptedOperations} />
+        )}
+        <NewerVersionNotice writer={writer} />
         {dataRefresh !== null && refresh.pending && refresh.kept && (
           <section
             aria-label={copy.remoteChangeLabel}

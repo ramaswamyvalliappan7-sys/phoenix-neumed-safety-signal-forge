@@ -93,6 +93,7 @@ const EXPECTED_EXPORTS: Record<string, string[]> = {
     'COMMIT_STORE_SCOPES',
     'PreparationCancelled',
     'PreparationFailed',
+    'createAcknowledgeInterruptedOperation',
     'createRunWrite',
   ],
   'schema.ts': ['PNSSF_DB_NAME', 'PNSSF_SCHEMA_VERSION'],

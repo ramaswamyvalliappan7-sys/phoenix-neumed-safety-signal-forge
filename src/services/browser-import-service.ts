@@ -60,6 +60,8 @@ export interface BrowserServicesDependencies {
   hasher: Hasher;
   /** Starts the screening Web Worker (createBrowserScreeningWorker in the browser). */
   startWorker: StartScreeningWorker;
+  /** This tab's session identifier; generated when absent (task 18.2 uses it to skip own markers). */
+  tabSession?: string;
   /** Defaults to opening the pnssf database (schema version 1). */
   openDatabase?: () => Promise<PnssfDatabase>;
   /** Called after a Write_Operation committed (task 18.1 tells the other tabs). */
@@ -116,7 +118,7 @@ export function isScreeningEligible(outcome: ImportOutcome): boolean {
 /** The services of one tab, whose Local_Store connection is opened on first use. */
 export function createBrowserServices(deps: BrowserServicesDependencies): BrowserServices {
   const open = deps.openDatabase ?? (() => openPnssfDatabase());
-  const tabSession = deps.ids.next('tab');
+  const tabSession = deps.tabSession ?? deps.ids.next('tab');
   type TabServices = {
     importer: ImportService;
     screening: ScreeningService;

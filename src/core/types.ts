@@ -423,7 +423,11 @@ export interface WriteContext {
 export type TabRole = 'writer' | 'read-only';
 /** Why a tab is a Read_Only_Tab (design 8.1, WriterCoordinator.readOnlyReason, non-null). */
 export type ReadOnlyReason =
-  'no-web-locks' | 'lock-held-elsewhere' | 'lock-request-failed' | 'no-indexeddb';
+  | 'no-web-locks'
+  | 'lock-held-elsewhere'
+  | 'lock-request-failed'
+  | 'no-indexeddb'
+  | 'newer-version-opened';
 /** Causes a `prepare` function may report for a failed preparation (design 8.2 failure causes). */
 export type PreparationFailureCause =
   'worker-error' | 'stall' | 'count-mismatch' | 'pair-limit' | 'unknown';

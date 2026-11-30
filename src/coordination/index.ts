@@ -3,3 +3,4 @@
 export * from './writer-coordinator.ts';
 export * from './store-channel.ts';
 export * from './store-sync.ts';
+export * from './write-gate.ts';

@@ -22,6 +22,7 @@ const REASON_TEXT: Record<ReadOnlyReason, string> = {
   'lock-held-elsewhere': copy.readOnlyReasonLockHeldElsewhere,
   'lock-request-failed': copy.readOnlyReasonLockRequestFailed,
   'no-indexeddb': copy.readOnlyReasonNoIndexedDb,
+  'newer-version-opened': copy.readOnlyReasonNewerVersion,
 };
 
 export interface WriterState {

@@ -6,9 +6,12 @@ import {
   createStoreChannel,
   createStoreSync,
   createWriterCoordinator,
+  createWriteGate,
   type StoreSync,
 } from './coordination/index.ts';
 import { createBatchReader } from './services/batch-reader.ts';
+import { createInterruptedOperationsReader } from './services/interrupted-operations.ts';
+import { createLocalStoreConnection } from './services/local-store-connection.ts';
 import type { ScreeningStatusEvent } from './services/screening-service.ts';
 import { createBrowserServices, type BrowserServices } from './services/browser-import-service.ts';
 import { createCandidateReader } from './services/candidate-reader.ts';
@@ -24,10 +27,15 @@ import {
   createBrowserIdGenerator,
   createBrowserScreeningWorker,
 } from './services/platform/index.ts';
-import { getMetaRecord, openPnssfDatabase, type PnssfDatabase } from './storage/index.ts';
+import {
+  createAcknowledgeInterruptedOperation,
+  getMetaRecord,
+  type PnssfDatabase,
+} from './storage/index.ts';
 import { App } from './ui/App.tsx';
 import { copy } from './ui/copy.ts';
 import { createDataRefresh } from './ui/data-refresh.ts';
+import { createInterruptedOperationsStore } from './ui/interrupted-operations.ts';
 import './ui/styles.css';
 
 const rootElement = document.getElementById('root');
@@ -68,18 +76,18 @@ const writer = createWriterCoordinator({
   },
 });
 void writer.start();
+// Write gate (task 18.2): a newer database version opened in another tab revokes this tab's
+// write capability here. Every writer check (runWrite, status bar, write controls) reads the gate.
+const writeGate = createWriteGate(writer);
+// This tab's session identifier; its own operation markers are never shown as interrupted.
+const tabSession = createBrowserIdGenerator().next('tab');
 
 // One Local_Store connection per tab, opened on first use (an import or a case read, never
-// while a page is only rendered). A failed open is not kept, so a later use can try again.
-let localStore: Promise<PnssfDatabase> | null = null;
+// while a page is only rendered). A failed open is not kept, so a later use can try again. A
+// newer database version revokes writes through the write gate (task 18.2).
+const localStoreConnection = createLocalStoreConnection({ gate: writeGate });
 function openLocalStore(): Promise<PnssfDatabase> {
-  if (localStore === null) {
-    localStore = openPnssfDatabase();
-    localStore.catch(() => {
-      localStore = null;
-    });
-  }
-  return localStore;
+  return localStoreConnection.open();
 }
 
 // The real Store_Revision, read from IndexedDB. A channel message is only a hint to read it.
@@ -91,7 +99,7 @@ async function readStoreRevision(): Promise<number> {
 storeSync = createStoreSync({
   channel,
   readRevision: readStoreRevision,
-  isWriter: () => writer.role() === 'writer',
+  isWriter: () => writeGate.role() === 'writer',
   onChanged: () => dataRefresh.markChanged(),
   focusTarget: typeof window === 'undefined' ? null : window,
 });
@@ -142,7 +150,8 @@ window.addEventListener('pagehide', (event) => {
 function createServicesForTab(): BrowserServices | null {
   try {
     return createBrowserServices({
-      writer,
+      writer: writeGate,
+      tabSession,
       clock: createBrowserClock(),
       ids: createBrowserIdGenerator(),
       hasher: createBrowserHasher(),
@@ -192,12 +201,26 @@ const settingsReader = createSettingsReader({
   openDatabase: openLocalStore,
   hasher: createBrowserHasher(),
 });
+// Notices of operations that were not saved (task 18.2). Read only while this tab is the
+// confirmed Writer_Tab; acknowledging changes only the operation marker.
+const interruptedOperations = createInterruptedOperationsStore({
+  writer: writeGate,
+  read: createInterruptedOperationsReader({
+    openDatabase: openLocalStore,
+    ownTabSession: tabSession,
+  }),
+  acknowledge: createAcknowledgeInterruptedOperation({
+    openDatabase: openLocalStore,
+    writer: writeGate,
+  }),
+});
 createRoot(rootElement).render(
   <StrictMode>
     <HashRouter>
       <App
-        writer={writer}
-        handover={writer}
+        writer={writeGate}
+        handover={writeGate}
+        interruptedOperations={interruptedOperations}
         dataRefresh={dataRefresh}
         broadcastChannelAvailable={channel !== null}
         importService={services?.importService ?? null}

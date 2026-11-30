@@ -55,6 +55,8 @@ export const copy = {
   readOnlyReasonLockHeldElsewhere:
     'Another tab or window of this application in this browser has exclusive access.',
   readOnlyReasonLockRequestFailed: 'The browser did not confirm exclusive access for this tab.',
+  readOnlyReasonNewerVersion:
+    'A newer version of the application was opened in another tab. This tab can no longer save.',
   readOnlyReasonNoIndexedDb: 'Local browser storage (IndexedDB) is not available in this tab.',
 
   // Individual limitation notices (INT-8.1 to INT-8.3, ADS-12.4).
@@ -98,6 +100,19 @@ export const copy = {
   // shown by task 18.2.
   versionChangeNotice:
     'A newer version of the application was opened in another tab. Reload this tab.',
+  versionChangeLabel: 'Application version',
+  // Interrupted operations (design 8.3; ADS-20.12, ADS-20.13; task 18.2). The text names only the
+  // operation type and its start time, and states that none of its data was stored.
+  interruptedHeading: 'Operations that were not saved',
+  interruptedOperationText:
+    '{operation} started at {time} was not saved. None of its data was stored.',
+  interruptedTimeUnknown: 'an unknown time',
+  interruptedAcknowledge: 'Acknowledge this notice',
+  interruptedAcknowledged: 'The notice was acknowledged. No other data was changed.',
+  interruptedReadFailed:
+    'The operations that were not saved could not be read in this tab. Nothing was changed.',
+  interruptedAcknowledgeFailed:
+    'This notice could not be acknowledged in this tab. Nothing was changed. Reload the data and try again.',
   // Outcomes of a Write_Operation that was not saved (design 8.2, 8.4, Error Handling;
   // task 8.2). The messages never include a stored or submitted value.
   // Stale_Write (ADS-20.9); the "Reload and repeat" control is added with the views.

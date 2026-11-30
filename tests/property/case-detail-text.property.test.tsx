@@ -147,13 +147,16 @@ describe('P34: Imported text is rendered as text (Case detail and Case list)', (
       }
       const baseline = await renderList('plain');
       const baselineTags = elementTags(baseline.container);
+      // Fixed page text (labels, the three finding counts of 0) can equal a generated string; the
+      // Case_Reference then adds exactly one more text node. 'plain' is the baseline reference.
+      const baselineTexts = textNodes(baseline.container).filter((node) => node !== 'plain');
       baseline.unmount();
       await fc.assert(
         fc.asyncProperty(shownText, async (text) => {
           const view = await renderList(text);
           try {
             expect(textNodes(view.container).filter((node) => node === text).length).toBe(
-              text === 'Batch unknown' || text === 'Not recorded' ? 2 : 1,
+              1 + baselineTexts.filter((node) => node === text).length,
             );
             expect(elementTags(view.container)).toEqual(baselineTags);
           } finally {

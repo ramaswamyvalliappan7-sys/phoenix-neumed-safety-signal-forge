@@ -176,6 +176,7 @@ const READ_ONLY_REASONS: readonly string[] = [
   'lock-held-elsewhere',
   'lock-request-failed',
   'no-indexeddb',
+  'newer-version-opened',
 ];
 type AbortCause = 'quota' | 'constraint' | 'unknown';
 type CheckedAdd = { store: DataStore; items: readonly unknown[] };
@@ -498,5 +499,64 @@ export function createRunWrite(deps: RunWriteDependencies): RunWrite {
       message: abortMessage(second.cause),
       failureRecorded,
     };
+  };
+}
+
+/** Result of acknowledging an interrupted operation (design 8.3; ADS-20.12, ADS-20.13). */
+export type AcknowledgeOutcome =
+  | { kind: 'acknowledged' }
+  | { kind: 'already-acknowledged' }
+  | { kind: 'not-writer'; reason: ReadOnlyReason }
+  | { kind: 'refused' };
+
+export interface AcknowledgeDependencies {
+  openDatabase: () => Promise<PnssfDatabase>;
+  writer: WriterRole;
+}
+
+/**
+ * Creates the acknowledgement of an interrupted operation (design 8.3). It is a T3-type
+ * transaction on the operations store only: it changes the status of one marker that is
+ * still 'started' to 'acknowledged'. It never changes case data, decisions, screening
+ * results, the Store_Revision, or any other marker. Only the confirmed Writer_Tab may
+ * acknowledge; a repeated acknowledgement changes nothing.
+ */
+export function createAcknowledgeInterruptedOperation(
+  deps: AcknowledgeDependencies,
+): (operationId: string) => Promise<AcknowledgeOutcome> {
+  return async (operationId: string): Promise<AcknowledgeOutcome> => {
+    const refusal = writerRefusal(deps.writer);
+    if (refusal !== null) return { kind: 'not-writer', reason: refusal };
+    let db: PnssfDatabase;
+    try {
+      db = await deps.openDatabase();
+    } catch {
+      return { kind: 'refused' };
+    }
+    // The role can be lost while the database opens; check again just before the transaction.
+    const lost = writerRefusal(deps.writer);
+    if (lost !== null) return { kind: 'not-writer', reason: lost };
+    let opened: ReturnType<typeof openReadWrite>;
+    try {
+      opened = openReadWrite(db, ['operations'], 'default');
+    } catch {
+      return { kind: 'refused' };
+    }
+    const { tx, outcome } = opened;
+    let result: 'acknowledged' | 'already-acknowledged' | null = null;
+    try {
+      const marker = await tx.objectStore('operations').get(operationId);
+      if (marker !== undefined && marker.status === 'acknowledged') {
+        result = 'already-acknowledged';
+      } else {
+        await updateOperationStatus(tx, operationId, { status: 'acknowledged' });
+        result = 'acknowledged';
+      }
+    } catch {
+      abortQuietly(tx);
+    }
+    const settled = await outcome;
+    if (!settled.ok || result === null) return { kind: 'refused' };
+    return { kind: result };
   };
 }
