@@ -12,6 +12,8 @@ import type {
   SettingsReader,
   ValidationSettings,
 } from '../services/settings-reader.ts';
+import { PersistenceStatusSection } from './CapabilityNotice.tsx';
+import type { PersistenceMonitor } from '../services/platform/storage-persistence.ts';
 import { copy } from './copy.ts';
 import { RuleOutputLabel, SeverityLabel } from './labels.tsx';
 
@@ -125,7 +127,13 @@ function Section({
   );
 }
 
-export function SettingsPage({ reader }: { reader: SettingsReader | null }) {
+export function SettingsPage({
+  reader,
+  persistence = null,
+}: {
+  reader: SettingsReader | null;
+  persistence?: PersistenceMonitor | null;
+}) {
   return (
     <>
       <h1 className="mb-4 text-2xl font-semibold">{copy.navSettings}</h1>
@@ -134,6 +142,7 @@ export function SettingsPage({ reader }: { reader: SettingsReader | null }) {
       </p>
       <p className="mb-2 max-w-prose">{copy.settingsIntro}</p>
       <p className="mb-6 max-w-prose">{copy.settingsLimits}</p>
+      <PersistenceStatusSection monitor={persistence} />
       {reader === null ? (
         <p
           role="alert"

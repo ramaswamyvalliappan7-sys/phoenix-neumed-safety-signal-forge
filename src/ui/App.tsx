@@ -23,11 +23,14 @@ import type { ComparisonReader } from '../services/comparison-reader.ts';
 import type { DecisionHistoryReader } from '../services/decision-history-reader.ts';
 import type { ImportService } from '../services/import-service.ts';
 import type { SettingsReader } from '../services/settings-reader.ts';
+import type { CapabilityReport } from '../services/platform/capabilities.ts';
+import type { PersistenceMonitor } from '../services/platform/storage-persistence.ts';
 import type { ValidationRunReader } from '../services/validation-run-reader.ts';
 import { AnnouncerProvider, type Announcement } from './announcer.ts';
 import { BatchesPage } from './BatchesPage.tsx';
 import { CaseDetailPage, CaseListPage } from './CasesPage.tsx';
 import { ComparisonPage } from './ComparisonPage.tsx';
+import { CapabilityNotice, PersistenceWarning } from './CapabilityNotice.tsx';
 import { copy } from './copy.ts';
 import { parseDataRefreshSnapshot, type DataRefresh } from './data-refresh.ts';
 import { DecisionHistoryPage } from './DecisionHistoryPage.tsx';
@@ -89,8 +92,14 @@ export function App({
   dataRefresh = null,
   broadcastChannelAvailable = true,
   interruptedOperations = null,
+  capabilities = null,
+  persistence = null,
 }: {
   writer: WriterStatusSource;
+  /** Missing browser capabilities found at start-up (task 18.4); null shows no notice. */
+  capabilities?: CapabilityReport | null;
+  /** Observed persistent-storage status (task 18.4); null shows no status or warning. */
+  persistence?: PersistenceMonitor | null;
   /** False when the browser has no BroadcastChannel (task 18.1 fallback text). */
   broadcastChannelAvailable?: boolean;
   /** Notices of operations that were not saved (task 18.2); null disables them. */
@@ -132,78 +141,90 @@ export function App({
   /** Read-only access to the configuration shown on the Settings page (task 13.4). */
   settingsReader?: SettingsReader | null;
 }) {
+  // Design 8.4: without IndexedDB no Core_Operation exists and only documentation pages show.
+  const documentationOnly = capabilities?.missing.includes('indexeddb') === true;
   return (
     <AppShell
       writer={writer}
       handover={handover}
       dataRefresh={dataRefresh}
       interruptedOperations={interruptedOperations}
+      capabilities={capabilities}
+      persistence={persistence}
+      documentationOnly={documentationOnly}
     >
-      <Routes>
-        <Route path="/" element={<OverviewPage />} />
-        <Route
-          path="/import"
-          element={
-            <ImportPage
-              writer={writer}
-              importService={importService}
-              screenAfterImport={screenAfterImport}
-            />
-          }
-        />
-        <Route path="/cases" element={<CaseListPage reader={caseReader} />} />
-        <Route
-          path="/cases/:recordId"
-          element={
-            <CaseDetailPage
-              reader={caseReader}
-              commentReader={commentReader}
-              writer={writer}
-              submitComment={submitComment}
-            />
-          }
-        />
-        <Route path="/batches" element={<BatchesPage reader={batchReader} />} />
-        <Route
-          path="/validation"
-          element={
-            <ValidationPage
-              writer={writer}
-              validateAllCases={validateAllCases}
-              reader={validationRunReader}
-            />
-          }
-        />
-        <Route
-          path="/duplicate-candidates"
-          element={
-            <DuplicateCandidatesPage
-              writer={writer}
-              reader={candidateReader}
-              startFullScreeningRun={startFullScreeningRun}
-              startScreeningRun={startScreeningRun}
-              isScreeningRunning={isScreeningRunning}
-              broadcastChannelAvailable={broadcastChannelAvailable}
-            />
-          }
-        />
-        <Route
-          path="/duplicate-candidates/:runId/:pairKey"
-          element={
-            <ComparisonPage
-              writer={writer}
-              reader={comparisonReader}
-              submitDisposition={submitDisposition}
-            />
-          }
-        />
-        <Route
-          path="/decision-history"
-          element={<DecisionHistoryPage reader={decisionHistoryReader} />}
-        />
-        <Route path="/settings" element={<SettingsPage reader={settingsReader} />} />
-        <Route path="*" element={<NotFoundPage />} />
-      </Routes>
+      {documentationOnly ? (
+        <DocumentationOnlyRoutes settingsReader={settingsReader} persistence={persistence} />
+      ) : (
+        <Routes>
+          <Route path="/" element={<OverviewPage />} />
+          <Route
+            path="/import"
+            element={
+              <ImportPage
+                writer={writer}
+                importService={importService}
+                screenAfterImport={screenAfterImport}
+              />
+            }
+          />
+          <Route path="/cases" element={<CaseListPage reader={caseReader} />} />
+          <Route
+            path="/cases/:recordId"
+            element={
+              <CaseDetailPage
+                reader={caseReader}
+                commentReader={commentReader}
+                writer={writer}
+                submitComment={submitComment}
+              />
+            }
+          />
+          <Route path="/batches" element={<BatchesPage reader={batchReader} />} />
+          <Route
+            path="/validation"
+            element={
+              <ValidationPage
+                writer={writer}
+                validateAllCases={validateAllCases}
+                reader={validationRunReader}
+              />
+            }
+          />
+          <Route
+            path="/duplicate-candidates"
+            element={
+              <DuplicateCandidatesPage
+                writer={writer}
+                reader={candidateReader}
+                startFullScreeningRun={startFullScreeningRun}
+                startScreeningRun={startScreeningRun}
+                isScreeningRunning={isScreeningRunning}
+                broadcastChannelAvailable={broadcastChannelAvailable}
+              />
+            }
+          />
+          <Route
+            path="/duplicate-candidates/:runId/:pairKey"
+            element={
+              <ComparisonPage
+                writer={writer}
+                reader={comparisonReader}
+                submitDisposition={submitDisposition}
+              />
+            }
+          />
+          <Route
+            path="/decision-history"
+            element={<DecisionHistoryPage reader={decisionHistoryReader} />}
+          />
+          <Route
+            path="/settings"
+            element={<SettingsPage reader={settingsReader} persistence={persistence} />}
+          />
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      )}
     </AppShell>
   );
 }
@@ -216,12 +237,19 @@ export function AppShell({
   handover = null,
   dataRefresh = null,
   interruptedOperations = null,
+  capabilities = null,
+  persistence = null,
+  documentationOnly = false,
   children,
 }: {
   writer: WriterStatusSource;
   handover?: HandoverSource | null;
   dataRefresh?: DataRefresh | null;
   interruptedOperations?: InterruptedOperationsStore | null;
+  capabilities?: CapabilityReport | null;
+  persistence?: PersistenceMonitor | null;
+  /** True when IndexedDB is missing: only documentation navigation is offered. */
+  documentationOnly?: boolean;
   children: ReactNode;
 }) {
   const location = useLocation();
@@ -372,6 +400,8 @@ export function AppShell({
           <InterruptedOperationsNotice store={interruptedOperations} />
         )}
         <NewerVersionNotice writer={writer} />
+        <CapabilityNotice report={capabilities} />
+        <PersistenceWarning monitor={persistence} />
         {dataRefresh !== null && refresh.pending && refresh.kept && (
           <section
             aria-label={copy.remoteChangeLabel}
@@ -412,7 +442,10 @@ export function AppShell({
           )}
           <nav aria-label={copy.navLabel}>
             <ul className="flex flex-col gap-1">
-              {PRIMARY_NAVIGATION.map((item) => (
+              {(documentationOnly
+                ? PRIMARY_NAVIGATION.filter((item) => item.path === '/settings')
+                : PRIMARY_NAVIGATION
+              ).map((item) => (
                 <li key={item.path}>
                   <NavLink
                     to={item.path}
@@ -457,5 +490,35 @@ export function AppShell({
         <p className="mx-auto max-w-7xl">{copy.footerText}</p>
       </footer>
     </div>
+  );
+}
+
+// Documentation-only mode (design 8.4): the overview and settings pages stay available. Every
+// other path explains that local browser storage is needed. No data page is created, no reader
+// or service is called, and nothing is stored.
+function DocumentationOnlyRoutes({
+  settingsReader,
+  persistence,
+}: {
+  settingsReader: SettingsReader | null;
+  persistence: PersistenceMonitor | null;
+}) {
+  return (
+    <Routes>
+      <Route path="/" element={<OverviewPage />} />
+      <Route
+        path="/settings"
+        element={<SettingsPage reader={settingsReader} persistence={persistence} />}
+      />
+      <Route
+        path="*"
+        element={
+          <>
+            <h1 className="mb-4 text-2xl font-semibold">{copy.documentationOnlyHeading}</h1>
+            <p className="max-w-prose">{copy.documentationOnlyBody}</p>
+          </>
+        }
+      />
+    </Routes>
   );
 }

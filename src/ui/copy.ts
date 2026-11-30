@@ -1093,4 +1093,50 @@ export const copy = {
   settingsValidationMipHeading: 'Minimum_Information_Profile fields',
   settingsValidationConfiguration: 'Configuration: {label}. Status: {status}.',
   settingsConfigurationNoticeLabel: 'Notice',
+  // Browser capability detection and persistent storage (design 8.4; ADS-15.13, ADS-15.15,
+  // ADS-15.17; task 18.4).
+  capabilityHeading: 'Some browser features are not available',
+  capabilityIntro:
+    'This browser or connection does not provide the features listed below. Each entry names the operations it limits.',
+  capabilityEffectLabel: 'Effect:',
+  capabilityNameIndexedDb: 'Local browser storage (IndexedDB)',
+  capabilityEffectIndexedDb:
+    'No operation that stores or reads local data is available: import, validation, screening, review dispositions, comments, exports, and backups. Only the documentation pages can be used.',
+  capabilityNameServiceWorker: 'Service Worker',
+  capabilityEffectServiceWorker:
+    'Everything keeps working while this page is online. Opening the application offline and installing it are not available.',
+  capabilityNameWebLocks: 'Web Locks',
+  capabilityEffectWebLocks:
+    'Exclusive access for saving cannot be confirmed, so every tab is read-only. Import, validation, screening, review dispositions, and comments cannot save. Views, exports, and backups stay available.',
+  capabilityNameBroadcastChannel: 'BroadcastChannel',
+  capabilityEffectBroadcastChannel:
+    'Everything works. Other tabs learn about changes by checking the stored revision when the window gains focus and every 10 seconds.',
+  capabilityNameWebCrypto: 'Web Crypto (SubtleCrypto)',
+  capabilityEffectWebCrypto:
+    'No operation that saves data is available: import, validation, screening, review dispositions, and comments. Backup checksums cannot be created or checked.',
+  capabilityNameRandomUuid: 'Random identifiers (crypto.randomUUID)',
+  capabilityEffectRandomUuid:
+    'No operation that saves data is available: import, validation, screening, review dispositions, and comments, because new records cannot receive identifiers. Backup checksums are not affected.',
+  capabilitySecureContextNote:
+    'Web Crypto and random identifiers are offered by browsers only in a secure context, which means a page opened over HTTPS or from localhost. Opening the page that way is necessary but does not by itself guarantee that a browser supports these features.',
+  capabilitySecureContextNotSecure: 'This page is not in a secure context.',
+  persistenceHeading: 'Browser storage persistence',
+  persistenceStatusLabel: 'Status:',
+  persistenceWarningHeading: 'Browser storage may be removed',
+  persistenceStatusNotChecked:
+    'Not checked yet. The browser is asked once, after the first successful save in this session.',
+  persistenceStatusPersistent:
+    'The browser reports this storage as persistent. That is a browser setting and not a guarantee: the browser, the device, or the user can still remove the data.',
+  persistenceStatusNotPersistent:
+    'The browser reports this storage as not persistent. It may remove the data stored here, for example when storage runs low or when a private window closes.',
+  persistenceStatusRefused:
+    'The browser did not grant persistent storage. It may remove the data stored here, for example when storage runs low or when a private window closes.',
+  persistenceStatusUnavailable:
+    'This browser does not offer a way to request persistent storage. It may remove the data stored here, for example when storage runs low or when a private window closes.',
+  persistenceStatusCheckFailed:
+    'The browser could not report whether storage is persistent. It may remove the data stored here, for example when storage runs low or when a private window closes.',
+  documentationOnlyHeading: 'This page needs local browser storage',
+  documentationOnlyBody:
+    'Local browser storage (IndexedDB) is not available, so this page cannot be used. Only the overview and settings pages remain available as documentation.',
+  persistenceAdvice: 'Keep a copy of any data you need.',
 } as const;

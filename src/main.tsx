@@ -27,6 +27,10 @@ import {
   createBrowserIdGenerator,
   createBrowserScreeningWorker,
 } from './services/platform/index.ts';
+import { detectCapabilities } from './services/platform/capabilities.ts';
+import { createPersistenceMonitor } from './services/platform/storage-persistence.ts';
+import { createWriteCrypto } from './services/platform/write-crypto.ts';
+import type { Hasher } from './core/types.ts';
 import {
   createAcknowledgeInterruptedOperation,
   getMetaRecord,
@@ -42,6 +46,17 @@ const rootElement = document.getElementById('root');
 if (!rootElement) {
   throw new Error('Root element "#root" was not found in index.html.');
 }
+
+// Start-up capability detection (task 18.4). It only reads the environment and never throws.
+// The restrictions it reports are enforced below: no Web Locks or IndexedDB leaves every tab
+// read-only (WriterCoordinator), no Web Crypto or randomUUID leaves no write service
+// (createServicesForTab), and no BroadcastChannel means revision polling (StoreSync).
+const capabilities = detectCapabilities();
+// The persistent-storage request is made once, after the first confirmed commit (onCommitted).
+const persistence = createPersistenceMonitor();
+// Start-up: reads persisted() only (never persist()) so a non-persistent browser store is shown
+// before any write.
+persistence.observe();
 
 // IndexedDB presence only rules writing out; it never makes this tab a writer.
 function indexedDbPresent(): boolean {
@@ -80,7 +95,26 @@ void writer.start();
 // write capability here. Every writer check (runWrite, status bar, write controls) reads the gate.
 const writeGate = createWriteGate(writer);
 // This tab's session identifier; its own operation markers are never shown as interrupted.
-const tabSession = createBrowserIdGenerator().next('tab');
+// Without crypto.randomUUID no write service exists, so the placeholder is never used to write.
+function createTabSession(): string {
+  try {
+    return createBrowserIdGenerator().next('tab');
+  } catch {
+    return 'tab_unavailable';
+  }
+}
+const tabSession = createTabSession();
+// Readers only hash to compare versions. Without Web Crypto the hash fails when used, which the
+// readers report as unreadable, instead of stopping the whole application at start-up.
+function createReaderHasher(): Hasher {
+  try {
+    return createBrowserHasher();
+  } catch {
+    return {
+      sha256Hex: () => Promise.reject(new Error('Web Crypto SHA-256 is not available.')),
+    };
+  }
+}
 
 // One Local_Store connection per tab, opened on first use (an import or a case read, never
 // while a page is only rendered). A failed open is not kept, so a later use can try again. A
@@ -148,16 +182,22 @@ window.addEventListener('pagehide', (event) => {
 // for the automatic run after an import that stored cases (design 5.11). Without Web Crypto
 // (no secure context) import is unavailable.
 function createServicesForTab(): BrowserServices | null {
+  // No write service without Web Crypto and crypto.randomUUID (task 18.4).
+  const writeCrypto = createWriteCrypto();
+  if (writeCrypto === null) return null;
   try {
     return createBrowserServices({
       writer: writeGate,
       tabSession,
       clock: createBrowserClock(),
-      ids: createBrowserIdGenerator(),
-      hasher: createBrowserHasher(),
+      ids: writeCrypto.ids,
+      hasher: writeCrypto.hasher,
       startWorker: createBrowserScreeningWorker,
       openDatabase: openLocalStore,
       onCommitted: (revision, kind) => {
+        // Runs only after a confirmed commit, so stale, refused, failed, cancelled, and
+        // aborted writes never reach it. Never throws and writes nothing to IndexedDB.
+        persistence.noteCommitted();
         sync.noteCommitted(revision);
         writer.notifyCommitted(revision, kind);
       },
@@ -175,7 +215,7 @@ const caseReader = createCaseReader({ openDatabase: openLocalStore });
 // also available in a Read_Only_Tab. Starting a full run goes through the ScreeningService.
 const candidateReader = createCandidateReader({
   openDatabase: openLocalStore,
-  hasher: createBrowserHasher(),
+  hasher: createReaderHasher(),
 });
 
 // Read-only access to one stored Candidate_Pair and its Decision_History for the
@@ -199,7 +239,7 @@ const commentReader = createCommentReader({ openDatabase: openLocalStore });
 // Read_Only_Tab. It never writes.
 const settingsReader = createSettingsReader({
   openDatabase: openLocalStore,
-  hasher: createBrowserHasher(),
+  hasher: createReaderHasher(),
 });
 // Notices of operations that were not saved (task 18.2). Read only while this tab is the
 // confirmed Writer_Tab; acknowledging changes only the operation marker.
@@ -223,6 +263,8 @@ createRoot(rootElement).render(
         interruptedOperations={interruptedOperations}
         dataRefresh={dataRefresh}
         broadcastChannelAvailable={channel !== null}
+        capabilities={capabilities}
+        persistence={persistence}
         importService={services?.importService ?? null}
         screenAfterImport={services?.screenAfterImport ?? null}
         caseReader={caseReader}
