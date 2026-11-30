@@ -12,7 +12,7 @@
     "test": "vitest --run",
     "test:e2e": "node scripts/not-implemented.mjs test:e2e \"task 26.1 (Playwright end-to-end suite)\"",
     "test:privacy-corpus": "node scripts/privacy-corpus-summary.mjs",
-    "bench:screening": "node scripts/not-implemented.mjs bench:screening \"task 14.3 (screening benchmark)\"",
+    "bench:screening": "vitest bench --run --environment node",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
