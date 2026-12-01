@@ -19,6 +19,8 @@ import { createCaseReader } from './services/case-reader.ts';
 import { createCommentReader } from './services/comment-reader.ts';
 import { createComparisonReader } from './services/comparison-reader.ts';
 import { createDecisionHistoryReader } from './services/decision-history-reader.ts';
+import { APP_VERSION } from './app-version.ts';
+import { createBackupService } from './services/backup-service.ts';
 import { createExportService } from './services/export-service.ts';
 import { createSettingsReader } from './services/settings-reader.ts';
 import { createValidationRunReader } from './services/validation-run-reader.ts';
@@ -252,6 +254,15 @@ const exportService = createExportService({
   hasher: createReaderHasher(),
   download: createBrowserDownload(),
 });
+// Local backup (task 21.1). Like the CSV exports, it only reads the Local_Store in one read-only
+// transaction, so it needs no writer access and is also available in a Read_Only_Tab and offline.
+const backupService = createBackupService({
+  openDatabase: openLocalStore,
+  clock: createBrowserClock(),
+  hasher: createReaderHasher(),
+  download: createBrowserDownload(),
+  appVersion: APP_VERSION,
+});
 // Notices of operations that were not saved (task 18.2). Read only while this tab is the
 // confirmed Writer_Tab; acknowledging changes only the operation marker.
 const interruptedOperations = createInterruptedOperationsStore({
@@ -293,6 +304,7 @@ createRoot(rootElement).render(
         submitComment={services?.submitComment ?? null}
         settingsReader={settingsReader}
         exporter={exportService}
+        backupService={backupService}
       />
     </HashRouter>
   </StrictMode>,

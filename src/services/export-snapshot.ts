@@ -12,6 +12,8 @@
 import type {
   DecisionEntry,
   Finding,
+  ImportBatch,
+  ImportReport,
   ReviewerComment,
   ScreeningRun,
   StoredCandidatePair,
@@ -22,6 +24,8 @@ import type {
 import type { PnssfDatabase, PnssfStoreName } from '../storage/schema.ts';
 
 export interface ExportStoreRows {
+  batches: ImportBatch[];
+  importReports: ImportReport[];
   cases: StoredCase[];
   validationRuns: ValidationRun[];
   findings: Finding[];

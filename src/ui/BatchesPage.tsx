@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { REDACTED_PLACEHOLDER } from '../core/privacy/screen.ts';
 import type { IsoUtc } from '../core/types.ts';
+import type { BackupService } from '../services/backup-service.ts';
 import type { BatchListEntry, BatchListing, BatchReader } from '../services/batch-reader.ts';
+import { BackupPanel } from './BackupPanel.tsx';
 import { copy } from './copy.ts';
 
 // Batches page (task 13.2; design 3 "Batch provenance", 12.4; ADS-1.5, ADS-1.6, INT-1.6,
@@ -34,7 +36,14 @@ function ProblemMessage({ text }: { text: string }) {
   );
 }
 
-export function BatchesPage({ reader }: { reader: BatchReader | null }) {
+export function BatchesPage({
+  reader,
+  backup,
+}: {
+  reader: BatchReader | null;
+  /** The BackupService of this tab; undefined shows no backup panel, null shows it unavailable. */
+  backup?: BackupService | null | undefined;
+}) {
   return (
     <>
       <h1 className="mb-4 text-2xl font-semibold">{copy.navBatches}</h1>
@@ -46,6 +55,7 @@ export function BatchesPage({ reader }: { reader: BatchReader | null }) {
       ) : (
         <BatchesLoader reader={reader} />
       )}
+      {backup !== undefined && <BackupPanel backup={backup} />}
     </>
   );
 }

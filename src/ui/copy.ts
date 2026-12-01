@@ -1188,4 +1188,45 @@ export const copy = {
     'Export failed, no file created. A stored setting that the export needs is missing.',
   exportFailedDownload: 'The browser could not start the download. This application saved nothing.',
   exportFailedUnexpected: 'Export failed, no file created.',
+  // Local backup (task 21.1; design 9.1, 12.4; ADS-18.1 to ADS-18.14).
+  backupHeading: 'Local backup',
+  backupScope:
+    'The backup file holds every stored import batch, case, import report, validation run, finding, screening configuration, screening run, candidate pair with its explanation, human comment, and decision entry, in separate labelled sections. Nothing is left out, changed, or redacted.',
+  backupStatementHeading: 'Before you create a backup',
+  backupStatementScreening:
+    'Every text value is checked with demonstration patterns before the file is created. If any value matches a pattern, the whole backup is refused and nothing is changed or redacted. The check misses some personal information and flags some harmless text.',
+  backupStatementChecksum:
+    'The file contains a checksum that can reveal accidental damage. It does not show that a file is unaltered, because anyone who edits the file can recompute it.',
+  backupStatementRestore: 'Restoring a backup file is not available in this version.',
+  backupAvailability:
+    'A backup only reads stored data. It works offline and in a read-only tab, and nothing is sent anywhere. The file may not be larger than 20,000,000 bytes.',
+  backupButton: 'Create local backup',
+  backupUnavailable: 'Backup is not available because the stored data cannot be opened.',
+  backupBusy: 'Preparing the backup.',
+  backupProblemHeading: 'Backup problem',
+  backupStarted:
+    'Backup started: the browser was asked to download {fileName} with {count} items. The browser decides whether and where the file is saved, so this application cannot confirm that it was saved.',
+  backupRefusedPrivacy:
+    'Backup refused, no file created. The text in field "{field}"{item} matched the {category} pattern ({strength} match). Stored data is unchanged.',
+  backupRefusedFormat:
+    'Backup refused, no file created. An identifier in field "{field}"{item} does not have the expected format. Stored data is unchanged.',
+  backupRefusedMissing:
+    'Backup refused, no file created. A required identifier in field "{field}"{item} is missing. Stored data is unchanged.',
+  backupRefusedRelationship:
+    'Backup refused, no file created. An import batch does not match an import report in the stored data (field "{field}"). Stored data is unchanged.',
+  backupRefusedMalformed:
+    'Backup refused, no file created. An item or an ordering value in field "{field}"{item} is not valid. Stored data is unchanged.',
+  backupRefusedSize:
+    'Backup refused, no file created. The file would be {size} bytes, which is more than the limit of {limit} bytes. Stored data is unchanged.',
+  backupFailedVersion: 'Backup failed, no file created. The application version is not valid.',
+  backupFailedRead: 'Backup failed, no file created. The stored data could not be read.',
+  backupFailedTimestamp: 'Backup failed, no file created. The clock value is not a valid UTC time.',
+  backupFailedRepresentation:
+    'Backup failed, no file created. A stored value cannot be written to the file without loss.',
+  backupFailedChecksum:
+    'Backup failed, no file created. The checksum could not be calculated. This needs a browser with SHA-256 support on HTTPS or localhost.',
+  backupFailedIntegrity:
+    'Backup failed, no file created. The finished file did not match its checksum.',
+  backupFailedDownload: 'The browser could not start the download. This application saved nothing.',
+  backupFailedUnexpected: 'Backup failed, no file created.',
 } as const;

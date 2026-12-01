@@ -489,6 +489,38 @@ export interface RestorePlan {
   adds: { store: StoreName; items: unknown[] }[];
 }
 
+/**
+ * The Backup_File, format version 1 (design 1 and 9.1; task 21.1; ADS-18.1 to ADS-18.3).
+ * `counts` has one entry per ItemType. The checksum is SHA-256 over the canonical JSON of
+ * `sections` only; it detects accidental damage and does not prove authenticity (ADS-18.14).
+ * `screeningConfigs` holds the stored envelopes, each with its Configuration_Version.
+ */
+export interface BackupFile {
+  format: 'pnssf-backup';
+  formatVersion: 1;
+  appVersion: string;
+  exportedAt: IsoUtc;
+  notice: string;
+  disclaimer: string;
+  counts: Record<ItemType, number>;
+  checksum: { algorithm: 'SHA-256'; value: string };
+  sections: {
+    sourceData: { batches: ImportBatch[]; cases: StoredCase[] };
+    ruleOutput: {
+      importReports: ImportReport[];
+      validationRuns: ValidationRun[];
+      findings: Finding[];
+      screeningConfigs: StoredScreeningConfig[];
+      screeningRuns: ScreeningRun[];
+      candidatePairs: StoredCandidatePair[];
+    };
+    humanComments: { reviewerComments: ReviewerComment[] };
+    reviewDispositions: { decisionEntries: DecisionEntry[] };
+    aiSuggestions: never[];
+    humanDecisions: never[];
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Data models used by intake (design, "Data Models"; task 3.2)
 // ---------------------------------------------------------------------------
