@@ -16,6 +16,7 @@ import type {
   ValidateAllCases,
 } from '../services/browser-import-service.ts';
 import type { BackupService } from '../services/backup-service.ts';
+import type { RestoreService } from '../services/restore-service.ts';
 import type { BatchReader } from '../services/batch-reader.ts';
 import type { CandidateReader } from '../services/candidate-reader.ts';
 import type { CaseReader } from '../services/case-reader.ts';
@@ -92,6 +93,7 @@ export function App({
   settingsReader = null,
   exporter,
   backupService,
+  restoreService,
   handover = null,
   dataRefresh = null,
   broadcastChannelAvailable = true,
@@ -148,6 +150,8 @@ export function App({
   exporter?: ExportService | null;
   /** The BackupService of this tab (task 21.1); null shows the backup control as unavailable, undefined shows none. */
   backupService?: BackupService | null;
+  /** The RestoreService of this tab (task 22.2); null shows restore as unavailable, undefined shows none. */
+  restoreService?: RestoreService | null;
 }) {
   // Design 8.4: without IndexedDB no Core_Operation exists and only documentation pages show.
   const documentationOnly = capabilities?.missing.includes('indexeddb') === true;
@@ -190,7 +194,14 @@ export function App({
           />
           <Route
             path="/batches"
-            element={<BatchesPage reader={batchReader} backup={backupService} />}
+            element={
+              <BatchesPage
+                reader={batchReader}
+                backup={backupService}
+                restore={restoreService}
+                writer={writer}
+              />
+            }
           />
           <Route
             path="/validation"

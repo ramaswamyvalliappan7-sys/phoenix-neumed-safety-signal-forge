@@ -16,7 +16,7 @@
 // saved, a refusal) never reaches the ScreeningService. The ScreeningService itself also
 // runs at most once per Import_Batch in this tab and is never retried automatically. The
 // import is already committed when screening starts; a failed run never changes it.
-import type { Clock, Hasher, IdGenerator, WriteKind } from '../core/types.ts';
+import type { Clock, ConfigurationVersion, Hasher, IdGenerator, WriteKind } from '../core/types.ts';
 import {
   createRunWrite,
   openPnssfDatabase,
@@ -29,7 +29,14 @@ import {
   type CommentService,
   type CommentSubmission,
 } from './comment-service.ts';
+import {
+  BUNDLED_SCREENING_CONFIG,
+  configurationVersion,
+  validateConfig,
+} from '../core/config/index.ts';
+import { createBackupRestoreChecker } from './backup-restore-checker.ts';
 import { createImportService, type ImportOutcome, type ImportService } from './import-service.ts';
+import { createRestoreService, type RestoreService } from './restore-service.ts';
 import {
   createReviewService,
   type DispositionSubmission,
@@ -103,6 +110,8 @@ export interface BrowserServices {
   validateAllCases: ValidateAllCases;
   /** The CommentService.submitComment of this tab (task 13.3). */
   submitComment: SubmitComment;
+  /** Restore_Preview and confirmed restore of a Backup_File (task 22.2); opened on first use. */
+  restore: RestoreService;
 }
 
 /** True only for an import that stored cases (WriteKind 'import'); see design 5.11. */
@@ -125,6 +134,7 @@ export function createBrowserServices(deps: BrowserServicesDependencies): Browse
     review: ReviewService;
     validation: ValidationService;
     comments: CommentService;
+    runWrite: ReturnType<typeof createRunWrite>;
   };
   let services: Promise<TabServices> | null = null;
 
@@ -141,6 +151,7 @@ export function createBrowserServices(deps: BrowserServicesDependencies): Browse
         });
         const common = { runWrite, clock: deps.clock, ids: deps.ids, hasher: deps.hasher };
         return {
+          runWrite,
           importer: createImportService(common),
           screening: createScreeningService({
             ...common,
@@ -254,6 +265,43 @@ export function createBrowserServices(deps: BrowserServicesDependencies): Browse
 
   const submitComment: SubmitComment = async (submission) =>
     (await ready()).comments.submitComment(submission);
+  // One RestoreService per tab, so the pending preview survives between the two steps. It uses the
+  // same runWrite and writer role as every other write, and the bundled configuration stays in use.
+  async function bundledConfigurationVersion(): Promise<ConfigurationVersion | null> {
+    try {
+      const checked = validateConfig(BUNDLED_SCREENING_CONFIG);
+      return checked.ok ? await configurationVersion(checked.config, deps.hasher) : null;
+    } catch {
+      return null;
+    }
+  }
+  let restoreService: Promise<RestoreService> | null = null;
+  function restoreReady(): Promise<RestoreService> {
+    if (restoreService === null) {
+      restoreService = ready().then(async (s) =>
+        createRestoreService({
+          checker: createBackupRestoreChecker({
+            openDatabase: open,
+            hasher: deps.hasher,
+            activeConfigurationVersion: await bundledConfigurationVersion(),
+          }),
+          runWrite: s.runWrite,
+          writer: deps.writer,
+          hasher: deps.hasher,
+        }),
+      );
+      restoreService.catch(() => {
+        restoreService = null;
+      });
+    }
+    return restoreService;
+  }
+  const restore: RestoreService = Object.freeze({
+    preview: async (input: Parameters<RestoreService['preview']>[0]) =>
+      (await restoreReady()).preview(input),
+    confirm: async (request: Parameters<RestoreService['confirm']>[0]) =>
+      (await restoreReady()).confirm(request),
+  });
 
   return Object.freeze({
     importService,
@@ -264,5 +312,6 @@ export function createBrowserServices(deps: BrowserServicesDependencies): Browse
     submitDisposition,
     validateAllCases,
     submitComment,
+    restore,
   });
 }

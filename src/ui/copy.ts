@@ -1197,7 +1197,8 @@ export const copy = {
     'Every text value is checked with demonstration patterns before the file is created. If any value matches a pattern, the whole backup is refused and nothing is changed or redacted. The check misses some personal information and flags some harmless text.',
   backupStatementChecksum:
     'The file contains a checksum that can reveal accidental damage. It does not show that a file is unaltered, because anyone who edits the file can recompute it.',
-  backupStatementRestore: 'Restoring a backup file is not available in this version.',
+  backupStatementRestore:
+    'A backup file can be checked and restored in the section below. A restore only adds items that are not yet stored.',
   backupAvailability:
     'A backup only reads stored data. It works offline and in a read-only tab, and nothing is sent anywhere. The file may not be larger than 20,000,000 bytes.',
   backupButton: 'Create local backup',
@@ -1229,4 +1230,79 @@ export const copy = {
     'Backup failed, no file created. The finished file did not match its checksum.',
   backupFailedDownload: 'The browser could not start the download. This application saved nothing.',
   backupFailedUnexpected: 'Backup failed, no file created.',
+  // Restore from a local backup (task 22.2; design 9.2; ADS-19.1 to ADS-19.19, ADS-14.7). Texts hold
+  // only fixed wording, counts, and identifiers that passed an exact format check, never file content.
+  restoreHeading: 'Restore from a local backup',
+  restoreScope:
+    'Choose a backup file made by this application. The file is checked completely first. Nothing is stored until you confirm.',
+  restoreStatementHeading: 'Before you restore',
+  restoreStatementAddOnly:
+    'A restore only adds items whose identifiers are not stored yet. Stored items are never overwritten, merged, changed, or deleted, and restored identifiers and timestamps stay as they are in the file.',
+  restoreStatementRefusal:
+    'If any problem is found, the whole file is refused and nothing is stored. Every problem is listed.',
+  restoreStatementScreening:
+    'Every text value in the file is checked with demonstration patterns, like a backup. Any match refuses the whole file. The check misses some personal information and flags some harmless text.',
+  restoreStatementConfiguration:
+    'Restored screening configurations are kept for reference only. The configuration in use does not change.',
+  restoreStatementOffline:
+    'Checking and restoring work offline and in this tab only. Nothing is sent anywhere. Only the tab that can save data can confirm a restore. The file may not be larger than 20,000,000 bytes.',
+  restoreFileLabel: 'Backup file',
+  restoreCheckButton: 'Check backup file',
+  restoreNoFile: 'Choose a backup file first.',
+  restoreChecking: 'Checking the backup file.',
+  restoreUnavailable: 'Restore is not available because the stored data cannot be opened.',
+  restoreRefusedHeading: 'Restore refused. Nothing was stored.',
+  restoreRefusedMore: 'More problems were found than are listed here.',
+  restorePreviewHeading: 'Restore preview',
+  restorePreviewLead:
+    'The file passed every check. Nothing has been stored yet. Press Confirm restore to add the new items.',
+  restorePreviewNothingNew:
+    'Every item in this file is already stored with identical content. Confirming adds nothing.',
+  restorePreviewConflicts: 'Conflicting items: {count}.',
+  restoreTableCaption: 'Items in the backup file by type',
+  restoreColumnType: 'Item type',
+  restoreColumnNew: 'New (will be added)',
+  restoreColumnIdentical: 'Already present (left unchanged)',
+  restoreItemBatch: 'Import batches',
+  restoreItemCase: 'Cases',
+  restoreItemImportReport: 'Import reports',
+  restoreItemValidationRun: 'Validation runs',
+  restoreItemFinding: 'Findings',
+  restoreItemReviewerComment: 'Human comments',
+  restoreItemScreeningConfig: 'Screening configurations',
+  restoreItemScreeningRun: 'Screening runs',
+  restoreItemCandidatePair: 'Candidate pairs',
+  restoreItemDecisionEntry: 'Decision entries',
+  restoreConfigurationsReference:
+    'Screening configurations kept for reference only, because they differ from the configuration in use: {versions}.',
+  restoreNotCompared: 'Restored and existing records have not been compared with each other.',
+  restoreConfirmButton: 'Confirm restore',
+  restoreConfirmHint: 'Nothing is stored until you press Confirm restore.',
+  restoreWriterPending:
+    'Restore cannot be confirmed for now. This tab is still checking whether it can have exclusive access to save data.',
+  restoreWriterUnavailable:
+    'Restore cannot be confirmed in this tab because it does not have exclusive access to save data.',
+  restoreBusy: 'Restoring. Please wait.',
+  restoreProblemHeading: 'Restore problem',
+  restoreCommitted:
+    'Restore complete. {added} items were added and {identical} items were already present. Nothing that was stored before was changed or deleted.',
+  restoreAlreadyPresent:
+    'Nothing was added. Every item in the file is already stored with identical content, and the stored data is unchanged.',
+  restoreStale:
+    'Stored data changed elsewhere, so the restore was not saved and nothing was stored. Check the backup file again to get a new preview.',
+  restoreNotConfirmed: 'The restore was not confirmed, so nothing was stored.',
+  restoreSuperseded:
+    'This preview is out of date because another file was checked since. Nothing was stored. Check the file again.',
+  restoreUnknownPreview:
+    'There is no preview to confirm. Nothing was stored. Check a backup file first.',
+  restorePlanInvalid:
+    'The restore plan could not be trusted, so nothing was stored. Check the backup file again.',
+  restoreConfigurationInvalid:
+    'A restored screening configuration could not be verified, so nothing was stored.',
+  restoreInProgress: 'A restore is already running. Nothing more was started.',
+  restoreFailedUnexpected:
+    'The restore ended unexpectedly, so it is not known whether anything was stored. A restore stores every item or none. Check the backup file again to see what is stored.',
+  restoreOffer:
+    'To compare restored records with the records that were already stored, start a full screening run on the Duplicate candidates page. Screening is never started automatically.',
+  restoreOfferLink: 'Open Duplicate candidates',
 } as const;

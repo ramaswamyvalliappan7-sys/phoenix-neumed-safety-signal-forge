@@ -2,7 +2,12 @@ export * from './format.ts';
 export * from './privacy.ts';
 export * from './restore-types.ts';
 export * from './restore-identity.ts';
-export { planRestore, type PlanRestoreOptions } from './restore-plan.ts';
+export {
+  isIssuedRestorePlan,
+  isIssuedRestorePreview,
+  planRestore,
+  type PlanRestoreOptions,
+} from './restore-plan.ts';
 export {
   MAX_LISTED_PROBLEMS,
   isUsableStoreRevision,

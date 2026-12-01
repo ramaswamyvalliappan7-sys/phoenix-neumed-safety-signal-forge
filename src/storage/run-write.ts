@@ -87,9 +87,20 @@ export interface RunWriteDependencies {
   /** Called once after a T2 transaction has completed (task 18.1 posts it to other tabs). */
   onCommitted?: (revision: number, kind: WriteKind) => void;
 }
+/**
+ * Optional contract of one write (task 22.2). xpectedStartRevision is the Store_Revision that
+ * the caller's own earlier read (for example a Restore_Preview) was based on. When it is given,
+ * the write is a Stale_Write unless the Store_Revision read in T1 equals it, and T2 checks the
+ * current Store_Revision against it again inside the transaction that writes the data. Without
+ * it, runWrite behaves exactly as before.
+ */
+export interface WriteOptions {
+  expectedStartRevision?: number;
+}
 export type RunWrite = <T>(
   kind: WriteKind,
   prepare: (ctx: WriteContext) => Promise<PreparedWrite<T>>,
+  options?: WriteOptions,
 ) => Promise<WriteResult<T>>;
 /** Stores that a Write_Operation may add items to. meta, operations, and the reserved stores are never among them. */
 type DataStore = Exclude<StoreName, 'meta' | 'operations' | 'aiSuggestions' | 'humanDecisions'>;
@@ -223,6 +234,14 @@ function abortQuietly(tx: PnssfWriteTransaction): void {
     // The transaction has already aborted or finished; its outcome is read from tx.done.
   }
 }
+/** The caller's expected Store_Revision, undefined when none was given, 'invalid' when malformed. */
+function readExpectedRevision(options: unknown): number | undefined | 'invalid' {
+  if (options === undefined) return undefined;
+  if (typeof options !== 'object' || options === null) return 'invalid';
+  const value: unknown = (options as { expectedStartRevision?: unknown }).expectedStartRevision;
+  if (value === undefined) return undefined;
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : 'invalid';
+}
 /** Opens a read-write transaction and its settled outcome. The only transaction opener of src/storage. */
 function openReadWrite(
   db: PnssfDatabase,
@@ -302,6 +321,7 @@ async function runT2(
   db: PnssfDatabase,
   operationId: string,
   startRevision: number,
+  expectedRevision: number | undefined,
   endedAt: IsoUtc,
   adds: readonly CheckedAdd[],
 ): Promise<T2Outcome> {
@@ -323,7 +343,10 @@ async function runT2(
   try {
     const revision = await tx.objectStore('meta').get('storeRevision');
     const current: unknown = revision?.value;
-    if (current !== startRevision) {
+    if (
+      current !== startRevision ||
+      (expectedRevision !== undefined && current !== expectedRevision)
+    ) {
       foundRevision = typeof current === 'number' ? current : Number.NaN;
       abortQuietly(tx);
     } else {
@@ -388,9 +411,20 @@ export function createRunWrite(deps: RunWriteDependencies): RunWrite {
   return async function runWrite<T>(
     kind: WriteKind,
     prepare: (ctx: WriteContext) => Promise<PreparedWrite<T>>,
+    options?: WriteOptions,
   ): Promise<WriteResult<T>> {
     const refusal = writerRefusal(deps.writer);
     if (refusal !== null) return { kind: 'not-writer', reason: refusal };
+    const expectedRevision = readExpectedRevision(options);
+    if (expectedRevision === 'invalid') {
+      // A malformed expectation cannot be honoured, so nothing is started or stored.
+      return {
+        kind: 'aborted',
+        cause: 'unknown',
+        message: copy.writeFailedNotice,
+        failureRecorded: false,
+      };
+    }
     let marker: OperationMarker;
     try {
       marker = {
@@ -420,6 +454,17 @@ export function createRunWrite(deps: RunWriteDependencies): RunWrite {
       };
     }
     const { startRevision } = first;
+    if (expectedRevision !== undefined && expectedRevision !== startRevision) {
+      // The stored data changed after the caller's own read: nothing is prepared or stored.
+      const failureRecorded = await runT3(deps, operationId, 'failed', 'stale');
+      return {
+        kind: 'stale',
+        expectedRevision,
+        foundRevision: startRevision,
+        message: copy.writeStaleNotice,
+        failureRecorded,
+      };
+    }
     const ctx: WriteContext = Object.freeze({ startRevision, operationId });
     let prepared: unknown;
     try {
@@ -463,7 +508,14 @@ export function createRunWrite(deps: RunWriteDependencies): RunWrite {
       const failureRecorded = await runT3(deps, operationId, 'failed', 'unknown');
       return { kind: 'not-writer', reason: lostRole, failureRecorded };
     }
-    const second = await runT2(deps.db, operationId, startRevision, endedAt, adds);
+    const second = await runT2(
+      deps.db,
+      operationId,
+      startRevision,
+      expectedRevision,
+      endedAt,
+      adds,
+    );
     if (second.kind === 'committed') {
       const revision = startRevision + 1;
       let notified = false;
@@ -486,7 +538,7 @@ export function createRunWrite(deps: RunWriteDependencies): RunWrite {
       const failureRecorded = await runT3(deps, operationId, 'failed', 'stale');
       return {
         kind: 'stale',
-        expectedRevision: startRevision,
+        expectedRevision: expectedRevision ?? startRevision,
         foundRevision: second.foundRevision,
         message: copy.writeStaleNotice,
         failureRecorded,

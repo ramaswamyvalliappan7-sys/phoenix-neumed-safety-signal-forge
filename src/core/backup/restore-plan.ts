@@ -28,6 +28,30 @@ import {
 import { itemLabel } from './restore-schema.ts';
 import type { StoreSnapshotIndex } from '../types.ts';
 
+// Issued plans (task 22.2). A plan or preview is committable only when this module issued it: the
+// registry is private, keyed by object identity, and holds the canonical text of what was issued.
+// A copy, a hand-built object, or an object that changed after it was issued is not recognised.
+// planRestore is the only function that adds to the registry, and it accepts only a ValidatedBackup.
+const issuedPlans = new WeakMap<object, string>();
+const issuedPreviews = new WeakMap<object, string>();
+function isIssued(registry: WeakMap<object, string>, value: unknown): boolean {
+  if (typeof value !== 'object' || value === null || !Object.isFrozen(value)) return false;
+  const text = registry.get(value);
+  if (text === undefined) return false;
+  try {
+    return canonicalJson(value) === text;
+  } catch {
+    return false;
+  }
+}
+/** True only for a RestorePlan object that planRestore issued and that has not changed since. */
+export function isIssuedRestorePlan(value: unknown): value is RestorePlan {
+  return isIssued(issuedPlans, value);
+}
+/** True only for a RestorePreview object that planRestore issued and that has not changed since. */
+export function isIssuedRestorePreview(value: unknown): value is RestorePreview {
+  return isIssued(issuedPreviews, value);
+}
 export interface PlanRestoreOptions {
   /** The Configuration_Version in use. New configurations equal to it are not "reference only". */
   activeConfigurationVersion?: ConfigurationVersion | null;
@@ -155,5 +179,7 @@ function planChecked(
   const plan: RestorePlan = { startRevision: revision, adds };
   deepFreeze(preview);
   deepFreeze(plan);
+  issuedPreviews.set(preview, canonicalJson(preview));
+  issuedPlans.set(plan, canonicalJson(plan));
   return { ok: true, preview, plan };
 }

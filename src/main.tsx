@@ -296,6 +296,7 @@ createRoot(rootElement).render(
         isScreeningRunning={services?.isScreeningRunning ?? null}
         comparisonReader={comparisonReader}
         submitDisposition={services?.submitDisposition ?? null}
+        restoreService={services?.restore ?? null}
         decisionHistoryReader={decisionHistoryReader}
         batchReader={batchReader}
         validationRunReader={validationRunReader}

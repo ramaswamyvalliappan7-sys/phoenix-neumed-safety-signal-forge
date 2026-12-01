@@ -976,9 +976,7 @@ describe('writer role is rechecked after preparation, immediately before T2', ()
       },
     };
   }
-  async function pausedRun(
-    change: (w: Switchable) => void,
-  ): Promise<{
+  async function pausedRun(change: (w: Switchable) => void): Promise<{
     db: PnssfDatabase;
     result: unknown;
     logs: TxLog[];
@@ -1128,4 +1126,91 @@ describe('writer role is rechecked after preparation, immediately before T2', ()
       'notify 1 review-disposition',
     ]);
   });
+});
+
+// Task 22.2: the optional expectedStartRevision contract. Without it every earlier test above
+// still describes runWrite exactly; with it the write is a Stale_Write unless the Store_Revision
+// is the one the caller's own earlier read was based on (checked after T1 and inside T2).
+describe('runWrite expectedStartRevision (task 22.2)', () => {
+  it('commits when the expected revision is the stored revision', async () => {
+    const db = await fresh.open();
+    const { runWrite, notified } = setup(db);
+    const result = await runWrite('review-disposition', ready(dispositionPlan(entry(1))), {
+      expectedStartRevision: 0,
+    });
+    expect(result).toMatchObject({ kind: 'committed', revision: 1 });
+    expect(await revision(db)).toBe(1);
+    expect(notified).toEqual([[1, 'review-disposition']]);
+  });
+  it('treats an omitted or undefined expectation exactly like the original contract', async () => {
+    const db = await fresh.open();
+    const { runWrite } = setup(db);
+    expect(await runWrite('review-disposition', ready(dispositionPlan(entry(1))))).toMatchObject({
+      kind: 'committed',
+      revision: 1,
+    });
+    expect(
+      await runWrite('review-disposition', ready(dispositionPlan(entry(2))), {}),
+    ).toMatchObject({ kind: 'committed', revision: 2 });
+    expect(
+      await runWrite('review-disposition', ready(dispositionPlan(entry(3))), {
+        expectedStartRevision: undefined,
+      } as never),
+    ).toMatchObject({ kind: 'committed', revision: 3 });
+  });
+  it('refuses a stale preview before preparing anything and records cause stale', async () => {
+    const db = await fresh.open();
+    const { runWrite, notified } = setup(db);
+    await runWrite('review-disposition', ready(dispositionPlan(entry(1))));
+    const prepare = vi.fn(() => Promise.resolve(dispositionPlan(entry(2))));
+    const result = await runWrite('review-disposition', prepare, { expectedStartRevision: 0 });
+    expect(result).toMatchObject({
+      kind: 'stale',
+      expectedRevision: 0,
+      foundRevision: 1,
+      message: copy.writeStaleNotice,
+      failureRecorded: true,
+    });
+    expect(prepare).not.toHaveBeenCalled();
+    expect(await revision(db)).toBe(1);
+    expect(await listDecisionEntries(db)).toEqual([entry(1)]);
+    const stored = await markers(db);
+    expect(stored).toHaveLength(2);
+    expect(stored[1]).toMatchObject({ status: 'failed', failureCause: 'stale' });
+    expect(notified).toEqual([[1, 'review-disposition']]);
+  });
+  it('refuses at T2 when the revision changed during preparation, storing nothing', async () => {
+    const db = await fresh.open();
+    const other = await fresh.open();
+    const { runWrite } = setup(db);
+    const second = setup(other, { ids: createSequentialIdGenerator(100) });
+    const result = await runWrite(
+      'review-disposition',
+      async () => {
+        await second.runWrite('review-disposition', ready(dispositionPlan(entry(9))));
+        return dispositionPlan(entry(1));
+      },
+      { expectedStartRevision: 0 },
+    );
+    expect(result).toMatchObject({ kind: 'stale', expectedRevision: 0, foundRevision: 1 });
+    expect(await revision(db)).toBe(1);
+    expect(await listDecisionEntries(db)).toEqual([entry(9)]);
+    expect((await markers(db)).map((m) => m.status).sort()).toEqual(['committed', 'failed']);
+  });
+  it.each([-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, '0', null])(
+    'refuses the malformed expectation %j before any transaction',
+    async (bad) => {
+      const db = await fresh.open();
+      const { runWrite } = setup(db);
+      const prepare = vi.fn(() => Promise.resolve(dispositionPlan(entry(1))));
+      const result = await runWrite('review-disposition', prepare, {
+        expectedStartRevision: bad as unknown as number,
+      });
+      expect(result).toMatchObject({ kind: 'aborted', cause: 'unknown', failureRecorded: false });
+      expect(prepare).not.toHaveBeenCalled();
+      expect(await markers(db)).toEqual([]);
+      expect(await revision(db)).toBe(0);
+      expect(await dataCounts(db)).toEqual(EMPTY_DATA);
+    },
+  );
 });
