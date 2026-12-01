@@ -99,7 +99,7 @@ export interface BackupService {
 const APP_VERSION =
   /^\d{1,6}\.\d{1,6}\.\d{1,6}(?:-[0-9A-Za-z.-]{1,32})?(?:\+[0-9A-Za-z.-]{1,32})?$/;
 
-const BACKED_UP_STORES = [
+export const BACKED_UP_STORES = [
   'batches',
   'cases',
   'importReports',

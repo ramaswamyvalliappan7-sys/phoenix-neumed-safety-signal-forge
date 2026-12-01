@@ -483,6 +483,22 @@ class Gate {
     return result;
   }
 
+  /** Every failing item (one failure per item, in section order), at most max. No relationship check. */
+  runAll(sections: BackupSections, max: number): BackupGateFailure[] {
+    const failures: BackupGateFailure[] = [];
+    for (const collection of BACKUP_COLLECTIONS) {
+      const items = collection.items(sections);
+      for (let position = 0; position < items.length; position += 1) {
+        const failure = this.item(collection, items[position], position);
+        if (failure !== null) {
+          failures.push(failure);
+          if (failures.length >= max) return failures;
+        }
+      }
+    }
+    return failures;
+  }
+
   run(sections: BackupSections): BackupGateFailure | null {
     for (const collection of BACKUP_COLLECTIONS) {
       const items = collection.items(sections);
@@ -635,4 +651,17 @@ class Gate {
  */
 export function screenBackupSections(sections: BackupSections): BackupGateFailure | null {
   return new Gate().run(sections);
+}
+
+/**
+ * Restore (task 22.1): every item that fails the same gate as the export, one failure per item, at
+ * most max. Uses the same rules and the same refusal fields as screenBackupSections; nothing is
+ * redacted. The Import_Batch to Import_Report link is checked by the restore reference stage, which
+ * also accepts a report that is already in the Local_Store.
+ */
+export function screenBackupSectionsAll(
+  sections: BackupSections,
+  max: number,
+): BackupGateFailure[] {
+  return new Gate().runAll(sections, max);
 }

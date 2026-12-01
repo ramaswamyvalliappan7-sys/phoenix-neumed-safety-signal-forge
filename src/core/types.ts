@@ -480,9 +480,14 @@ export type ItemType =
   | 'screeningRun'
   | 'candidatePair'
   | 'decisionEntry';
+/**
+ * One consistent read-only snapshot of the existing Local_Store (task 22.1). canonicalById holds the exact
+ * canonical JSON text of each complete stored item by identity (a Candidate_Pair uses the JSON text of
+ * [runId, pairKey]). storeRevision is null when the meta record was missing; the planner then refuses.
+ */
 export interface StoreSnapshotIndex {
-  contentHashById: Record<ItemType, Map<string, string>>;
-  storeRevision: number;
+  canonicalById: Record<ItemType, Map<string, string>>;
+  storeRevision: number | null;
 }
 export interface RestorePlan {
   startRevision: number;
