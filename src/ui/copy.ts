@@ -1139,6 +1139,50 @@ export const copy = {
   documentationOnlyBody:
     'Local browser storage (IndexedDB) is not available, so this page cannot be used. Only the overview and settings pages remain available as documentation.',
   persistenceAdvice: 'Keep a copy of any data you need.',
+  // Local data page (task 23.1; ADS-15.16, ADS-15.18 to ADS-15.23).
+  navLocalData: 'Local data',
+  localDataIntro:
+    'This page explains where this demonstration keeps its data and how to keep a separate copy. It also hosts the backup, restore, and CSV export controls.',
+  localDataLocationHeading: 'Where the data is stored',
+  localDataLocationStored:
+    'Synthetic demonstration data is stored locally in this browser\'s site storage (the Local_Store).',
+  localDataLocationNoSync:
+    'The data is not automatically synchronised between browsers, browser profiles, or devices.',
+  localDataLocationNoUpload:
+    'This application does not upload the contents of the Local_Store to an external server.',
+  localDataLocationOffline:
+    'Working offline does not guarantee that the data is kept permanently.',
+  localDataLossHeading: 'How data can be lost, and backup',
+  localDataLossCleared: 'Browser storage can be cleared or lost.',
+  localDataLossCauses:
+    'A change of browser or device, deletion of a browser profile, removal of site data, and storage eviction by the browser can each remove the data permanently.',
+  localDataLossBackup:
+    'A Local_Backup is the way this application offers to keep a separate copy. Create a backup and keep it safely before you clear browser storage.',
+  localDataPersistenceHeading: 'Persistent storage',
+  localDataPersistenceGranted: 'Persistent storage granted.',
+  localDataPersistenceNotGranted: 'Persistent storage not granted.',
+  localDataPersistenceUnsupported: 'Persistent storage unsupported or unavailable.',
+  localDataPersistenceNotChecked: 'Persistent storage not checked yet.',
+  localDataPersistenceUnknown: 'The storage status is not available on this page.',
+  localDataPersistenceNote:
+    'Persistent storage is a browser setting. It does not guarantee that data survives deletion by the user, device failure, or clearing of browser data.',
+  localDataRegulatoryHeading: 'Limitations',
+  localDataRegulatoryRecords:
+    'The Local_Store and the Decision_History are not clinically validated and not regulatory-approved records.',
+  localDataRegulatoryAudit:
+    'The Local_Store and the Decision_History are not a regulatory-compliant audit trail, and this application does not claim to provide one.',
+  localDataRegulatoryDemo:
+    'It is a synthetic demonstration system. It is not a production pharmacovigilance safety database.',
+  localDataControlsHeading: 'Backup, restore, and CSV export',
+  localDataControlsIntro:
+    'These controls can be used in a Read_Only_Tab for backup and export. Restore can only be confirmed in the Writer_Tab.',
+  localDataRemovalHeading: 'Removing this site\'s data',
+  localDataRemovalGuidance:
+    'Your browser\'s settings include a section for site data, cookies, or storage, where data kept by this site can be found and removed. The location and wording differ between browsers and versions, and this page does not give browser-specific steps.',
+  localDataRemovalPermanent:
+    'Removing this site\'s data permanently deletes every item stored locally by this application, including the complete Decision_History.',
+  localDataRemovalUndone: 'Removal cannot be undone through this application.',
+  localDataRemovalBackupFirst: 'Create a backup first.',
   // CSV exports (task 20.1; design 9.1, 10, 12.4; ADS-18.4 to ADS-18.13).
   exportHeading: 'Export as CSV',
   exportStatementHeading: 'Before you export',

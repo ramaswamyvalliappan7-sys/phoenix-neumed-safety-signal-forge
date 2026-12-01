@@ -224,10 +224,10 @@ async function readOnlyWriter(): Promise<WriterCoordinator> {
   return writer;
 }
 
-describe('placement on the Batches page', () => {
+describe('placement on the Local data page', () => {
   it('offers the backup control in a Read_Only_Tab', async () => {
     const writer = await readOnlyWriter();
-    window.location.hash = '#/batches';
+    window.location.hash = '#/local-data';
     render(
       <HashRouter>
         <App writer={writer} backupService={stub(STARTED).service} />
@@ -243,7 +243,7 @@ describe('placement on the Batches page', () => {
 
   it('shows no backup control when no service is given, and none on other pages', async () => {
     const writer = await readOnlyWriter();
-    window.location.hash = '#/batches';
+    window.location.hash = '#/local-data';
     const first = render(
       <HashRouter>
         <App writer={writer} />
@@ -262,7 +262,7 @@ describe('placement on the Batches page', () => {
 
   it('announces the outcome in the status region from the page', async () => {
     const writer = await readOnlyWriter();
-    window.location.hash = '#/batches';
+    window.location.hash = '#/local-data';
     render(
       <HashRouter>
         <App writer={writer} backupService={stub(STARTED).service} />

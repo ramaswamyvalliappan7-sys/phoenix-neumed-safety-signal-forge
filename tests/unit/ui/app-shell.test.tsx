@@ -93,6 +93,7 @@ describe('application shell: navigation and routing', () => {
       'Validation',
       'Duplicate candidates',
       'Decision history',
+      'Local data',
       'Settings',
     ]);
   });

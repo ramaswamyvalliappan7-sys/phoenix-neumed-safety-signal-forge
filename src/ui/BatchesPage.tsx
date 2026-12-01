@@ -2,13 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { REDACTED_PLACEHOLDER } from '../core/privacy/screen.ts';
 import type { IsoUtc } from '../core/types.ts';
-import type { BackupService } from '../services/backup-service.ts';
-import type { RestoreService } from '../services/restore-service.ts';
 import type { BatchListEntry, BatchListing, BatchReader } from '../services/batch-reader.ts';
-import { BackupPanel } from './BackupPanel.tsx';
 import { copy } from './copy.ts';
-import { RestorePanel } from './RestorePanel.tsx';
-import type { WriterStatusSource } from './StatusBar.tsx';
 
 // Batches page (task 13.2; design 3 "Batch provenance", 12.4; ADS-1.5, ADS-1.6, INT-1.6,
 // INT-9.4, INT-9.5).
@@ -39,22 +34,7 @@ function ProblemMessage({ text }: { text: string }) {
   );
 }
 
-export function BatchesPage({
-  reader,
-  backup,
-  restore,
-  writer,
-}: {
-  reader: BatchReader | null;
-  /** The BackupService of this tab; undefined shows no backup panel, null shows it unavailable. */
-  backup?: BackupService | null | undefined;
-  /** The RestoreService of this tab (task 22.2); undefined shows no restore panel, null shows it unavailable. */
-  restore?: RestoreService | null | undefined;
-  /** The writer status of this tab; the restore panel needs it to enable Confirm restore. */
-  writer?: WriterStatusSource | undefined;
-}) {
-  // Reloads the list after a restore stored items (the loader is keyed by this counter).
-  const [loadedVersion, setLoadedVersion] = useState(0);
+export function BatchesPage({ reader }: { reader: BatchReader | null }) {
   return (
     <>
       <h1 className="mb-4 text-2xl font-semibold">{copy.navBatches}</h1>
@@ -64,15 +44,7 @@ export function BatchesPage({
       {reader === null ? (
         <ProblemMessage text={copy.batchesUnavailable} />
       ) : (
-        <BatchesLoader key={loadedVersion} reader={reader} />
-      )}
-      {backup !== undefined && <BackupPanel backup={backup} />}
-      {restore !== undefined && writer !== undefined && (
-        <RestorePanel
-          restore={restore}
-          writer={writer}
-          onRestored={() => setLoadedVersion((v) => v + 1)}
-        />
+        <BatchesLoader reader={reader} />
       )}
     </>
   );

@@ -41,6 +41,7 @@ import { DuplicateCandidatesPage } from './DuplicateCandidatesPage.tsx';
 import { PageErrorBoundary } from './ErrorBoundary.tsx';
 import { HandoverOffer, type HandoverSource } from './HandoverOffer.tsx';
 import { ImportPage } from './ImportPage.tsx';
+import { LocalDataPage } from './LocalDataPage.tsx';
 import { InterruptedOperationsNotice, NewerVersionNotice } from './InterruptedOperationsNotice.tsx';
 import type { InterruptedOperationsStore } from './interrupted-operations.ts';
 import { NotFoundPage, OverviewPage } from './pages.tsx';
@@ -63,6 +64,7 @@ export const PRIMARY_NAVIGATION = [
   { path: '/validation', label: copy.navValidation },
   { path: '/duplicate-candidates', label: copy.navDuplicateCandidates },
   { path: '/decision-history', label: copy.navDecisionHistory },
+  { path: '/local-data', label: copy.navLocalData },
   { path: '/settings', label: copy.navSettings },
 ] as const;
 
@@ -197,9 +199,6 @@ export function App({
             element={
               <BatchesPage
                 reader={batchReader}
-                backup={backupService}
-                restore={restoreService}
-                writer={writer}
               />
             }
           />
@@ -241,6 +240,18 @@ export function App({
           <Route
             path="/decision-history"
             element={<DecisionHistoryPage reader={decisionHistoryReader} exporter={exporter} />}
+          />
+          <Route
+            path="/local-data"
+            element={
+              <LocalDataPage
+                persistence={persistence}
+                backup={backupService}
+                restore={restoreService}
+                exporter={exporter}
+                writer={writer}
+              />
+            }
           />
           <Route
             path="/settings"
