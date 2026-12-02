@@ -1,5 +1,7 @@
 import { useCallback, useId, useState, useSyncExternalStore } from 'react';
 import type { WriterCoordinator } from '../coordination/index.ts';
+import { Button } from './components/Button.tsx';
+import { NoticeBand } from './components/NoticeBand.tsx';
 import { copy } from './copy.ts';
 import { hasUnsavedWork } from './unsaved-work.ts';
 
@@ -70,49 +72,32 @@ export function HandoverOffer({
     announce(copy.handoverDeclined);
     focusMain();
   };
-  const buttonClass =
-    'min-h-11 min-w-11 rounded-control border border-primary px-4 py-2 font-medium';
   return (
-    <section
-      aria-labelledby={headingId}
-      className="border-b border-primary/30 bg-primary/10 px-4 py-3 text-sm"
-    >
-      <div className="mx-auto max-w-7xl">
-        <h2 id={headingId} className="font-semibold">
-          {copy.handoverLabel}
-        </h2>
-        <p role="alert" className="mt-1">
-          {copy.handoverOfferText}
+    <NoticeBand tone="brand" aria-labelledby={headingId}>
+      <h2 id={headingId} className="font-semibold">
+        {copy.handoverLabel}
+      </h2>
+      <p role="alert" className="mt-1">
+        {copy.handoverOfferText}
+      </p>
+      {warnUnsaved && (
+        <p role="alert" className="mt-1 font-medium text-warning-text">
+          {copy.handoverUnsavedWarning}
         </p>
-        {warnUnsaved && (
-          <p role="alert" className="mt-1 font-medium">
-            {copy.handoverUnsavedWarning}
-          </p>
-        )}
-        {failed && (
-          <p role="alert" className="mt-1 font-medium text-error-text">
-            {copy.handoverReloadFailed}
-          </p>
-        )}
-        <div className="mt-2 flex flex-wrap gap-2">
-          <button
-            type="button"
-            className={`${buttonClass} bg-primary text-white`}
-            disabled={busy}
-            onClick={accept}
-          >
-            {busy ? copy.handoverReloading : copy.handoverAccept}
-          </button>
-          <button
-            type="button"
-            className={`${buttonClass} text-primary`}
-            disabled={busy}
-            onClick={decline}
-          >
-            {copy.handoverDecline}
-          </button>
-        </div>
+      )}
+      {failed && (
+        <p role="alert" className="mt-1 font-medium text-error-text">
+          {copy.handoverReloadFailed}
+        </p>
+      )}
+      <div className="mt-2 flex flex-wrap gap-2">
+        <Button disabled={busy} onClick={accept}>
+          {busy ? copy.handoverReloading : copy.handoverAccept}
+        </Button>
+        <Button variant="secondary" disabled={busy} onClick={decline}>
+          {copy.handoverDecline}
+        </Button>
       </div>
-    </section>
+    </NoticeBand>
   );
 }

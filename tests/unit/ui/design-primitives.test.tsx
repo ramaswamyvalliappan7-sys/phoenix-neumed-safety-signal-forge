@@ -8,6 +8,7 @@ import { Button, buttonClasses } from '../../../src/ui/components/Button.tsx';
 import { Card } from '../../../src/ui/components/Card.tsx';
 import { Disclosure } from '../../../src/ui/components/Disclosure.tsx';
 import { Notice } from '../../../src/ui/components/Notice.tsx';
+import { NoticeBand } from '../../../src/ui/components/NoticeBand.tsx';
 import { PageHeader } from '../../../src/ui/components/PageHeader.tsx';
 
 describe('Button', () => {
@@ -92,13 +93,13 @@ describe('Notice', () => {
   });
 
   it('uses a different icon shape for each tone', () => {
-    const shapes = (['neutral', 'info', 'warning', 'error'] as const).map((tone) => {
+    const shapes = (['neutral', 'brand', 'info', 'warning', 'error'] as const).map((tone) => {
       const { container, unmount } = render(<Notice tone={tone}>x</Notice>);
       const shape = container.querySelector('svg')?.getAttribute('data-icon');
       unmount();
       return shape;
     });
-    expect(new Set(shapes).size).toBe(4);
+    expect(new Set(shapes).size).toBe(5);
   });
 });
 
@@ -145,5 +146,29 @@ describe('Disclosure', () => {
       </Disclosure>,
     );
     expect(container.querySelector('details')).toHaveAttribute('open');
+  });
+});
+
+describe('NoticeBand', () => {
+  it('keeps the element, name and live role given by the caller', () => {
+    render(
+      <NoticeBand as="div" tone="info" role="status" aria-label="Connection status">
+        <p>Offline.</p>
+      </NoticeBand>,
+    );
+    const band = screen.getByRole('status', { name: 'Connection status' });
+    expect(band.tagName).toBe('DIV');
+    expect(band).toHaveAttribute('data-tone', 'info');
+    expect(band.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('is a named region by default', () => {
+    render(
+      <NoticeBand tone="warning" aria-labelledby="band-heading">
+        <h2 id="band-heading">Browser storage may be removed</h2>
+      </NoticeBand>,
+    );
+    const band = screen.getByRole('region', { name: 'Browser storage may be removed' });
+    expect(band.querySelector('svg')).toHaveAttribute('data-icon', 'triangle');
   });
 });

@@ -5,6 +5,7 @@ import {
   type PersistenceMonitor,
   type PersistenceStatus,
 } from '../services/platform/storage-persistence.ts';
+import { NoticeBand } from './components/NoticeBand.tsx';
 import { copy } from './copy.ts';
 
 // Browser capability notice and persistent-storage warning (design 8.4; ADS-15.13, ADS-15.15,
@@ -43,11 +44,8 @@ export function CapabilityNotice({ report }: { report: CapabilityReport | null }
   const headingId = useId();
   if (report === null || report.missing.length === 0) return null;
   return (
-    <section
-      aria-labelledby={headingId}
-      className="border-b border-warning-text/30 bg-warning-bg px-4 py-3 text-sm text-warning-text"
-    >
-      <div className="mx-auto max-w-7xl">
+    <NoticeBand tone="warning" aria-labelledby={headingId}>
+      <div>
         <h2 id={headingId} className="font-semibold">
           {copy.capabilityHeading}
         </h2>
@@ -69,7 +67,7 @@ export function CapabilityNotice({ report }: { report: CapabilityReport | null }
           </p>
         )}
       </div>
-    </section>
+    </NoticeBand>
   );
 }
 
@@ -92,19 +90,14 @@ function PersistenceWarningInner({ monitor }: { monitor: PersistenceMonitor }) {
   return (
     <div aria-live="polite">
       {persistenceWarningNeeded(status) && (
-        <section
-          aria-labelledby={headingId}
-          className="border-b border-warning-text/30 bg-warning-bg px-4 py-3 text-sm text-warning-text"
-        >
-          <div className="mx-auto max-w-7xl">
-            <h2 id={headingId} className="font-semibold">
-              {copy.persistenceWarningHeading}
-            </h2>
-            <p className="mt-1">
-              {PERSISTENCE_TEXT[status]} {copy.persistenceAdvice}
-            </p>
-          </div>
-        </section>
+        <NoticeBand tone="warning" aria-labelledby={headingId}>
+          <h2 id={headingId} className="font-semibold">
+            {copy.persistenceWarningHeading}
+          </h2>
+          <p className="mt-1">
+            {PERSISTENCE_TEXT[status]} {copy.persistenceAdvice}
+          </p>
+        </NoticeBand>
       )}
     </div>
   );

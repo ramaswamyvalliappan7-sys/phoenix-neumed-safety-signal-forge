@@ -1,7 +1,8 @@
-import { useCallback, useSyncExternalStore } from 'react';
+import { useCallback, useSyncExternalStore, type ReactNode } from 'react';
 import type { ReadOnlyReason } from '../core/types.ts';
 import type { CoordinatorPhase, WriterCoordinator } from '../coordination/index.ts';
 import type { Announcement } from './announcer.ts';
+import { NoticeIcon, type NoticeTone } from './components/Notice.tsx';
 import { copy } from './copy.ts';
 
 // Status bar of the persistent chrome (design 12.3 item 2, 8.1; ADS-20.4, ADS-20.5;
@@ -85,13 +86,13 @@ export function StatusBar({
       role="status"
       aria-live="polite"
       aria-label={copy.statusBarLabel}
-      className="border-b border-slate-200 bg-white px-4 py-2 text-sm"
+      className="border-b border-line bg-white text-sm"
     >
-      <div className="mx-auto max-w-7xl">
+      <div className="mx-auto max-w-page px-4 py-2 sm:px-6 lg:px-8">
         <WriterStatusText phase={phase} reason={reason} />
-        {notice !== null && notice !== '' && <p className="mt-1">{notice}</p>}
+        {notice !== null && notice !== '' && <p className="mt-1 text-ink">{notice}</p>}
         {announcement !== null && (
-          <p key={announcement.id} className="mt-1 font-medium">
+          <p key={announcement.id} className="mt-1 font-medium text-ink">
             {announcement.text}
           </p>
         )}
@@ -100,27 +101,63 @@ export function StatusBar({
   );
 }
 
+// Redesign phase 2: the state is a short chip (icon shape and word) followed by the
+// explanation. Confirmed editing uses the brand tone; "checking" is neutral; read-only
+// because another tab edits is information; every other read-only reason is a problem
+// (warning). The words are unchanged; colour and icon only repeat them.
+const CHIP: Readonly<Record<NoticeTone, string>> = {
+  neutral: 'border-line bg-subtle text-ink',
+  brand: 'border-brand-100 bg-brand-50 text-brand-800',
+  info: 'border-info-text/30 bg-info-bg text-info-text',
+  warning: 'border-warning-text/30 bg-warning-bg text-warning-text',
+  error: 'border-error-text/30 bg-error-bg text-error-text',
+};
+
+function StatusLine({
+  tone,
+  label,
+  children,
+}: {
+  tone: NoticeTone;
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <span
+        data-writer-tone={tone}
+        className={`inline-flex items-center gap-1.5 rounded-control border px-2 py-0.5 font-semibold ${CHIP[tone]}`}
+      >
+        <NoticeIcon tone={tone} size={14} />
+        <strong className="font-semibold">{label}</strong>
+      </span>
+      <span className="min-w-0 flex-1 basis-64 text-ink-muted">{children}</span>
+    </p>
+  );
+}
+
 function WriterStatusText({ phase, reason }: WriterState) {
   // Writer only when the coordinator has confirmed the lock (phase 'writer', no reason).
   if (phase === 'writer' && reason === null) {
     return (
-      <p>
-        <strong className="font-semibold">{copy.writerStatus}.</strong> {copy.writerExplanation}
-      </p>
+      <StatusLine tone="brand" label={copy.writerStatus}>
+        {copy.writerExplanation}
+      </StatusLine>
     );
   }
   // The lock request has not been answered yet; no reason has been determined.
   if (phase === 'not-started' || phase === 'requesting') {
     return (
-      <p>
-        <strong className="font-semibold">{copy.readOnlyStatus}.</strong> {copy.readOnlyChecking}
-      </p>
+      <StatusLine tone="neutral" label={copy.readOnlyStatus}>
+        {copy.readOnlyChecking}
+      </StatusLine>
     );
   }
+  const tone: NoticeTone = reason === 'lock-held-elsewhere' ? 'info' : 'warning';
   return (
-    <p>
-      <strong className="font-semibold">{copy.readOnlyStatus}.</strong> {copy.readOnlyExplanation}{' '}
-      {copy.readOnlyReasonLabel} {REASON_TEXT[reason ?? 'lock-request-failed']}
-    </p>
+    <StatusLine tone={tone} label={copy.readOnlyStatus}>
+      {copy.readOnlyExplanation} {copy.readOnlyReasonLabel}{' '}
+      {REASON_TEXT[reason ?? 'lock-request-failed']}
+    </StatusLine>
   );
 }

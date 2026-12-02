@@ -38,7 +38,10 @@
   --color-ink-muted: #475569;
   --color-surface: #f8fafc;
   --color-white: #ffffff;
-  --color-primary: #0f5e63;
+  /* Redesign phase 2: the primary colour of existing pages is the evergreen brand-700 value
+     (was #0f5e63), so page buttons and links match the shell. White on it 6.54:1; it on white
+     6.54:1 and on surface 6.25:1. The PWA manifest theme colour is a separate setting. */
+  --color-primary: #1b6b3a;
 
   /* Focus ring: 3 px #1D4ED8 outline with 2 px offset. */
   --color-focus: #1d4ed8;
@@ -58,8 +61,7 @@
   /* Clinical-evergreen brand and neutral tokens (PNSSF redesign phase 1). Derived from the
      green of the Phoenix Neumed logo, darkened until text and fills reach WCAG AA. Ratios are
      WCAG 2.x values computed from these hex values; tests/unit/design-tokens-contrast.test.ts
-     recomputes them and checks the required minimums. Existing tokens above are unchanged,
-     so pages that are not yet migrated look exactly as before. */
+     recomputes them and checks the required minimums. */
   --color-brand-50: #eef6f0; /* tinted background: active navigation, selected rows */
   --color-brand-100: #d7eadb; /* stronger tint: pressed secondary controls */
   --color-brand-700: #1b6b3a; /* primary action fill and brand text: 6.54:1 with white */

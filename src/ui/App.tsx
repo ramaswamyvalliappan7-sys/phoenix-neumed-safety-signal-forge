@@ -34,6 +34,8 @@ import { BatchesPage } from './BatchesPage.tsx';
 import { CaseDetailPage, CaseListPage } from './CasesPage.tsx';
 import { ComparisonPage } from './ComparisonPage.tsx';
 import { CapabilityNotice, PersistenceWarning } from './CapabilityNotice.tsx';
+import { Button, buttonClasses } from './components/Button.tsx';
+import { NoticeBand } from './components/NoticeBand.tsx';
 import { copy } from './copy.ts';
 import { parseDataRefreshSnapshot, type DataRefresh } from './data-refresh.ts';
 import { DecisionHistoryPage } from './DecisionHistoryPage.tsx';
@@ -74,6 +76,8 @@ const MAIN_ID = 'main-content';
 const NAV_ID = 'primary-navigation';
 // Wide layout with a permanent sidebar from this width (Tailwind "lg").
 const WIDE_LAYOUT_QUERY = '(min-width: 1024px)';
+// Entries of the second navigation group (data and settings); every other entry is workflow.
+const DATA_PATHS: ReadonlySet<string> = new Set(['/local-data', '/settings']);
 
 type FocusTarget = 'menu-button' | 'main';
 
@@ -387,11 +391,28 @@ export function AppShell({
     }
   };
 
+  // Navigation entries in their unchanged order, shown in two visual groups (redesign phase 2).
+  const navItems = documentationOnly
+    ? PRIMARY_NAVIGATION.filter((item) => item.path === '/settings')
+    : PRIMARY_NAVIGATION;
+  const navGroups = [
+    {
+      id: `${NAV_ID}-workflow`,
+      label: copy.navGroupWorkflow,
+      items: navItems.filter((item) => !DATA_PATHS.has(item.path)),
+    },
+    {
+      id: `${NAV_ID}-data`,
+      label: copy.navGroupData,
+      items: navItems.filter((item) => DATA_PATHS.has(item.path)),
+    },
+  ].filter((group) => group.items.length > 0);
+
   return (
-    <div className="flex min-h-screen flex-col bg-surface text-ink">
+    <div className="flex min-h-screen flex-col bg-canvas text-ink">
       <a
         href={`#${MAIN_ID}`}
-        className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-control focus:bg-white focus:px-4 focus:py-2 focus:text-ink"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-control focus:bg-white focus:px-4 focus:py-2 focus:font-semibold focus:text-ink focus:shadow-raised"
         onClick={(event) => {
           // Hash routing uses the URL hash, so move focus directly instead of changing it.
           event.preventDefault();
@@ -401,44 +422,78 @@ export function AppShell({
         {copy.skipLink}
       </a>
 
-      <header aria-label={copy.headerLabel}>
-        <section
-          aria-label={copy.bannerLabel}
-          className="border-b border-warning-text/30 bg-warning-bg px-4 py-3 text-warning-text"
-        >
-          <p className="mx-auto max-w-7xl text-sm font-medium break-words">
-            {copy.syntheticDataBanner}
-          </p>
+      <header aria-label={copy.headerLabel} className="bg-white">
+        {/* The persistent demonstration statement (INT-8.1 to INT-8.3): a slim, high-contrast
+            strip (white on brand-900, 12.59:1), distinct from the amber notices that ask for
+            action. It is not dismissible. */}
+        <section aria-label={copy.bannerLabel} className="bg-brand-900 text-white">
+          <div className="mx-auto flex max-w-page items-start gap-2 px-4 py-2 sm:px-6 lg:px-8">
+            <svg
+              width={16}
+              height={16}
+              viewBox="0 0 16 16"
+              aria-hidden={true}
+              data-icon="circle-i"
+              className="mt-0.5 shrink-0 text-brand-100"
+            >
+              <circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" strokeWidth="1.5" />
+              <rect x="7.25" y="7" width="1.5" height="4.5" fill="currentColor" />
+              <rect x="7.25" y="4.25" width="1.5" height="1.5" fill="currentColor" />
+            </svg>
+            <p className="min-w-0 text-sm font-medium [overflow-wrap:anywhere]">
+              {copy.syntheticDataBanner}
+            </p>
+          </div>
         </section>
-        <div className="border-b border-slate-200 bg-white">
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <img
-                src="branding/phoenix-neumed-logo.png"
-                alt={copy.logoAlt}
-                width={417}
-                height={360}
-                className="h-12 w-auto shrink-0"
-              />
-              <div className="min-w-0">
-                <Link
-                  to="/"
-                  className="inline-flex min-h-11 items-center text-xl font-semibold tracking-tight text-primary"
-                >
-                  {copy.appName}
-                </Link>
-                <p className="text-sm text-ink-muted">{copy.appTagline}</p>
-              </div>
+        <div className="border-b-2 border-gold bg-white">
+          <div className="mx-auto flex max-w-page items-center gap-3 px-4 py-3 sm:gap-4 sm:px-6 lg:px-8">
+            <img
+              src="branding/phoenix-neumed-logo.png"
+              alt={copy.logoAlt}
+              width={417}
+              height={360}
+              className="h-9 w-auto shrink-0 sm:h-12"
+            />
+            <div className="min-w-0 flex-1">
+              <Link
+                to="/"
+                className="inline-flex min-h-11 max-w-full flex-col justify-center rounded-control leading-tight"
+              >
+                <span className="text-xs font-semibold tracking-wide text-ink-muted uppercase">
+                  {copy.brandOrganisation}
+                </span>{' '}
+                <span className="text-base font-semibold tracking-tight text-brand-800 sm:text-xl">
+                  {copy.brandProduct}
+                </span>
+              </Link>
             </div>
+            <p className="hidden shrink-0 border-l border-line pl-4 text-sm text-ink-muted md:block">
+              {copy.appTagline}
+            </p>
             <button
               ref={menuButtonRef}
               type="button"
-              className="min-h-11 min-w-11 rounded-control border border-primary px-4 py-2 font-medium text-primary lg:hidden"
+              className={`${buttonClasses('secondary')} shrink-0 lg:hidden`}
               aria-expanded={menuOpen}
               aria-controls={NAV_ID}
               onClick={() => (menuOpen ? closeMenu('menu-button') : setMenuOpenAt(location.key))}
             >
-              {copy.navMenuOpen}
+              <svg
+                width={20}
+                height={20}
+                viewBox="0 0 20 20"
+                aria-hidden={true}
+                data-icon="menu"
+                className="shrink-0"
+              >
+                <path
+                  d="M3 5.5h14M3 10h14M3 14.5h14"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                />
+              </svg>
+              <span className="sr-only sm:not-sr-only">{copy.navMenuOpen}</span>
             </button>
           </div>
         </div>
@@ -453,68 +508,70 @@ export function AppShell({
         <CapabilityNotice report={capabilities} />
         <PersistenceWarning monitor={persistence} />
         {dataRefresh !== null && refresh.pending && refresh.kept && (
-          <section
-            aria-label={copy.remoteChangeLabel}
-            className="border-b border-warning-text/30 bg-warning-bg px-4 py-3 text-sm text-warning-text"
-          >
-            <div className="mx-auto max-w-7xl">
-              <p role="alert">{copy.remoteChangeKept}</p>
-              <button
-                type="button"
-                className="mt-2 min-h-11 min-w-11 rounded-control border border-warning-text px-4 py-2 font-medium"
-                onClick={() => {
-                  dataRefresh.apply();
-                  announce(copy.remoteChangeReloaded);
-                }}
-              >
-                {copy.remoteChangeReload}
-              </button>
-            </div>
-          </section>
+          <NoticeBand tone="warning" aria-label={copy.remoteChangeLabel}>
+            <p role="alert">{copy.remoteChangeKept}</p>
+            <Button
+              variant="secondary"
+              className="mt-2"
+              onClick={() => {
+                dataRefresh.apply();
+                announce(copy.remoteChangeReloaded);
+              }}
+            >
+              {copy.remoteChangeReload}
+            </Button>
+          </NoticeBand>
         )}
       </header>
 
-      <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col px-4 lg:flex-row lg:gap-8">
+      <div className="mx-auto flex w-full max-w-page flex-1 flex-col px-4 sm:px-6 lg:flex-row lg:gap-10 lg:px-8">
         <div
           ref={drawerRef}
           id={NAV_ID}
           onKeyDown={onDrawerKeyDown}
-          className={`${menuOpen ? 'block' : 'hidden'} border-b border-slate-200 py-4 lg:block lg:w-60 lg:shrink-0 lg:border-b-0 lg:border-r lg:pr-4`}
+          className={`${menuOpen ? 'block' : 'hidden'} pt-4 lg:sticky lg:top-0 lg:block lg:max-h-screen lg:w-60 lg:shrink-0 lg:self-start lg:overflow-y-auto lg:pt-8 lg:pb-8`}
         >
           {menuOpen && (
             <button
               type="button"
-              className="mb-2 min-h-11 min-w-11 rounded-control border border-primary px-4 py-2 font-medium text-primary lg:hidden"
+              className={`${buttonClasses('secondary')} mb-3 lg:hidden`}
               onClick={() => closeMenu('menu-button')}
             >
               {copy.navMenuClose}
             </button>
           )}
-          <nav aria-label={copy.navLabel}>
-            <ul className="flex flex-col gap-1">
-              {(documentationOnly
-                ? PRIMARY_NAVIGATION.filter((item) => item.path === '/settings')
-                : PRIMARY_NAVIGATION
-              ).map((item) => (
-                <li key={item.path}>
-                  <NavLink
-                    to={item.path}
-                    onClick={() => {
-                      if (menuOpen) closeMenu('main');
-                    }}
-                    className={({ isActive }) =>
-                      `flex min-h-11 items-center rounded-control border-l-4 px-3 py-2 ${
-                        isActive
-                          ? 'border-primary bg-primary/10 font-semibold text-ink'
-                          : 'border-transparent text-primary underline hover:bg-slate-100'
-                      }`
-                    }
-                  >
-                    {item.label}
-                  </NavLink>
-                </li>
-              ))}
-            </ul>
+          <nav aria-label={copy.navLabel} className="rounded-card border border-line bg-white p-2">
+            {navGroups.map((group, index) => (
+              <div key={group.id} className={index > 0 ? 'mt-2 border-t border-line pt-2' : ''}>
+                <p
+                  id={group.id}
+                  className="px-3 pt-1 pb-1 text-xs font-semibold tracking-wide text-ink-muted uppercase"
+                >
+                  {group.label}
+                </p>
+                <ul aria-labelledby={group.id} className="flex flex-col gap-0.5">
+                  {group.items.map((item) => (
+                    <li key={item.path}>
+                      <NavLink
+                        to={item.path}
+                        onClick={() => {
+                          if (menuOpen) closeMenu('main');
+                        }}
+                        className={({ isActive }) =>
+                          `relative flex min-h-11 items-center rounded-control px-3 py-2 transition-colors duration-150 ease-standard ${
+                            isActive
+                              ? 'bg-brand-50 font-semibold text-brand-800 before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-full before:bg-logo-green'
+                              : 'text-ink hover:bg-subtle hover:text-brand-800'
+                          }`
+                        }
+                      >
+                        {item.label}
+                      </NavLink>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
           </nav>
         </div>
 
@@ -522,7 +579,7 @@ export function AppShell({
           id={MAIN_ID}
           tabIndex={-1}
           aria-label={copy.mainLabel}
-          className="min-w-0 flex-1 py-6"
+          className="min-w-0 flex-1 py-6 lg:py-8"
         >
           {/* A new boundary per route, so that another page can be opened after a failure. */}
           <AnnouncerProvider value={announce}>
@@ -533,19 +590,16 @@ export function AppShell({
         </main>
       </div>
 
-      <footer
-        aria-label={copy.footerLabel}
-        className="border-t-4 border-primary bg-white px-4 py-6 text-sm text-ink-muted"
-      >
-        <div className="mx-auto flex max-w-7xl items-start gap-4">
+      <footer aria-label={copy.footerLabel} className="mt-8 border-t border-line bg-white">
+        <div className="mx-auto flex max-w-page flex-col gap-3 px-4 py-5 text-sm text-ink-muted sm:flex-row sm:items-center sm:gap-4 sm:px-6 lg:px-8">
           <img
             src="branding/phoenix-neumed-logo.png"
             alt={copy.logoAlt}
             width={417}
             height={360}
-            className="h-14 w-auto shrink-0"
+            className="h-10 w-auto shrink-0 self-start sm:self-center"
           />
-          <div className="flex min-w-0 flex-col gap-1">
+          <div className="flex min-w-0 flex-col gap-0.5">
             <p className="font-semibold text-ink">{copy.footerProduct}</p>
             <p>{copy.footerOrganisation}</p>
             <p>{copy.footerDisclaimer}</p>
@@ -555,7 +609,6 @@ export function AppShell({
     </div>
   );
 }
-
 // Documentation-only mode (design 8.4): the overview and settings pages stay available. Every
 // other path explains that local browser storage is needed. No data page is created, no reader
 // or service is called, and nothing is stored.

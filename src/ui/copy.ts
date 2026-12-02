@@ -7,6 +7,9 @@
 export const copy = {
   appName: 'Phoenix Neumed Safety Signal Forge',
   appTagline: 'Pharmacovigilance demonstration prototype',
+  // Two-line product lockup in the header (redesign phase 2). Read together they are appName.
+  brandOrganisation: 'Phoenix Neumed',
+  brandProduct: 'Safety Signal Forge',
   skipLink: 'Skip to main content',
   // Persistent top banner, not dismissible (design 12.3; INT-8.1 to INT-8.3).
   syntheticDataBanner:
@@ -27,21 +30,30 @@ export const copy = {
   navValidation: 'Validation',
   navDuplicateCandidates: 'Duplicate candidates',
   navDecisionHistory: 'Decision history',
+  // Visual groups of the primary navigation (redesign phase 2); the order of entries is unchanged.
+  navGroupWorkflow: 'Case review workflow',
+  navGroupData: 'Data and settings',
   overviewHeading: 'Overview',
   overviewScaffoldNotice:
     'This is a demonstration of case-level safety review. It uses invented (synthetic) data only. It is not clinically validated, not regulatory-approved, and not a production pharmacovigilance system. Every result below is decision support for a human reviewer, and no safety assessment is final until a person has reviewed it.',
   gettingStartedHeading: 'Getting started',
-  gettingStartedIntro: 'Follow these five steps once, in this order. Everything stays in this browser.',
+  gettingStartedIntro:
+    'Follow these five steps once, in this order. Everything stays in this browser.',
   gettingStartedImportTitle: '1. Import',
-  gettingStartedImportText: 'Download a sample file from the Import page and import it. Only synthetic data may be imported.',
+  gettingStartedImportText:
+    'Download a sample file from the Import page and import it. Only synthetic data may be imported.',
   gettingStartedValidateTitle: '2. Validate',
-  gettingStartedValidateText: 'Read the findings on the Cases and Validation pages. You can run the validation rules again on all stored cases.',
+  gettingStartedValidateText:
+    'Read the findings on the Cases and Validation pages. You can run the validation rules again on all stored cases.',
   gettingStartedScreenTitle: '3. Screen',
-  gettingStartedScreenText: 'Duplicate screening runs automatically after an import. The Duplicate candidates page lists the pairs found by rule.',
+  gettingStartedScreenText:
+    'Duplicate screening runs automatically after an import. The Duplicate candidates page lists the pairs found by rule.',
   gettingStartedReviewTitle: '4. Review',
-  gettingStartedReviewText: 'Open a pair, compare the two records, and record a human disposition. It is saved in the Decision history.',
+  gettingStartedReviewText:
+    'Open a pair, compare the two records, and record a human disposition. It is saved in the Decision history.',
   gettingStartedExportTitle: '5. Export or back up',
-  gettingStartedExportText: 'On the Local data page, export CSV files to view, or create a backup file. Clearing browser data removes what is stored here.',
+  gettingStartedExportText:
+    'On the Local data page, export CSV files to view, or create a backup file. Clearing browser data removes what is stored here.',
   // Shown on every page whose content is built in a later task. No control is shown.
   pagePlaceholderNotice:
     'This page is not available yet in this version. It is added in a later development step. Nothing can be imported, reviewed, or saved from this page.',

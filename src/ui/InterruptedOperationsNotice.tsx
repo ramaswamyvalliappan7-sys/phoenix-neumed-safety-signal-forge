@@ -1,4 +1,6 @@
 import { useId, useSyncExternalStore } from 'react';
+import { Button } from './components/Button.tsx';
+import { NoticeBand } from './components/NoticeBand.tsx';
 import { copy } from './copy.ts';
 import {
   interruptedOperationText,
@@ -14,11 +16,8 @@ export function InterruptedOperationsNotice({ store }: { store: InterruptedOpera
   const snap = useSyncExternalStore(store.subscribe, store.snapshot);
   if (snap.items.length === 0 && snap.message === null) return null;
   return (
-    <section
-      aria-labelledby={headingId}
-      className="border-b border-warning-text/30 bg-warning-bg px-4 py-3 text-sm text-warning-text"
-    >
-      <div className="mx-auto max-w-7xl">
+    <NoticeBand tone="warning" aria-labelledby={headingId}>
+      <div>
         <h2 id={headingId} className="font-semibold">
           {copy.interruptedHeading}
         </h2>
@@ -26,15 +25,14 @@ export function InterruptedOperationsNotice({ store }: { store: InterruptedOpera
           {snap.items.map((item) => (
             <li key={item.operationId} className="flex flex-wrap items-center gap-2">
               <p className="min-w-0 flex-1 break-words">{interruptedOperationText(item)}</p>
-              <button
-                type="button"
-                className="min-h-11 min-w-11 rounded-control border border-warning-text px-4 py-2 font-medium"
+              <Button
+                variant="secondary"
                 onClick={() => {
                   void store.acknowledge(item.operationId);
                 }}
               >
                 {copy.interruptedAcknowledge}
-              </button>
+              </Button>
             </li>
           ))}
         </ul>
@@ -54,7 +52,7 @@ export function InterruptedOperationsNotice({ store }: { store: InterruptedOpera
           </p>
         )}
       </div>
-    </section>
+    </NoticeBand>
   );
 }
 
@@ -77,18 +75,13 @@ export function NewerVersionNotice({
   );
   if (!shown) return null;
   return (
-    <section
-      aria-labelledby={labelId}
-      className="border-b border-warning-text/30 bg-warning-bg px-4 py-3 text-sm text-warning-text"
-    >
-      <div className="mx-auto max-w-7xl">
-        <h2 id={labelId} className="font-semibold">
-          {copy.versionChangeLabel}
-        </h2>
-        <p role="alert" className="mt-1">
-          {copy.versionChangeNotice}
-        </p>
-      </div>
-    </section>
+    <NoticeBand tone="warning" aria-labelledby={labelId}>
+      <h2 id={labelId} className="font-semibold">
+        {copy.versionChangeLabel}
+      </h2>
+      <p role="alert" className="mt-1">
+        {copy.versionChangeNotice}
+      </p>
+    </NoticeBand>
   );
 }

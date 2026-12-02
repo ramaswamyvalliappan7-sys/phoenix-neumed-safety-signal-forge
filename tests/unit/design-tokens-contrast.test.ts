@@ -59,6 +59,17 @@ const PAIRS: readonly [string, string, number, number, string][] = [
   ['focus', 'canvas', NON_TEXT, 6.23, 'focus outline on the page background'],
   ['focus', 'brand-50', NON_TEXT, 6.09, 'focus outline on a tinted item'],
   ['focus', 'subtle', NON_TEXT, 5.9, 'focus outline on a quiet fill'],
+  // Application shell (redesign phase 2).
+  ['primary', 'surface', TEXT, 6.25, 'existing page links on the old surface colour'],
+  ['white', 'primary', TEXT, 6.54, 'existing page primary buttons'],
+  ['brand-800', 'white', TEXT, 8.28, 'product name in the header'],
+  ['white', 'brand-900', TEXT, 12.59, 'persistent demonstration statement strip'],
+  ['warning-text', 'brand-50', TEXT, 6.18, 'unsaved-text warning in the editing offer'],
+  ['error-text', 'brand-50', TEXT, 5.97, 'reload failure in the editing offer'],
+  ['warning-text', 'warning-bg', TEXT, 6.38, 'warning notice bands'],
+  ['info-text', 'info-bg', TEXT, 6.16, 'information notice bands'],
+  ['focus', 'warning-bg', NON_TEXT, 6.29, 'focus outline in a warning band'],
+  ['focus', 'info-bg', NON_TEXT, 6.16, 'focus outline in an information band'],
 ];
 
 describe('design token contrast (WCAG 2.x)', () => {
@@ -74,8 +85,9 @@ describe('design token contrast (WCAG 2.x)', () => {
     expect(contrast(token('line'), token('white'))).toBeLessThan(NON_TEXT);
   });
 
-  it('leaves the existing, already measured tokens unchanged', () => {
-    expect(token('primary')).toBe('#0f5e63');
+  it('keeps primary equal to brand-700 and the other measured tokens unchanged', () => {
+    // Phase 2 set primary to the brand-700 value; the others are the measured originals.
+    expect(token('primary')).toBe(token('brand-700'));
     expect(token('ink')).toBe('#1e293b');
     expect(token('ink-muted')).toBe('#475569');
     expect(token('surface')).toBe('#f8fafc');
