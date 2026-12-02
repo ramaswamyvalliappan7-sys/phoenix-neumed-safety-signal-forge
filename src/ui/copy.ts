@@ -37,6 +37,18 @@ export const copy = {
   notFoundBody: 'The requested page does not exist in this demonstration.',
   notFoundLink: 'Go to the overview',
   footerText: 'Phoenix Neumed. Demonstration prototype using synthetic data only.',
+  logoAlt: 'Phoenix Neumed logo',
+  footerProduct: 'Phoenix Neumed Safety Signal Forge (demonstration)',
+  footerOrganisation: 'A Phoenix Neumed pharmacovigilance demonstration prototype.',
+  footerDisclaimer:
+    'Synthetic data only. Not clinically validated and not for unsupervised medical decisions. Every safety assessment needs human medical review.',
+  // Offline status and update notice (task 25.2; ADS-15.8 to ADS-15.11).
+  offlineLabel: 'Connection status',
+  offlineStatus: 'Offline. Work continues to be saved on this device only.',
+  updateLabel: 'Application update',
+  updateAvailable: 'A new version is available. Load it now?',
+  updateLoadNow: 'Load new version',
+  updateNotNow: 'Not now',
   // Error boundary (design, Error Handling). The message never includes field values.
   errorBoundaryHeading: 'This page could not be shown',
   errorBoundaryMessage:
@@ -1145,13 +1157,12 @@ export const copy = {
     'This page explains where this demonstration keeps its data and how to keep a separate copy. It also hosts the backup, restore, and CSV export controls.',
   localDataLocationHeading: 'Where the data is stored',
   localDataLocationStored:
-    'Synthetic demonstration data is stored locally in this browser\'s site storage (the Local_Store).',
+    "Synthetic demonstration data is stored locally in this browser's site storage (the Local_Store).",
   localDataLocationNoSync:
     'The data is not automatically synchronised between browsers, browser profiles, or devices.',
   localDataLocationNoUpload:
     'This application does not upload the contents of the Local_Store to an external server.',
-  localDataLocationOffline:
-    'Working offline does not guarantee that the data is kept permanently.',
+  localDataLocationOffline: 'Working offline does not guarantee that the data is kept permanently.',
   localDataLossHeading: 'How data can be lost, and backup',
   localDataLossCleared: 'Browser storage can be cleared or lost.',
   localDataLossCauses:
@@ -1176,11 +1187,11 @@ export const copy = {
   localDataControlsHeading: 'Backup, restore, and CSV export',
   localDataControlsIntro:
     'These controls can be used in a Read_Only_Tab for backup and export. Restore can only be confirmed in the Writer_Tab.',
-  localDataRemovalHeading: 'Removing this site\'s data',
+  localDataRemovalHeading: "Removing this site's data",
   localDataRemovalGuidance:
-    'Your browser\'s settings include a section for site data, cookies, or storage, where data kept by this site can be found and removed. The location and wording differ between browsers and versions, and this page does not give browser-specific steps.',
+    "Your browser's settings include a section for site data, cookies, or storage, where data kept by this site can be found and removed. The location and wording differ between browsers and versions, and this page does not give browser-specific steps.",
   localDataRemovalPermanent:
-    'Removing this site\'s data permanently deletes every item stored locally by this application, including the complete Decision_History.',
+    "Removing this site's data permanently deletes every item stored locally by this application, including the complete Decision_History.",
   localDataRemovalUndone: 'Removal cannot be undone through this application.',
   localDataRemovalBackupFirst: 'Create a backup first.',
   // CSV exports (task 20.1; design 9.1, 10, 12.4; ADS-18.4 to ADS-18.13).

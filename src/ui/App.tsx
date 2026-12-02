@@ -39,6 +39,8 @@ import { parseDataRefreshSnapshot, type DataRefresh } from './data-refresh.ts';
 import { DecisionHistoryPage } from './DecisionHistoryPage.tsx';
 import { DuplicateCandidatesPage } from './DuplicateCandidatesPage.tsx';
 import { PageErrorBoundary } from './ErrorBoundary.tsx';
+import { OfflineNotice, UpdateNotice } from './PwaNotices.tsx';
+import type { UpdatePrompt } from '../services/platform/pwa-update.ts';
 import { HandoverOffer, type HandoverSource } from './HandoverOffer.tsx';
 import { ImportPage } from './ImportPage.tsx';
 import { LocalDataPage } from './LocalDataPage.tsx';
@@ -102,8 +104,11 @@ export function App({
   interruptedOperations = null,
   capabilities = null,
   persistence = null,
+  updatePrompt = null,
 }: {
   writer: WriterStatusSource;
+  /** Waiting new application version (task 25.2); null shows no update notice. */
+  updatePrompt?: UpdatePrompt | null;
   /** Missing browser capabilities found at start-up (task 18.4); null shows no notice. */
   capabilities?: CapabilityReport | null;
   /** Observed persistent-storage status (task 18.4); null shows no status or warning. */
@@ -165,6 +170,7 @@ export function App({
       interruptedOperations={interruptedOperations}
       capabilities={capabilities}
       persistence={persistence}
+      updatePrompt={updatePrompt}
       documentationOnly={documentationOnly}
     >
       {documentationOnly ? (
@@ -194,14 +200,7 @@ export function App({
               />
             }
           />
-          <Route
-            path="/batches"
-            element={
-              <BatchesPage
-                reader={batchReader}
-              />
-            }
-          />
+          <Route path="/batches" element={<BatchesPage reader={batchReader} />} />
           <Route
             path="/validation"
             element={
@@ -274,9 +273,11 @@ export function AppShell({
   interruptedOperations = null,
   capabilities = null,
   persistence = null,
+  updatePrompt = null,
   documentationOnly = false,
   children,
 }: {
+  updatePrompt?: UpdatePrompt | null;
   writer: WriterStatusSource;
   handover?: HandoverSource | null;
   dataRefresh?: DataRefresh | null;
@@ -411,11 +412,20 @@ export function AppShell({
         </section>
         <div className="border-b border-slate-200 bg-white">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3">
-            <div className="min-w-0">
-              <Link to="/" className="text-xl font-semibold text-ink">
-                {copy.appName}
-              </Link>
-              <p className="text-sm text-ink-muted">{copy.appTagline}</p>
+            <div className="flex min-w-0 items-center gap-3">
+              <img
+                src="branding/phoenix-neumed-logo.png"
+                alt={copy.logoAlt}
+                width={417}
+                height={360}
+                className="h-12 w-auto shrink-0"
+              />
+              <div className="min-w-0">
+                <Link to="/" className="text-xl font-semibold tracking-tight text-primary">
+                  {copy.appName}
+                </Link>
+                <p className="text-sm text-ink-muted">{copy.appTagline}</p>
+              </div>
             </div>
             <button
               ref={menuButtonRef}
@@ -430,6 +440,8 @@ export function AppShell({
           </div>
         </div>
         <StatusBar writer={writer} announcement={announcement} notice={refresh.screening} />
+        <OfflineNotice />
+        <UpdateNotice update={updatePrompt} />
         {handover !== null && <HandoverOffer handover={handover} announce={announce} />}
         {interruptedOperations !== null && (
           <InterruptedOperationsNotice store={interruptedOperations} />
@@ -520,9 +532,22 @@ export function AppShell({
 
       <footer
         aria-label={copy.footerLabel}
-        className="border-t border-slate-200 bg-white px-4 py-4 text-sm text-ink-muted"
+        className="border-t-4 border-primary bg-white px-4 py-6 text-sm text-ink-muted"
       >
-        <p className="mx-auto max-w-7xl">{copy.footerText}</p>
+        <div className="mx-auto flex max-w-7xl items-start gap-4">
+          <img
+            src="branding/phoenix-neumed-logo.png"
+            alt={copy.logoAlt}
+            width={417}
+            height={360}
+            className="h-14 w-auto shrink-0"
+          />
+          <div className="flex min-w-0 flex-col gap-1">
+            <p className="font-semibold text-ink">{copy.footerProduct}</p>
+            <p>{copy.footerOrganisation}</p>
+            <p>{copy.footerDisclaimer}</p>
+          </div>
+        </div>
       </footer>
     </div>
   );

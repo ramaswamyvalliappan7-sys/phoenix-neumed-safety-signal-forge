@@ -40,6 +40,8 @@ import {
   getMetaRecord,
   type PnssfDatabase,
 } from './storage/index.ts';
+import { registerSW } from 'virtual:pwa-register';
+import { createUpdatePrompt } from './services/platform/pwa-update.ts';
 import { App } from './ui/App.tsx';
 import { copy } from './ui/copy.ts';
 import { createDataRefresh } from './ui/data-refresh.ts';
@@ -276,11 +278,16 @@ const interruptedOperations = createInterruptedOperationsStore({
     writer: writeGate,
   }),
 });
+// Service_Worker in prompt mode (task 25.2): a new version is only offered, never activated
+// without the user's confirmation. Registered in the built application only.
+const updatePrompt =
+  import.meta.env.PROD && 'serviceWorker' in navigator ? createUpdatePrompt(registerSW) : null;
 createRoot(rootElement).render(
   <StrictMode>
     <HashRouter>
       <App
         writer={writeGate}
+        updatePrompt={updatePrompt}
         handover={writeGate}
         interruptedOperations={interruptedOperations}
         dataRefresh={dataRefresh}
