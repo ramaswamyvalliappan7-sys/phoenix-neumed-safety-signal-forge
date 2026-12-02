@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "lint": "eslint . --max-warnings 0",
     "test": "vitest --run",
-    "test:e2e": "node scripts/not-implemented.mjs test:e2e \"task 26.1 (Playwright end-to-end suite)\"",
+    "test:e2e": "npm run build && playwright test",
     "test:privacy-corpus": "node scripts/privacy-corpus-summary.mjs",
     "bench:screening": "vitest bench --run --environment node",
     "format": "prettier --write .",
@@ -26,7 +26,9 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@eslint/js": "10.0.1",
+    "@playwright/test": "1.65.2",
     "@tailwindcss/vite": "4.3.5",
     "@testing-library/dom": "10.4.2",
     "@testing-library/jest-dom": "8.0.0",

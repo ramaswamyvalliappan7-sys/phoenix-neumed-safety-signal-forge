@@ -421,7 +421,10 @@ export function AppShell({
                 className="h-12 w-auto shrink-0"
               />
               <div className="min-w-0">
-                <Link to="/" className="text-xl font-semibold tracking-tight text-primary">
+                <Link
+                  to="/"
+                  className="inline-flex min-h-11 items-center text-xl font-semibold tracking-tight text-primary"
+                >
                   {copy.appName}
                 </Link>
                 <p className="text-sm text-ink-muted">{copy.appTagline}</p>

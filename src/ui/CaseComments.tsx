@@ -42,7 +42,7 @@ function fill(template: string, values: Record<string, string | number>): string
 
 const TEXT_WRAP = 'whitespace-pre-wrap [overflow-wrap:anywhere]';
 const INPUT =
-  'block min-h-11 w-full rounded-control border border-slate-400 bg-white px-3 py-2 disabled:cursor-not-allowed disabled:bg-slate-100';
+  'block min-h-11 w-full rounded-control border border-ink-muted bg-white px-3 py-2 disabled:cursor-not-allowed disabled:bg-slate-100';
 const ROW = 'grid grid-cols-1 gap-x-3 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)]';
 const NOTICE = 'mb-3 max-w-prose rounded-card border border-slate-200 bg-white px-4 py-3';
 

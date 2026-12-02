@@ -859,7 +859,7 @@ interface RankedRow {
 }
 
 const FILTER_CONTROL =
-  'min-h-11 w-full max-w-full rounded-control border border-slate-400 bg-white px-3 py-2';
+  'min-h-11 w-full max-w-full rounded-control border border-ink-muted bg-white px-3 py-2';
 const RELATIONSHIPS: readonly PairRelationship[] = ['Same_Batch', 'Cross_Import', 'Batch_Unknown'];
 const DISPOSITION_OPTIONS: readonly DispositionFilter[] = [NOT_YET_REVIEWED, ...DISPOSITIONS];
 
@@ -1048,7 +1048,10 @@ function RecordBlock({ record, label }: { record: CandidateRecord; label: string
         <dt className="text-ink-muted">{copy.candidateRecordId}</dt>
         <dd className="min-w-0 font-mono break-all">
           {record.found ? (
-            <Link to={caseDetailPath(record.recordId)} className="text-primary underline">
+            <Link
+              to={caseDetailPath(record.recordId)}
+              className="inline-flex min-h-11 items-center text-primary underline"
+            >
               {record.recordId}
             </Link>
           ) : (

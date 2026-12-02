@@ -249,7 +249,7 @@ export function RestorePanel({
           setFile(event.target.files?.[0] ?? null);
           setReady(null);
         }}
-        className="mb-3 block"
+        className="mb-3 block min-h-11 w-full max-w-full text-sm file:mr-3 file:min-h-11 file:rounded-control file:border file:border-primary file:bg-white file:px-4 file:py-2 file:font-medium file:text-primary"
       />
       <button
         type="button"

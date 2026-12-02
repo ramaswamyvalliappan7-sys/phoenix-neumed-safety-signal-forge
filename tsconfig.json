@@ -20,7 +20,7 @@
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true
   },
-  "include": ["src", "tests", "vite.config.ts", "pwa.config.ts"],
+  "include": ["src", "tests", "e2e", "vite.config.ts", "pwa.config.ts", "playwright.config.ts"],
   "exclude": ["tests/fixtures/lint"]
 }
 

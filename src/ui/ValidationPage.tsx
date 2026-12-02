@@ -259,7 +259,7 @@ export function ValidationPage({
               aria-invalid={dateInvalid || undefined}
               disabled={busy}
               onChange={(event) => setReferenceDate(event.currentTarget.value)}
-              className="min-h-11 w-48 max-w-full rounded-control border border-slate-400 px-3 py-2 tabular-nums"
+              className="min-h-11 w-48 max-w-full rounded-control border border-ink-muted px-3 py-2 tabular-nums"
             />
           </div>
           <div>

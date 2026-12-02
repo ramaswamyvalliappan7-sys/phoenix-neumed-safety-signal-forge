@@ -332,7 +332,7 @@ export function ImportPage({
             aria-invalid={dateInvalid || undefined}
             disabled={busy}
             onChange={(event) => setReferenceDate(event.currentTarget.value)}
-            className="min-h-11 w-48 max-w-full rounded-control border border-slate-400 px-3 py-2 tabular-nums"
+            className="min-h-11 w-48 max-w-full rounded-control border border-ink-muted px-3 py-2 tabular-nums"
           />
         </div>
         <div>
@@ -688,7 +688,7 @@ function SampleFiles() {
             <a
               href={`${SAMPLE_BASE}${sample.name}`}
               download={sample.name}
-              className="break-all text-primary underline"
+              className="inline-flex min-h-11 items-center break-all text-primary underline"
             >
               {sample.name}
             </a>
@@ -697,7 +697,10 @@ function SampleFiles() {
         ))}
       </ol>
       <p>
-        <a href={`${SAMPLE_BASE}${SAMPLE_README}`} className="text-primary underline">
+        <a
+          href={`${SAMPLE_BASE}${SAMPLE_README}`}
+          className="inline-flex min-h-11 items-center text-primary underline"
+        >
           {SAMPLE_README}
         </a>
         <span className="block text-sm">{copy.sampleReadmeDescription}</span>

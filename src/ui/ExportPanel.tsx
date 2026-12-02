@@ -204,7 +204,7 @@ export function ExportPanel({
             onChange={(event) => setIncludeComments(event.currentTarget.checked)}
             className="h-6 w-6"
           />
-          <label htmlFor={ids.checkbox} className="font-semibold">
+          <label htmlFor={ids.checkbox} className="flex min-h-11 items-center font-semibold">
             {copy.exportIncludeComments}
           </label>
         </div>

@@ -29,7 +29,19 @@ export const copy = {
   navDecisionHistory: 'Decision history',
   overviewHeading: 'Overview',
   overviewScaffoldNotice:
-    'This demonstration is being built step by step. Synthetic case files can be imported on the Import page, and duplicate screening runs automatically once after each import that stores cases. Stored cases can be read on the Cases page, and listed duplicate candidate pairs on the Duplicate candidates page, where each pair opens its Comparison_View for a human review disposition. Every recorded disposition is shown on the Decision history page. Import_Batches are listed on the Batches page, and the validation rules can be run again on all stored cases on the Validation page. Human comments are not yet available in the browser.',
+    'This is a demonstration of case-level safety review. It uses invented (synthetic) data only. It is not clinically validated, not regulatory-approved, and not a production pharmacovigilance system. Every result below is decision support for a human reviewer, and no safety assessment is final until a person has reviewed it.',
+  gettingStartedHeading: 'Getting started',
+  gettingStartedIntro: 'Follow these five steps once, in this order. Everything stays in this browser.',
+  gettingStartedImportTitle: '1. Import',
+  gettingStartedImportText: 'Download a sample file from the Import page and import it. Only synthetic data may be imported.',
+  gettingStartedValidateTitle: '2. Validate',
+  gettingStartedValidateText: 'Read the findings on the Cases and Validation pages. You can run the validation rules again on all stored cases.',
+  gettingStartedScreenTitle: '3. Screen',
+  gettingStartedScreenText: 'Duplicate screening runs automatically after an import. The Duplicate candidates page lists the pairs found by rule.',
+  gettingStartedReviewTitle: '4. Review',
+  gettingStartedReviewText: 'Open a pair, compare the two records, and record a human disposition. It is saved in the Decision history.',
+  gettingStartedExportTitle: '5. Export or back up',
+  gettingStartedExportText: 'On the Local data page, export CSV files to view, or create a backup file. Clearing browser data removes what is stored here.',
   // Shown on every page whose content is built in a later task. No control is shown.
   pagePlaceholderNotice:
     'This page is not available yet in this version. It is added in a later development step. Nothing can be imported, reviewed, or saved from this page.',

@@ -176,7 +176,7 @@ function CaseListLoader({ reader }: { reader: CaseReader }) {
 }
 
 const CONTROL =
-  'min-h-11 w-full max-w-full rounded-control border border-slate-400 bg-white px-3 py-2';
+  'min-h-11 w-full max-w-full rounded-control border border-ink-muted bg-white px-3 py-2';
 
 const SORT_COLUMN_LABELS: Readonly<Record<CaseSortColumn, string>> = {
   recordId: copy.caseColumnRecordId,
