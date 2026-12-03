@@ -24,6 +24,7 @@ import type {
 import { SourceValueText, caseDetailPath } from './CasesPage.tsx';
 import { HumanReviewSection } from './ComparisonReview.tsx';
 import { METHOD_LABELS, OUTCOME_LABELS, RELATIONSHIP_LABELS } from './comparison-labels.ts';
+import { Button } from './components/Button.tsx';
 import { copy } from './copy.ts';
 import { RuleOutputLabel, SourceDataLabel } from './labels.tsx';
 import type { WriterStatusSource } from './StatusBar.tsx';
@@ -250,11 +251,25 @@ export function ComparisonView({ data, review }: { data: ComparisonData; review:
     rule: `${id}-rule`,
     ai: `${id}-ai`,
     final: `${id}-final`,
+    review: `${id}-review`,
   };
   const [a, b] = data.records;
+  // Jump links (deadline UX fix): move to a section and put keyboard focus on it.
+  const jump = (targetId: string) => {
+    const target = document.getElementById(targetId);
+    if (target === null) return;
+    if (typeof target.scrollIntoView === 'function') target.scrollIntoView({ block: 'start' });
+    target.focus();
+  };
   return (
     <>
       <p className="mb-3 max-w-prose">{copy.comparisonIntro}</p>
+      <div role="group" aria-label={copy.comparisonJumpLabel} className="mb-4 flex flex-wrap gap-2">
+        <Button onClick={() => jump(ids.review)}>{copy.comparisonJumpReview}</Button>
+        <Button variant="secondary" onClick={() => jump(ids.rule)}>
+          {copy.comparisonJumpEvidence}
+        </Button>
+      </div>
       <CurrencyNotice data={data} />
 
       <section aria-labelledby={ids.records} className="mb-8">
@@ -266,15 +281,23 @@ export function ComparisonView({ data, review }: { data: ComparisonData; review:
             record={a}
             label={copy.comparisonRecordA}
             linkText={copy.comparisonOpenCaseA}
+            accent="border-t-brand-700"
           />
           <RecordHeader
             record={b}
             label={copy.comparisonRecordB}
             linkText={copy.comparisonOpenCaseB}
+            accent="border-t-ink-muted"
           />
         </div>
         <PairSummary data={data} />
       </section>
+
+      {/* The human review disposition sits directly after the two records, before the long
+          evidence sections (deadline UX fix). All evidence stays on this page, unchanged. */}
+      <div id={ids.review} tabIndex={-1} className="scroll-mt-4">
+        {review}
+      </div>
 
       <section aria-labelledby={ids.source} className="mb-8">
         <h2 id={ids.source} className="mb-2 text-xl font-semibold">
@@ -287,8 +310,13 @@ export function ComparisonView({ data, review }: { data: ComparisonData; review:
         </div>
       </section>
 
-      <section aria-labelledby={ids.rule} className="mb-8">
-        <h2 id={ids.rule} className="mb-2 text-xl font-semibold">
+      <section
+        id={ids.rule}
+        tabIndex={-1}
+        aria-labelledby={`${ids.rule}-heading`}
+        className="mb-8 scroll-mt-4"
+      >
+        <h2 id={`${ids.rule}-heading`} className="mb-2 text-xl font-semibold">
           {copy.labelRuleOutput}
         </h2>
         <p className="mb-3">
@@ -307,8 +335,6 @@ export function ComparisonView({ data, review }: { data: ComparisonData; review:
         </h2>
       </section>
 
-      {review}
-
       <section
         aria-labelledby={ids.final}
         className="mb-6 max-w-prose rounded-card border-2 border-dashed border-slate-400 px-4 py-3"
@@ -325,17 +351,20 @@ function RecordHeader({
   record,
   label,
   linkText,
+  accent,
 }: {
   record: ComparisonRecord;
   label: string;
   linkText: string;
+  /** Top-border colour class that tells Record A from Record B (the label stays the text). */
+  accent: string;
 }) {
   const headingId = useId();
   const stored = record.stored;
   return (
     <article
       aria-labelledby={headingId}
-      className={`rounded-card border border-slate-200 bg-white p-4 ${BREAK}`}
+      className={`rounded-card border border-t-4 border-slate-200 bg-white p-4 ${accent} ${BREAK}`}
     >
       <h3 id={headingId} className="mb-2 text-lg font-semibold">
         {label}
@@ -346,7 +375,7 @@ function RecordHeader({
         {stored !== null && (
           <>
             <dt className="font-semibold">{copy.candidateCaseReference}</dt>
-            <dd className="min-w-0">
+            <dd className="min-w-0 font-semibold">
               <SourceValueText value={stored.caseReference} />
             </dd>
             <dt className="font-semibold">{copy.candidateBatchId}</dt>
@@ -688,7 +717,7 @@ function SignalComparison({
             {rows.map((row) => (
               <Fragment key={row.signal}>
                 <tr data-signal={row.signal} className="border-t border-slate-200">
-                  <th scope="row" className={`${CELL} min-w-28 font-semibold`}>
+                  <th scope="row" className={`${CELL} min-w-28 bg-subtle font-semibold`}>
                     {SIGNAL_LABELS[row.signal]}
                   </th>
                   {row.result === undefined ? (

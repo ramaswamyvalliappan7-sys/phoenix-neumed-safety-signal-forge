@@ -711,6 +711,15 @@ export const copy = {
   // ADS-9.4, ADS-9.6 to ADS-9.9, ADS-10.1, ADS-10.3, ADS-10.6, ADS-11.6, ADS-13.2, ADS-13.3,
   // ADS-13.5, ADS-14.7).
   candidateOpenComparison: 'Open the Comparison_View of candidate pair {rank}',
+  // Deadline UX fix: the visible action of each candidate; candidateOpenComparison stays as its full accessible name.
+  candidateColumnAction: 'Review',
+  candidateReviewComparison: 'Review comparison',
+  candidatesJumpToList: 'Go to candidate pairs',
+  candidateRunDetails: 'Run and version details',
+  // Jump links at the top of the Comparison_View.
+  comparisonJumpReview: 'Go to Review_Disposition',
+  comparisonJumpEvidence: 'Go to rule output and signals',
+  comparisonJumpLabel: 'Jump to a section of this page',
   comparisonHeading: 'Comparison_View of two records',
   comparisonBackToList: 'Back to the Duplicate candidates list',
   comparisonIntro:

@@ -304,6 +304,7 @@ describe('Duplicate candidates page over the Duplicate_Sample_Set', () => {
       expect(headers).toEqual([
         'Rank',
         'Records',
+        'Review',
         'Pair_Relationship',
         SCORE_LABEL,
         'Similarity_Band',

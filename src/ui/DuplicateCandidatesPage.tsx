@@ -42,6 +42,7 @@ import { useAnnounce } from './announcer.ts';
 import { SourceValueText, caseDetailPath } from './CasesPage.tsx';
 import { comparisonPath } from './ComparisonPage.tsx';
 import type { ExportService } from '../services/export-service.ts';
+import { Button, buttonClasses } from './components/Button.tsx';
 import { copy } from './copy.ts';
 import { ExportPanel } from './ExportPanel.tsx';
 import { RuleOutputLabel } from './labels.tsx';
@@ -77,6 +78,8 @@ type Loaded<T> = { status: 'loading' } | { status: 'loaded'; value: T } | { stat
 
 const BREAK = '[overflow-wrap:anywhere]';
 const CELL = 'px-3 py-2 text-left align-top';
+const CANDIDATE_LIST_ID = 'candidate-list';
+const CANDIDATE_ROWS_ID = 'candidate-rows';
 const NOTICE =
   'mb-3 max-w-prose rounded-card border border-warning-text/40 bg-warning-bg px-4 py-3 text-warning-text';
 
@@ -177,9 +180,25 @@ export function DuplicateCandidatesPage({
     }
   }, [loaded, runningHere, announce]);
 
+  // Jump to the candidate list (deadline UX fix): the list follows the required statement,
+  // the screening panel and the filters, so a button under the heading leads straight to it.
+  const jumpToList = () => {
+    const target =
+      document.getElementById(CANDIDATE_ROWS_ID) ?? document.getElementById(CANDIDATE_LIST_ID);
+    if (target === null) return;
+    if (typeof target.scrollIntoView === 'function') target.scrollIntoView({ block: 'start' });
+    target.focus();
+  };
   return (
     <>
       <h1 className="mb-4 text-2xl font-semibold">{copy.navDuplicateCandidates}</h1>
+      {reader !== null && (
+        <div className="mb-4">
+          <Button variant="secondary" onClick={jumpToList}>
+            {copy.candidatesJumpToList}
+          </Button>
+        </div>
+      )}
       <ScientificStatement />
       <ScreeningPanel
         writerState={writerState}
@@ -199,7 +218,9 @@ export function DuplicateCandidatesPage({
       {reader === null ? (
         <ProblemMessage text={copy.candidatesUnavailable} />
       ) : (
-        <CandidateListView state={loaded} />
+        <div id={CANDIDATE_LIST_ID} tabIndex={-1} className="scroll-mt-4">
+          <CandidateListView state={loaded} />
+        </div>
       )}
       {exporter !== undefined && <ExportPanel exporter={exporter} type="candidate-list" />}
     </>
@@ -839,10 +860,10 @@ function RankedCandidates({ data }: { data: CandidateListData }) {
           {fill(copy.candidatesNoMatch, { count: entries.length })}
         </p>
       ) : (
-        <>
+        <div id={CANDIDATE_ROWS_ID} tabIndex={-1} className="scroll-mt-4">
           <CandidateTable rows={rows} />
           <CandidateCards rows={rows} />
-        </>
+        </div>
       )}
     </>
   );
@@ -1219,28 +1240,40 @@ export function freshnessText(freshness: PairFreshness): string {
   });
 }
 
-function Provenance({ entry, rank }: { entry: CandidateListEntry; rank: number }) {
+function Provenance({ entry }: { entry: CandidateListEntry }) {
   return (
     <>
       <RuleOutputLabel />
-      <span className={`mt-1 block text-sm ${BREAK}`}>
-        {fill(copy.candidateRunLabel, {
-          runId: entry.run.screeningRunId,
-          finishedAt: entry.pair.runFinishedAt,
-          configurationVersion: entry.pair.configurationVersion,
-          screenerVersion: entry.pair.screenerVersion,
-        })}
-      </span>
-      <span className="mt-1 block text-sm" data-freshness={entry.freshness.kind}>
+      <span className="mt-1 block text-sm font-medium" data-freshness={entry.freshness.kind}>
         {freshnessText(entry.freshness)}
       </span>
-      <Link
-        to={comparisonPath(entry.pair.runId, entry.pair.pairKey)}
-        className="mt-1 inline-flex min-h-11 items-center font-semibold text-primary underline"
-      >
-        {fill(copy.candidateOpenComparison, { rank })}
-      </Link>
+      <details className="mt-1 text-sm">
+        <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-primary underline">
+          {copy.candidateRunDetails}
+        </summary>
+        <span className={`block ${BREAK}`}>
+          {fill(copy.candidateRunLabel, {
+            runId: entry.run.screeningRunId,
+            finishedAt: entry.pair.runFinishedAt,
+            configurationVersion: entry.pair.configurationVersion,
+            screenerVersion: entry.pair.screenerVersion,
+          })}
+        </span>
+      </details>
     </>
+  );
+}
+
+/** The primary action of a candidate: opens its Comparison_View (deadline UX fix). */
+function ReviewAction({ entry, rank }: { entry: CandidateListEntry; rank: number }) {
+  return (
+    <Link
+      to={comparisonPath(entry.pair.runId, entry.pair.pairKey)}
+      className={buttonClasses('primary', { link: true })}
+    >
+      {copy.candidateReviewComparison}
+      <span className="sr-only"> ({fill(copy.candidateOpenComparison, { rank })})</span>
+    </Link>
   );
 }
 
@@ -1255,6 +1288,11 @@ const FIELDS: readonly Field[] = [
     label: copy.candidateColumnRecords,
     render: (e) => <Records entry={e} />,
     className: 'min-w-72',
+  },
+  {
+    label: copy.candidateColumnAction,
+    render: (e, rank) => <ReviewAction entry={e} rank={rank} />,
+    className: 'min-w-44',
   },
   {
     label: copy.candidateRelationship,
@@ -1285,7 +1323,7 @@ const FIELDS: readonly Field[] = [
   },
   {
     label: copy.candidateColumnProvenance,
-    render: (e, rank) => <Provenance entry={e} rank={rank} />,
+    render: (e) => <Provenance entry={e} />,
     className: 'min-w-60',
   },
 ];

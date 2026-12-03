@@ -82,7 +82,10 @@ export function HumanReviewSection({
   const headingId = useId();
   const current = data.currentDisposition;
   return (
-    <section aria-labelledby={headingId} className="mb-8">
+    <section
+      aria-labelledby={headingId}
+      className="mb-8 rounded-card border-2 border-brand-700 bg-brand-50 p-4 sm:p-6"
+    >
       <h2 id={headingId} className="mb-2 text-xl font-semibold">
         {copy.labelHumanReviewDisposition}
       </h2>

@@ -205,7 +205,7 @@ describe('Comparison_View: navigation and identity', () => {
         name: copy.candidatesTableCaption,
       });
       const link = within(table).getByRole('link', {
-        name: 'Open the Comparison_View of candidate pair 1',
+        name: /Open the Comparison_View of candidate pair 1/,
       });
       const href = link.getAttribute('href') ?? '';
       const match = /^#\/duplicate-candidates\/([^/]+)\/([^/]+)$/.exec(href);
@@ -217,7 +217,7 @@ describe('Comparison_View: navigation and identity', () => {
       // The card list carries the same link.
       const cards = within(main()).getByRole('list', { name: copy.candidatesCardListLabel });
       expect(
-        within(cards).getByRole('link', { name: 'Open the Comparison_View of candidate pair 1' }),
+        within(cards).getByRole('link', { name: /Open the Comparison_View of candidate pair 1/ }),
       ).toHaveAttribute('href', href);
 
       fireEvent.click(link);
@@ -328,17 +328,18 @@ describe('Comparison_View: header, summary, sections, and signals', () => {
         .map((h) => h.textContent);
       expect(h2).toEqual([
         copy.comparisonRecordsHeading,
+        // The review disposition now follows the records directly (deadline UX fix).
+        'Human review disposition (duplicate screening)',
         'Source data',
         'Rule output',
         'AI suggestion: Not available in this version',
-        'Human review disposition (duplicate screening)',
         'Final medical assessment: Not available in this version',
       ]);
       expect(
         within(main())
           .getAllByRole('button')
           .map((button) => button.textContent),
-      ).toEqual([copy.comparisonSubmit]);
+      ).toEqual([copy.comparisonJumpReview, copy.comparisonJumpEvidence, copy.comparisonSubmit]);
       expect(main().textContent).not.toMatch(/generate|adjudicat/i);
 
       // Table: exact caption, columns, and one row per signal in documented order.
