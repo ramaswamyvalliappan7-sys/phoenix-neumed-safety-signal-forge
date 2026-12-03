@@ -14,16 +14,16 @@ describes Safari or iOS.
 Last full run (all tests except the 500-record performance test, 2 workers): 65 passed, 1 failed.
 The failure is the Firefox populated axe scan (see "Known issues").
 
-| Area | Chromium | Firefox | WebKit |
-| --- | --- | --- | --- |
-| Responsive layout, 320, 375, 768, 1280, 1920 px | pass (5 of 5) | pass (5 of 5) | pass (5 of 5) |
-| Axe scan, empty state, 9 screens at 375 and 1280 px | 0 violations (18 scans) | 0 violations (18 scans) | 0 violations (18 scans) |
-| Axe scan, populated data, 9 screens + case detail + comparison at 375 and 1280 px | 0 violations (22 scans) | not completed (page crash) | 0 violations (22 scans) |
-| Skip link and focus visibility on every screen | pass | pass | pass (focus set by script, see below) |
-| Keyboard-only import, disposition, backup, export | pass | pass | pass |
-| Workflows (import, validation, screening, candidates, history, CSV, backup, restore, Local data) | pass | pass | pass |
-| Offline use and update flow | pass | pass | pass |
-| Two tabs (writer, read-only, handover, interrupted notice) | pass | pass | pass |
+| Area                                                                                             | Chromium                | Firefox                    | WebKit                                |
+| ------------------------------------------------------------------------------------------------ | ----------------------- | -------------------------- | ------------------------------------- |
+| Responsive layout, 320, 375, 768, 1280, 1920 px                                                  | pass (5 of 5)           | pass (5 of 5)              | pass (5 of 5)                         |
+| Axe scan, empty state, 9 screens at 375 and 1280 px                                              | 0 violations (18 scans) | 0 violations (18 scans)    | 0 violations (18 scans)               |
+| Axe scan, populated data, 9 screens + case detail + comparison at 375 and 1280 px                | 0 violations (22 scans) | not completed (page crash) | 0 violations (22 scans)               |
+| Skip link and focus visibility on every screen                                                   | pass                    | pass                       | pass (focus set by script, see below) |
+| Keyboard-only import, disposition, backup, export                                                | pass                    | pass                       | pass                                  |
+| Workflows (import, validation, screening, candidates, history, CSV, backup, restore, Local data) | pass                    | pass                       | pass                                  |
+| Offline use and update flow                                                                      | pass                    | pass                       | pass                                  |
+| Two tabs (writer, read-only, handover, interrupted notice)                                       | pass                    | pass                       | pass                                  |
 
 Layout checks at 320 and 375 px include touch targets (44 by 44 CSS px). They ran on every
 engine and every page listed in `e2e/layout.spec.ts` and found no problem. Touch targets were
@@ -46,30 +46,32 @@ Ratios were computed from the colour values in `src/ui/styles.css` and the Tailw
 (`slate-400` and `slate-200` converted from their oklch values). WCAG 2.x relative luminance.
 Required: 4.5:1 for text, 3:1 for control boundaries and focus indicators.
 
-| Pair | Use | Ratio | Required | Result |
-| --- | --- | --- | --- | --- |
-| ink `#1e293b` on surface `#f8fafc` | body text | 13.98:1 | 4.5 | pass |
-| ink on white | body text in cards | 14.63:1 | 4.5 | pass |
-| ink-muted `#475569` on white | secondary text | 7.58:1 | 4.5 | pass |
-| ink-muted on surface | secondary text | 7.24:1 | 4.5 | pass |
-| primary `#0f5e63` on white | links, headings | 7.50:1 | 4.5 | pass |
-| primary on surface | links on page | 7.16:1 | 4.5 | pass |
-| white on primary | button labels | 7.50:1 | 4.5 | pass |
-| error-text `#b42318` on error-bg `#fef3f2` | error messages | 6.05:1 | 4.5 | pass |
-| warning-text `#8a4b00` on warning-bg `#fff7e6` | warnings, notices | 6.38:1 | 4.5 | pass |
-| info-text `#1d4ed8` on info-bg `#eff6ff` | information | 6.16:1 | 4.5 | pass |
-| info-text on white | information | 6.70:1 | 4.5 | pass |
-| provenance-rule `#3730a3` on white | rule-output badge | 9.93:1 | 4.5 | pass |
-| provenance-human `#7c2d12` on white | human-decision badge | 9.37:1 | 4.5 | pass |
-| focus `#1d4ed8` on white | focus outline | 6.70:1 | 3 | pass |
-| form-control border ink-muted on white | text fields, selects | 7.58:1 | 3 | pass (after fix) |
-| form-control border slate-400 on white | previous text-field border | 2.63:1 | 3 | fail, changed |
-| white on slate-400 | disabled button label | 2.63:1 | none (disabled) | not required |
-| slate-200 on white | decorative card border | 1.23:1 | none | not required |
+| Pair                                           | Use                        | Ratio   | Required        | Result           |
+| ---------------------------------------------- | -------------------------- | ------- | --------------- | ---------------- |
+| ink `#1e293b` on surface `#f8fafc`             | body text                  | 13.98:1 | 4.5             | pass             |
+| ink on white                                   | body text in cards         | 14.63:1 | 4.5             | pass             |
+| ink-muted `#475569` on white                   | secondary text             | 7.58:1  | 4.5             | pass             |
+| ink-muted on surface                           | secondary text             | 7.24:1  | 4.5             | pass             |
+| primary `#1b6b3a` on white                     | links, headings            | 6.54:1  | 4.5             | pass             |
+| primary `#1b6b3a` on surface `#f8fafc`         | links on page              | 6.25:1  | 4.5             | pass             |
+| white on primary `#1b6b3a`                     | button labels              | 6.54:1  | 4.5             | pass             |
+| error-text `#b42318` on error-bg `#fef3f2`     | error messages             | 6.05:1  | 4.5             | pass             |
+| warning-text `#8a4b00` on warning-bg `#fff7e6` | warnings, notices          | 6.38:1  | 4.5             | pass             |
+| info-text `#1d4ed8` on info-bg `#eff6ff`       | information                | 6.16:1  | 4.5             | pass             |
+| info-text on white                             | information                | 6.70:1  | 4.5             | pass             |
+| provenance-rule `#3730a3` on white             | rule-output badge          | 9.93:1  | 4.5             | pass             |
+| provenance-human `#7c2d12` on white            | human-decision badge       | 9.37:1  | 4.5             | pass             |
+| focus `#1d4ed8` on white                       | focus outline              | 6.70:1  | 3               | pass             |
+| form-control border ink-muted on white         | text fields, selects       | 7.58:1  | 3               | pass (after fix) |
+| form-control border slate-400 on white         | previous text-field border | 2.63:1  | 3               | fail, changed    |
+| white on slate-400                             | disabled button label      | 2.63:1  | none (disabled) | not required     |
+| slate-200 on white                             | decorative card border     | 1.23:1  | none            | not required     |
 
 Correction made: text fields, selects and the reference-date input used `border-slate-400`
 (2.63:1). They now use `border-ink-muted` (7.58:1). Badges, cards and disabled controls keep
 their previous borders.
+
+Primary colour update: the brand primary token (`--color-primary` and `--color-brand-700` in `src/ui/styles.css`) is `#1b6b3a`. The rows above for primary text and buttons used the earlier value `#0f5e63` and have been recalculated for `#1b6b3a`. The three primary ratios were checked with the WCAG relative-luminance formula and match the values in the token comments. The PWA manifest keeps `theme_color: '#0f5e63'` and `background_color: '#f8fafc'` in `pwa.config.ts`. That is a separate setting for the install and title-bar colour. It is not used for on-screen contrast, and it is not part of the table above.
 
 These numbers are computed from token values, not sampled from rendered pixels. They do not
 cover gradients or images, and the logo was not measured.
@@ -90,7 +92,7 @@ pass in every engine after these changes.
     or IPC message). The process ends and Playwright's connection to the page closes.
   - A new page in the same browser context, with no worker running (`page.workers()` = 0), also
     crashed. Plain in-page `axe.run` returning only a violation count crashed, and so did
-    `axe.runPartial`. So the crash is not caused by @axe-core/playwright, by transferring results,
+    `axe.runPartial`. So the crash does not come from @axe-core/playwright, from transferring results,
     or by a leftover screening worker.
   - Calling getComputedStyle, getClientRects, text Range rectangles, checkVisibility and axe's
     visibility and selector helpers on all 1,192 elements did not crash. The first crash came from
@@ -99,10 +101,10 @@ pass in every engine after these changes.
     the same call on that element returned an ordinary script error instead of crashing.
   - The application HTML for that element is valid, and Chromium and WebKit scan the same pages
     with 0 violations.
-  The evidence points to a fault inside Firefox (or the Playwright Firefox build) while running
-  axe's accessibility code on this page, not to an application defect, but a definite root cause
-  is not established. No workaround was applied. The test stays in `e2e/app.spec.ts` and still
-  fails on Firefox. The Firefox populated Comparison_View has no axe result.
+    The evidence points to a fault inside Firefox (or the Playwright Firefox build) while running
+    axe's accessibility code on this page, not to an application defect, but a definite root cause
+    is not established. No workaround was applied. The test stays in `e2e/app.spec.ts` and still
+    fails on Firefox. The Firefox populated Comparison_View has no axe result.
 - One test (logo images) failed once with `NS_ERROR_CONNECTION_REFUSED` in a two-worker run and
   passed when rerun alone. Cause not determined.
 - Empty and populated axe scans use the "wcag2a, wcag2aa, wcag21a, wcag21aa" tag set. Axe covers
