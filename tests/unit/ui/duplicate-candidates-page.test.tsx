@@ -305,13 +305,13 @@ describe('Duplicate candidates page over the Duplicate_Sample_Set', () => {
         'Rank',
         'Records',
         'Review',
-        'Pair_Relationship',
+        'Current_Disposition',
         SCORE_LABEL,
         'Similarity_Band',
+        'Pair_Relationship',
         'Evidence_Coverage',
         'Limited_Information_Flag',
         'Summary of contributions and Conflicts',
-        'Current_Disposition',
         'Provenance',
       ]);
 

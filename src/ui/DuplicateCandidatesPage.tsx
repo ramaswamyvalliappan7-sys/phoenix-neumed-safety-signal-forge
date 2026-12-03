@@ -42,6 +42,7 @@ import { useAnnounce } from './announcer.ts';
 import { SourceValueText, caseDetailPath } from './CasesPage.tsx';
 import { comparisonPath } from './ComparisonPage.tsx';
 import type { ExportService } from '../services/export-service.ts';
+import { Badge } from './components/Badge.tsx';
 import { Button, buttonClasses } from './components/Button.tsx';
 import { copy } from './copy.ts';
 import { ExportPanel } from './ExportPanel.tsx';
@@ -264,12 +265,13 @@ function ScientificStatement() {
   return (
     <section
       aria-labelledby={headingId}
-      className="mb-6 max-w-prose rounded-card border border-warning-text/40 bg-warning-bg px-4 py-3 text-warning-text"
+      className="mb-6 max-w-5xl rounded-card border border-warning-text/40 bg-warning-bg px-4 py-3 text-warning-text"
     >
       <h2 id={headingId} className="mb-2 font-semibold">
         {copy.candidatesStatementLabel}
       </h2>
-      <ul className="list-disc space-y-1 pl-5">
+      {/* Two columns on wide screens, so the four required statements take less height. */}
+      <ul className="list-disc space-y-1 pl-5 lg:grid lg:grid-cols-2 lg:gap-x-10 lg:space-y-0 lg:gap-y-1">
         <li>{copy.candidatesStatementCaseLevel}</li>
         <li>{copy.candidatesStatementNoConclusion}</li>
         <li>{copy.candidatesStatementHeuristic}</li>
@@ -624,12 +626,12 @@ function ScreeningPanel({
   return (
     <section
       aria-labelledby={headingId}
-      className="mb-6 max-w-prose rounded-card border border-slate-200 bg-white p-4"
+      className="mb-6 max-w-5xl rounded-card border border-slate-200 bg-white p-4"
     >
       <h2 id={headingId} className="mb-2 text-lg font-semibold">
         {copy.fullRunHeading}
       </h2>
-      <p className="mb-3">{copy.fullRunIntro}</p>
+      <p className="mb-3 max-w-prose">{copy.fullRunIntro}</p>
       {data !== null && status !== null && data.storedCaseCount > 0 && (
         <StatusDisplay
           status={status}
@@ -1061,13 +1063,25 @@ function CandidateFilters({
 // Fields shared by the table rows and the cards
 // ---------------------------------------------------------------------------------------
 
+// Compact record block (UX refinement F1): the Case_Reference is the readable name of the
+// record, so it comes first and stands out; the full Record_ID (link to the case detail) and
+// Batch_ID follow on one line each in small monospace text, so they no longer wrap over three
+// lines. Nothing is shortened: every identifier is shown in full.
 function RecordBlock({ record, label }: { record: CandidateRecord; label: string }) {
   return (
-    <div className="mb-2 last:mb-0">
-      <p className="font-semibold">{label}</p>
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2">
-        <dt className="text-ink-muted">{copy.candidateRecordId}</dt>
-        <dd className="min-w-0 font-mono break-all">
+    <div className="mb-3 last:mb-0">
+      <p className="text-xs font-semibold tracking-wide text-ink-muted uppercase">{label}</p>
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-2">
+        <dt className="text-xs text-ink-muted">{copy.candidateCaseReference}</dt>
+        <dd className="min-w-0 text-base font-semibold">
+          {record.caseReference === null ? (
+            copy.candidateRecordMissing
+          ) : (
+            <SourceValueText value={record.caseReference} />
+          )}
+        </dd>
+        <dt className="text-xs text-ink-muted">{copy.candidateRecordId}</dt>
+        <dd className="min-w-0 font-mono text-xs md:whitespace-nowrap max-md:break-all">
           {record.found ? (
             <Link
               to={caseDetailPath(record.recordId)}
@@ -1079,16 +1093,10 @@ function RecordBlock({ record, label }: { record: CandidateRecord; label: string
             record.recordId
           )}
         </dd>
-        <dt className="text-ink-muted">{copy.candidateCaseReference}</dt>
-        <dd className="min-w-0">
-          {record.caseReference === null ? (
-            copy.candidateRecordMissing
-          ) : (
-            <SourceValueText value={record.caseReference} />
-          )}
+        <dt className="text-xs text-ink-muted">{copy.candidateBatchId}</dt>
+        <dd className="min-w-0 font-mono text-xs text-ink-muted md:whitespace-nowrap max-md:break-all">
+          {record.batchId ?? copy.caseBatchUnknown}
         </dd>
-        <dt className="text-ink-muted">{copy.candidateBatchId}</dt>
-        <dd className="min-w-0 font-mono break-all">{record.batchId ?? copy.caseBatchUnknown}</dd>
       </dl>
     </div>
   );
@@ -1112,7 +1120,7 @@ function Score({ entry }: { entry: CandidateListEntry }) {
           score: scoreTenthsText(entry.pair.score.similarityTenths),
         })}
       </span>
-      <span className="block text-sm text-ink-muted">{copy.candidateScoreStatement}</span>
+      <span className="block text-xs text-ink-muted">{copy.candidateScoreStatement}</span>
     </>
   );
 }
@@ -1121,9 +1129,9 @@ function Band({ entry }: { entry: CandidateListEntry }) {
   return (
     <>
       <span className="block font-semibold">{entry.bandLabel ?? entry.pair.band}</span>
-      <span className="block text-sm text-ink-muted">{copy.candidateBandStatement}</span>
+      <span className="block text-xs text-ink-muted">{copy.candidateBandStatement}</span>
       {entry.pair.appliedCaps.map((cap) => (
-        <span key={cap.signal} className="mt-1 block text-sm">
+        <span key={cap.signal} className="mt-1 block text-xs">
           {fill(copy.candidateCap, {
             signal: SIGNAL_LABELS[cap.signal],
             band: entry.capLabels[cap.capBand] ?? cap.capBand,
@@ -1213,12 +1221,14 @@ function Summary({ entry }: { entry: CandidateListEntry }) {
 
 function Disposition({ entry }: { entry: CandidateListEntry }) {
   const current = entry.currentDisposition;
-  if (current === null) return <span>{copy.candidateNotYetReviewed}</span>;
+  // A badge makes the review state easy to scan; the word is always visible text and the
+  // tones avoid "good"/"bad" colours (Badge primitive rules).
+  if (current === null) return <Badge>{copy.candidateNotYetReviewed}</Badge>;
   return (
     <>
-      <span className="block font-semibold">{current.disposition}</span>
-      <span className="block text-sm">{copy.labelHumanReviewDisposition}</span>
-      <span className="block text-sm text-ink-muted">
+      <Badge tone="brand">{current.disposition}</Badge>
+      <span className="mt-1 block text-xs">{copy.labelHumanReviewDisposition}</span>
+      <span className="block text-xs text-ink-muted">
         {fill(copy.candidateDispositionRecorded, { recordedAt: current.recordedAt })}
       </span>
     </>
@@ -1269,7 +1279,7 @@ function ReviewAction({ entry, rank }: { entry: CandidateListEntry; rank: number
   return (
     <Link
       to={comparisonPath(entry.pair.runId, entry.pair.pairKey)}
-      className={buttonClasses('primary', { link: true })}
+      className={`${buttonClasses('primary', { link: true })} whitespace-nowrap`}
     >
       {copy.candidateReviewComparison}
       <span className="sr-only"> ({fill(copy.candidateOpenComparison, { rank })})</span>
@@ -1284,27 +1294,35 @@ interface Field {
 }
 
 const FIELDS: readonly Field[] = [
+  // Column order (UX refinement F1): what a reviewer needs first (the records, the action,
+  // the review state, the score and band) comes before the supporting rule-output detail,
+  // so it is in view without scrolling sideways on a 1280 px screen. No column is removed.
   {
     label: copy.candidateColumnRecords,
     render: (e) => <Records entry={e} />,
-    className: 'min-w-72',
+    // Wide enough for a full Record_ID or Batch_ID on one line in small monospace text.
+    className: 'min-w-96',
   },
   {
     label: copy.candidateColumnAction,
     render: (e, rank) => <ReviewAction entry={e} rank={rank} />,
-    className: 'min-w-44',
   },
+  {
+    label: copy.candidateDisposition,
+    render: (e) => <Disposition entry={e} />,
+    className: 'min-w-36',
+  },
+  {
+    label: copy.labelHeuristicSimilarityScore,
+    render: (e) => <Score entry={e} />,
+    className: 'min-w-32',
+  },
+  { label: copy.candidateBand, render: (e) => <Band entry={e} />, className: 'min-w-40' },
   {
     label: copy.candidateRelationship,
     render: (e) => RELATIONSHIP_TEXT[e.pair.relationship],
     className: 'min-w-32',
   },
-  {
-    label: copy.labelHeuristicSimilarityScore,
-    render: (e) => <Score entry={e} />,
-    className: 'min-w-36',
-  },
-  { label: copy.candidateBand, render: (e) => <Band entry={e} />, className: 'min-w-44' },
   { label: copy.candidateCoverage, render: (e) => <Coverage entry={e} />, className: 'min-w-28' },
   {
     label: copy.candidateLimitedInformation,
@@ -1315,11 +1333,6 @@ const FIELDS: readonly Field[] = [
     label: copy.candidateColumnSummary,
     render: (e) => <Summary entry={e} />,
     className: 'min-w-80',
-  },
-  {
-    label: copy.candidateDisposition,
-    render: (e) => <Disposition entry={e} />,
-    className: 'min-w-36',
   },
   {
     label: copy.candidateColumnProvenance,

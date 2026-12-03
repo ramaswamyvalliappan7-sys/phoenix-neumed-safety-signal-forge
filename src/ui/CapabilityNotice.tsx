@@ -91,10 +91,13 @@ function PersistenceWarningInner({ monitor }: { monitor: PersistenceMonitor }) {
     <div aria-live="polite">
       {persistenceWarningNeeded(status) && (
         <NoticeBand tone="warning" aria-labelledby={headingId}>
-          <h2 id={headingId} className="font-semibold">
+          {/* Heading and text run on as one paragraph-like block (UX refinement F4), so the
+              warning keeps every word but takes fewer lines. */}
+          <h2 id={headingId} className="inline font-semibold">
             {copy.persistenceWarningHeading}
           </h2>
-          <p className="mt-1">
+          <span className="font-semibold">.</span>{' '}
+          <p className="inline">
             {PERSISTENCE_TEXT[status]} {copy.persistenceAdvice}
           </p>
         </NoticeBand>

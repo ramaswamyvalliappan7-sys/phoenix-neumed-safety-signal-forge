@@ -34,6 +34,21 @@ export const copy = {
   navGroupWorkflow: 'Case review workflow',
   navGroupData: 'Data and settings',
   overviewHeading: 'Overview',
+  // Overview first impression and stored-data counts (UX refinement F8).
+  overviewIntroLabel: 'About this demonstration',
+  overviewEyebrow: 'Case-level pharmacovigilance review demonstration',
+  overviewLead:
+    'Import synthetic case records, check their completeness, screen them for potential duplicates with explainable rules, and record a human review of each listed pair.',
+  overviewStartAction: 'Start with the synthetic sample files',
+  overviewReviewAction: 'Review duplicate candidates',
+  overviewStatusHeading: 'Data stored in this browser',
+  overviewStatusLoading: 'Reading the stored data.',
+  overviewStatusFailed: 'The stored data could not be read. The other pages may still show it.',
+  overviewCountCases: 'Stored synthetic cases',
+  overviewCountListed: 'Pairs listed for human review',
+  overviewCountNotReviewed: 'Listed pairs not yet reviewed',
+  overviewStatusNote:
+    'Counts of the data stored in this browser. Listed pairs are rule output for human review, not a conclusion.',
   overviewScaffoldNotice:
     'This is a demonstration of case-level safety review. It uses invented (synthetic) data only. It is not clinically validated, not regulatory-approved, and not a production pharmacovigilance system. Every result below is decision support for a human reviewer, and no safety assessment is final until a person has reviewed it.',
   gettingStartedHeading: 'Getting started',
@@ -291,6 +306,9 @@ export const copy = {
   screeningAfterImportHeading: 'Duplicate screening (rule output)',
   screeningAfterImportStarted:
     'Duplicate screening started automatically for this import. The import is already saved.',
+  // Next-step link after a committed automatic Screening_Run (UX refinement F3).
+  importReviewCandidates: 'Review candidate pairs',
+  importOpenCandidates: 'Open Duplicate candidates',
   screeningAfterImportCompleted:
     'Duplicate screening finished and its result was saved. Pairs compared: {pairsCompared}. Pairs listed for human review: {candidateCount}. Screening_Run ID: {runId}. Listed pairs are rule output for human review, not a conclusion. They are shown on the Duplicate candidates page.',
   screeningAfterImportNotCompleted:
@@ -717,10 +735,10 @@ export const copy = {
   candidatesJumpToList: 'Go to candidate pairs',
   candidateRunDetails: 'Run and version details',
   // Jump links at the top of the Comparison_View.
-  comparisonJumpReview: 'Go to Review_Disposition',
-  comparisonJumpEvidence: 'Go to rule output and signals',
+  comparisonJumpReview: 'Go to the review form',
+  comparisonJumpEvidence: 'Go to the full signal evidence',
   comparisonJumpLabel: 'Jump to a section of this page',
-  comparisonHeading: 'Comparison_View of two records',
+  comparisonHeading: 'Compare two records',
   comparisonBackToList: 'Back to the Duplicate candidates list',
   comparisonIntro:
     'This view shows the stored rule output of one Candidate_Pair from one Screening_Run, next to the Source_Data of both records, for human review. A listed pair is not a conclusion that the two records describe the same case. No record is merged, changed, or removed.',
@@ -741,6 +759,11 @@ export const copy = {
   comparisonScopeUnverified:
     'The stored record of Screening_Run {runId} does not show that this run compared these two records, so this result cannot be confirmed as current. It is shown exactly as stored and nothing was changed. A disposition recorded here is stored with this evidence.',
   comparisonRecordsHeading: 'Records compared',
+  // Evidence overview near the top of the Comparison_View (UX refinement F2).
+  comparisonOverviewHeading: 'Evidence overview (rule output)',
+  comparisonOverviewIntro:
+    'The nine stored comparison signals of this pair: the source value of each record, the stored Signal_Outcome, and its points. The full evidence, with methods and Comparison_Values, is in the Rule output section below.',
+  comparisonOverviewCaption: 'Evidence overview: nine comparison signals (rule output)',
   comparisonRecordA: 'Record A (lower Record_ID)',
   comparisonRecordB: 'Record B (higher Record_ID)',
   comparisonImportedAt: 'Imported at (UTC)',
@@ -803,10 +826,10 @@ export const copy = {
   comparisonCapsNone: 'No Critical_Conflict_Rule band cap was applied.',
   comparisonReviewIntro:
     'A Review_Disposition is a person\u2019s duplicate-screening judgment about this pair. Each saved disposition is added as a new entry to the local Decision history; earlier entries are kept unchanged. A disposition is never derived from the score and is not a final medical assessment.',
-  comparisonCurrentHeading: 'Current_Disposition',
+  comparisonCurrentHeading: 'Current disposition',
   comparisonCurrentRecorded:
     'Recorded {recordedAt} (UTC) with the evidence of Screening_Run {runId}. Decision_Entry_ID: {decisionEntryId}.',
-  comparisonFormHeading: 'Record a Review_Disposition',
+  comparisonFormHeading: 'Record your review disposition',
   comparisonFormInstructions:
     'All three items are required: choose one disposition, enter a fictional reviewer identity, and enter a rationale. The identity and the rationale are checked by the privacy screener before anything is saved. The disposition is stored with the evidence of Screening_Run {runId}.',
   comparisonRationaleHint:
@@ -912,7 +935,11 @@ export const copy = {
     'Decision_Entries: {count}. Pairs (Pair_Keys) with at least one Decision_Entry: {pairs}.',
   decisionHistoryOrderNote:
     'Order: oldest first by recorded time (UTC); entries recorded at the same time are ordered by Decision_Entry_ID.',
-  decisionHistoryListHeading: 'Recorded Decision_Entries, oldest first',
+  decisionHistoryListHeading: 'Recorded decisions, oldest first',
+  // Scanning line of each entry (UX refinement F10).
+  decisionHistoryBadgeCurrent: 'Current for this pair',
+  decisionHistoryBadgeEarlier: 'Earlier entry',
+  decisionHistorySummaryCases: 'Case_References {a} and {b}',
   decisionHistoryEntryHeading: 'Decision_Entry {number} of {total}',
   decisionHistoryPairKey: 'Pair_Key',
   decisionHistoryRecordA: 'Record A: Record_ID and Case_Reference as recorded',
@@ -1229,6 +1256,10 @@ export const copy = {
   localDataRemovalBackupFirst: 'Create a backup first.',
   // CSV exports (task 20.1; design 9.1, 10, 12.4; ADS-18.4 to ADS-18.13).
   exportHeading: 'Export as CSV',
+  exportHeadingValidation: 'Validation report: CSV export',
+  exportHeadingCandidates: 'Candidate list: CSV export',
+  exportHeadingDecisions: 'Decision history: CSV export',
+  exportHeadingComments: 'Reviewer comments: CSV export',
   exportStatementHeading: 'Before you export',
   exportStatementMandatory:
     'This file contains synthetic demonstration data only. It is not encrypted. It is not a regulatory-compliant audit trail. It must not be used to store real patient information.',

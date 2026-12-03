@@ -25,12 +25,12 @@ test('Firefox functional workflow: import, comparison, keyboard disposition, his
   const open = page.getByRole('link', { name: /Open the Comparison_View of candidate pair 1/ }).first();
   await open.focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading', { name: 'Comparison_View of two records', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Compare two records', level: 1 })).toBeVisible();
 
   // 3. Both records and the comparison information are shown.
   const main = page.getByRole('main');
-  await expect(main.getByText('Record A (lower Record_ID)')).toBeVisible();
-  await expect(main.getByText('Record B (higher Record_ID)')).toBeVisible();
+  await expect(main.getByText('Record A (lower Record_ID)').first()).toBeVisible();
+  await expect(main.getByText('Record B (higher Record_ID)').first()).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Potential duplicate' })).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Not a duplicate' })).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Insufficient information' })).toBeVisible();

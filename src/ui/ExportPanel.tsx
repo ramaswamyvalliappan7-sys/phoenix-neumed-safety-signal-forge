@@ -33,6 +33,15 @@ const BUTTON_TEXT: Readonly<Record<ExportType, string>> = {
   'reviewer-comments': copy.exportButtonComments,
 };
 
+// A distinct heading per export (UX refinement F9): the Local data page shows all four
+// panels, and identical headings were hard to tell apart in a list of headings.
+const HEADING_TEXT: Readonly<Record<ExportType, string>> = {
+  'validation-report': copy.exportHeadingValidation,
+  'candidate-list': copy.exportHeadingCandidates,
+  'decision-history': copy.exportHeadingDecisions,
+  'reviewer-comments': copy.exportHeadingComments,
+};
+
 const SCOPE_TEXT: Readonly<Record<ExportType, string>> = {
   'validation-report': copy.exportScopeValidation,
   'candidate-list': copy.exportScopeCandidates,
@@ -175,7 +184,7 @@ export function ExportPanel({
       className="my-6 max-w-prose rounded-card border border-slate-200 bg-white p-4"
     >
       <h2 id={ids.heading} className="mb-2 text-xl font-semibold">
-        {copy.exportHeading}
+        {HEADING_TEXT[type]}
       </h2>
       <p className="mb-3">{SCOPE_TEXT[type]}</p>
       <div

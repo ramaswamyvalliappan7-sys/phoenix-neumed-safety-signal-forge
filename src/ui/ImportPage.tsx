@@ -14,7 +14,9 @@ import {
 } from '../services/import-service.ts';
 import { isScreeningEligible, type ScreenAfterImport } from '../services/browser-import-service.ts';
 import type { AutomaticScreeningOutcome } from '../services/screening-service.ts';
+import { Link } from 'react-router';
 import { useAnnounce } from './announcer.ts';
+import { buttonClasses } from './components/Button.tsx';
 import { copy } from './copy.ts';
 import { RuleOutputLabel, SeverityLabel } from './labels.tsx';
 import {
@@ -137,6 +139,8 @@ export interface ImportPageProps {
 interface ScreeningView {
   tone: Tone | 'running';
   text: string;
+  /** Pairs listed for human review by a committed run; only then is the review link shown. */
+  candidateCount?: number;
 }
 
 /** What the page shows for the automatic screening result (design 5.11). */
@@ -149,6 +153,7 @@ function describeScreening(result: AutomaticScreeningOutcome): ScreeningView {
         candidateCount: result.candidateCount,
         runId: result.run.screeningRunId,
       }),
+      candidateCount: result.candidateCount,
     };
   }
   return {
@@ -399,6 +404,18 @@ function ScreeningStatus({
         {copy.screeningAfterImportHeading}
       </h2>
       <p className="font-medium">{view.text}</p>
+      {/* The next step of the workflow, shown only after a committed Screening_Run (UX
+          refinement F3). With no listed pair, the link still opens the page that explains
+          what the empty result means. */}
+      {view.tone === 'success' && view.candidateCount !== undefined && (
+        <Link
+          to="/duplicate-candidates"
+          data-review-candidates
+          className={`${buttonClasses(view.candidateCount > 0 ? 'primary' : 'secondary', { link: true })} mt-3`}
+        >
+          {view.candidateCount > 0 ? copy.importReviewCandidates : copy.importOpenCandidates}
+        </Link>
+      )}
       {view.tone === 'running' && onCancel !== null && (
         <div className="mt-3">
           {cancelling && <p className="mb-2 font-medium">{copy.screeningCancelRequested}</p>}

@@ -91,41 +91,52 @@ export function HumanReviewSection({
       </h2>
       <p className="mb-4 max-w-prose">{copy.comparisonReviewIntro}</p>
 
-      <h3 className="mb-2 text-lg font-semibold">{copy.comparisonCurrentHeading}</h3>
-      <div
-        data-current-disposition
-        className="mb-6 max-w-prose rounded-card border border-slate-200 bg-white px-4 py-3"
-      >
-        {current === null ? (
-          <p className="font-medium">{copy.candidateNotYetReviewed}</p>
-        ) : (
-          <>
-            <p className="font-semibold">{current.disposition}</p>
-            <Statement />
-            <p className="mt-1 text-sm [overflow-wrap:anywhere]">
-              {fill(copy.comparisonCurrentRecorded, {
-                recordedAt: current.recordedAt,
-                runId: current.screeningRunId,
-                decisionEntryId: current.decisionEntryId,
-              })}
-            </p>
-            <EvidenceChangedNotice data={data} current={current} />
-          </>
-        )}
-      </div>
+      {/* Wide screens (1280 CSS pixels and wider): the form on the left, the current
+          disposition and this pair's history on the right (UX refinement F2), so the panel
+          is shorter. The reading and focus order stays: current, form, history. */}
+      <div className="xl:grid xl:grid-cols-2 xl:items-start xl:gap-x-6">
+        <div className="xl:col-start-2 xl:row-start-1">
+          <h3 className="mb-2 text-lg font-semibold">{copy.comparisonCurrentHeading}</h3>
+          <div
+            data-current-disposition
+            className="mb-6 max-w-prose rounded-card border border-slate-200 bg-white px-4 py-3"
+          >
+            {current === null ? (
+              <p className="font-medium">{copy.candidateNotYetReviewed}</p>
+            ) : (
+              <>
+                <p className="font-semibold">{current.disposition}</p>
+                <Statement />
+                <p className="mt-1 text-sm [overflow-wrap:anywhere]">
+                  {fill(copy.comparisonCurrentRecorded, {
+                    recordedAt: current.recordedAt,
+                    runId: current.screeningRunId,
+                    decisionEntryId: current.decisionEntryId,
+                  })}
+                </p>
+                <EvidenceChangedNotice data={data} current={current} />
+              </>
+            )}
+          </div>
+        </div>
 
-      <DispositionFormBlock
-        data={data}
-        writer={writer}
-        submit={submitDisposition}
-        onSaved={onSaved}
-      />
-      {reloadFailed && (
-        <p className="mb-4 max-w-prose rounded-card border border-warning-text/40 bg-warning-bg px-4 py-3 text-warning-text">
-          {copy.comparisonHistoryReloadFailed}
-        </p>
-      )}
-      <PairHistory history={data.history} bandLabels={data.bandLabels} />
+        <div className="xl:col-start-1 xl:row-span-3 xl:row-start-1">
+          <DispositionFormBlock
+            data={data}
+            writer={writer}
+            submit={submitDisposition}
+            onSaved={onSaved}
+          />
+        </div>
+        <div className="xl:col-start-2">
+          {reloadFailed && (
+            <p className="mb-4 max-w-prose rounded-card border border-warning-text/40 bg-warning-bg px-4 py-3 text-warning-text">
+              {copy.comparisonHistoryReloadFailed}
+            </p>
+          )}
+          <PairHistory history={data.history} bandLabels={data.bandLabels} />
+        </div>
+      </div>
     </section>
   );
 }
@@ -532,6 +543,7 @@ export function HistoryEntry({
   heading,
   level = 4,
   pairRows,
+  summary,
   footer,
 }: {
   entry: DecisionEntry;
@@ -541,6 +553,8 @@ export function HistoryEntry({
   heading?: string;
   level?: 3 | 4;
   pairRows?: ReactNode;
+  /** A short line under the heading for scanning (Decision history page); repeats stored fields only. */
+  summary?: ReactNode;
   footer?: ReactNode;
 }) {
   const headingId = useId();
@@ -555,6 +569,7 @@ export function HistoryEntry({
       <Heading id={headingId} className="mb-2 text-base font-semibold">
         {heading ?? fill(copy.comparisonEntryHeading, { number, total })}
       </Heading>
+      {summary}
       <dl className="space-y-2">
         {pairRows}
         <div className={row}>

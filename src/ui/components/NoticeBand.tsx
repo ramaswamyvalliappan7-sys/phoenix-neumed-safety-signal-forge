@@ -31,7 +31,7 @@ export function NoticeBand({
 }) {
   return (
     <Element data-tone={tone} className={`border-b text-sm ${BAND[tone]}`} {...rest}>
-      <div className="mx-auto flex max-w-page gap-3 px-4 py-3 sm:px-6 lg:px-8">
+      <div className="mx-auto flex max-w-page gap-3 px-4 py-2 sm:px-6 lg:px-8">
         <NoticeIcon tone={tone} size={18} />
         <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">{children}</div>
       </div>

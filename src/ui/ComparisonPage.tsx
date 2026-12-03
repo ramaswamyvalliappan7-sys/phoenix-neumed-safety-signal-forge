@@ -27,6 +27,7 @@ import { METHOD_LABELS, OUTCOME_LABELS, RELATIONSHIP_LABELS } from './comparison
 import { Button } from './components/Button.tsx';
 import { copy } from './copy.ts';
 import { RuleOutputLabel, SourceDataLabel } from './labels.tsx';
+import { OutcomeBadge } from './OutcomeBadge.tsx';
 import type { WriterStatusSource } from './StatusBar.tsx';
 
 // Comparison_View (task 11.5; design 5.9, 5.12, 7, 12.5, 12.6, 13; ADS-4.7, ADS-9.1 to
@@ -290,6 +291,7 @@ export function ComparisonView({ data, review }: { data: ComparisonData; review:
             accent="border-t-ink-muted"
           />
         </div>
+        <EvidenceOverview pair={data.pair} />
         <PairSummary data={data} />
       </section>
 
@@ -498,6 +500,106 @@ function PairSummary({ data }: { data: ComparisonData }) {
 }
 
 // ---------------------------------------------------------------------------------------
+// Evidence overview (UX refinement F2): the nine stored signals in one compact table near
+// the top, so the reviewer sees the evidence before the disposition form. It repeats stored
+// values only (source values, Signal_Outcome, points); nothing is computed again, and the
+// full signal-by-signal evidence with methods and Comparison_Values stays below, unchanged.
+// ---------------------------------------------------------------------------------------
+
+/** The stored source values of one side of a signal as one line of text. */
+function overviewValues(fields: readonly SourceFieldInput[]): string {
+  if (fields.length === 0) return copy.comparisonValueBlank;
+  return fields
+    .map((field) =>
+      field.absent === 'blank'
+        ? copy.comparisonValueBlank
+        : field.absent === 'redacted'
+          ? copy.comparisonValueRedacted
+          : field.sourceText,
+    )
+    .join('; ');
+}
+
+function EvidenceOverview({ pair }: { pair: StoredCandidatePair }) {
+  const headingId = useId();
+  const rows = signalRows(pair);
+  return (
+    <section
+      aria-labelledby={headingId}
+      data-evidence-overview
+      className="mb-4 rounded-card border border-slate-200 bg-white p-4"
+    >
+      <h3 id={headingId} className="mb-1 text-lg font-semibold">
+        {copy.comparisonOverviewHeading}
+      </h3>
+      <p className="mb-3 max-w-prose text-sm text-ink-muted">{copy.comparisonOverviewIntro}</p>
+      <div
+        role="region"
+        aria-label={copy.comparisonOverviewCaption}
+        tabIndex={0}
+        className="max-w-full overflow-x-auto"
+      >
+        <table className="min-w-full text-sm">
+          <caption className="sr-only">{copy.comparisonOverviewCaption}</caption>
+          <thead className="bg-surface">
+            <tr>
+              <th scope="col" className={CELL}>
+                {copy.comparisonColumnSignal}
+              </th>
+              <th scope="col" className={`${CELL} hidden md:table-cell`}>
+                {copy.comparisonRecordA}
+              </th>
+              <th scope="col" className={`${CELL} hidden md:table-cell`}>
+                {copy.comparisonRecordB}
+              </th>
+              <th scope="col" className={CELL}>
+                {copy.comparisonColumnOutcome}
+              </th>
+              <th scope="col" className={`${CELL} text-right`}>
+                {copy.comparisonColumnPoints}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr
+                key={row.signal}
+                data-overview-signal={row.signal}
+                className="border-t border-slate-200"
+              >
+                <th scope="row" className={`${CELL} min-w-32 font-semibold`}>
+                  {SIGNAL_LABELS[row.signal]}
+                </th>
+                {row.result === undefined ? (
+                  <td colSpan={4} className={CELL}>
+                    {copy.comparisonSignalMissing}
+                  </td>
+                ) : (
+                  <>
+                    <td className={`${CELL} hidden md:table-cell ${TEXT_WRAP}`}>
+                      {overviewValues(row.result.sourceFieldsA)}
+                    </td>
+                    <td className={`${CELL} hidden md:table-cell ${TEXT_WRAP}`}>
+                      {overviewValues(row.result.sourceFieldsB)}
+                    </td>
+                    <td className={`${CELL} whitespace-nowrap`}>
+                      <OutcomeBadge outcome={row.result.outcome} showCode={false} />
+                    </td>
+                    <td className={`${CELL} text-right whitespace-nowrap`}>
+                      <Points tenths={row.tenths} />
+                    </td>
+                  </>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------------------
 // Source data
 // ---------------------------------------------------------------------------------------
 
@@ -625,9 +727,7 @@ function explanationLines(pair: StoredCandidatePair): ExplanationLine[] {
 function Outcome({ result, line }: { result: SignalResult; line: ExplanationLine | undefined }) {
   return (
     <>
-      <span className="block font-semibold">
-        {OUTCOME_LABELS[result.outcome]} ({result.outcome})
-      </span>
+      <OutcomeBadge outcome={result.outcome} />
       {line !== undefined && <span className="mt-1 block text-sm">{line.text}</span>}
       {result.incompleteEvidence === true && (
         <span className="mt-1 block text-sm text-ink-muted">

@@ -1173,6 +1173,8 @@ describe('Import page: automatic screening trigger', () => {
     const section = region(copy.screeningAfterImportHeading);
     expect(section).toHaveTextContent('Compared 2,000 of 4,000 pairs');
     expect(section).not.toHaveTextContent('finished');
+    // No review link while the run is still in progress (UX refinement F3).
+    expect(within(section).queryByRole('link', { name: copy.importReviewCandidates })).toBeNull();
     expect(importButton()).toBeDisabled();
     expect(within(screen.getByRole('main')).getByText(copy.importWaitScreening)).toBeVisible();
     // The import result is reported on its own, before screening ends.
@@ -1186,6 +1188,12 @@ describe('Import page: automatic screening trigger', () => {
     const done =
       'Duplicate screening finished and its result was saved. Pairs compared: 4000. Pairs listed for human review: 3. Screening_Run ID: run_00000000-0000-4000-8000-000000000099.';
     expect(region(copy.screeningAfterImportHeading)).toHaveTextContent(done);
+    // After the committed run, the next workflow step is one link away.
+    expect(
+      within(region(copy.screeningAfterImportHeading)).getByRole('link', {
+        name: copy.importReviewCandidates,
+      }),
+    ).toHaveAttribute('href', '#/duplicate-candidates');
     expect(statusRegion()).toHaveTextContent(done);
     expect(importButton()).toBeEnabled();
     expect(outcomeBox(savedText(sampleReport()))).toBeVisible();

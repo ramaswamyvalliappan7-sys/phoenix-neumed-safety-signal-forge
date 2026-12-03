@@ -181,7 +181,7 @@ export function App({
         <DocumentationOnlyRoutes settingsReader={settingsReader} persistence={persistence} />
       ) : (
         <Routes>
-          <Route path="/" element={<OverviewPage />} />
+          <Route path="/" element={<OverviewPage candidateReader={candidateReader} />} />
           <Route
             path="/import"
             element={
@@ -302,20 +302,23 @@ export function AppShell({
   const wasOpenRef = useRef(false);
   const focusAfterCloseRef = useRef<FocusTarget | null>(null);
   // Page announcements for the polite live region in the status bar (task 11.2).
-  // An announcement is shown only on the page that made it, so it is not left behind
-  // after navigation.
-  const [announced, setAnnounced] = useState<{ at: string; item: Announcement } | null>(null);
-  const pathname = location.pathname;
+  // An announcement is shown only during the visit of the page that made it, so it is not
+  // left behind after navigation. It is tied to the router's location object, which is new
+  // for every navigation (a link, Back or Forward, or a hash typed in the address bar), so
+  // returning to the same page later does not show an old "saved" message again (UX
+  // refinement F5).
+  const [announced, setAnnounced] = useState<{ at: object; item: Announcement } | null>(null);
+  const visit: object = location;
   const announce = useCallback(
     (text: string) => {
       setAnnounced((previous) => ({
-        at: pathname,
+        at: visit,
         item: { id: (previous?.item.id ?? 0) + 1, text },
       }));
     },
-    [pathname],
+    [visit],
   );
-  const announcement = announced !== null && announced.at === pathname ? announced.item : null;
+  const announcement = announced !== null && announced.at === visit ? announced.item : null;
   // A change made in another tab (task 18.1): the views are reloaded at once, unless a text
   // area holds text that has not been saved. That text is kept, and the user chooses when to
   // reload (ADS-20.10).
@@ -427,7 +430,7 @@ export function AppShell({
             strip (white on brand-900, 12.59:1), distinct from the amber notices that ask for
             action. It is not dismissible. */}
         <section aria-label={copy.bannerLabel} className="bg-brand-900 text-white">
-          <div className="mx-auto flex max-w-page items-start gap-2 px-4 py-2 sm:px-6 lg:px-8">
+          <div className="mx-auto flex max-w-page items-start gap-2 px-4 py-1.5 sm:px-6 lg:px-8">
             <svg
               width={16}
               height={16}
@@ -446,13 +449,13 @@ export function AppShell({
           </div>
         </section>
         <div className="border-b-2 border-gold bg-white">
-          <div className="mx-auto flex max-w-page items-center gap-3 px-4 py-3 sm:gap-4 sm:px-6 lg:px-8">
+          <div className="mx-auto flex max-w-page items-center gap-3 px-4 py-2 sm:gap-4 sm:px-6 lg:px-8">
             <img
               src="branding/phoenix-neumed-logo.png"
               alt={copy.logoAlt}
               width={417}
               height={360}
-              className="h-9 w-auto shrink-0 sm:h-12"
+              className="h-9 w-auto shrink-0 sm:h-11"
             />
             <div className="min-w-0 flex-1">
               <Link

@@ -9,6 +9,7 @@ import type {
 import { caseDetailPath } from './CasesPage.tsx';
 import { comparisonPath } from './ComparisonPage.tsx';
 import { ENTRY_ROW, HistoryEntry } from './ComparisonReview.tsx';
+import { Badge } from './components/Badge.tsx';
 import type { ExportService } from '../services/export-service.ts';
 import { copy } from './copy.ts';
 import { ExportPanel } from './ExportPanel.tsx';
@@ -214,6 +215,22 @@ function GlobalEntry({
       bandLabel={bandLabel}
       level={3}
       heading={fill(copy.decisionHistoryEntryHeading, { number, total })}
+      summary={
+        // Scanning line (UX refinement F10): the disposition, whether it is the pair's current
+        // one, and the two Case_References. Every field stays in full in the rows below.
+        <div data-entry-summary className="mb-3 flex flex-wrap items-center gap-2">
+          <Badge tone="brand">{entry.disposition}</Badge>
+          <Badge>
+            {item.isCurrent ? copy.decisionHistoryBadgeCurrent : copy.decisionHistoryBadgeEarlier}
+          </Badge>
+          <span className={`text-ink-muted ${TEXT_WRAP}`}>
+            {fill(copy.decisionHistorySummaryCases, {
+              a: entry.caseReferences[0],
+              b: entry.caseReferences[1],
+            })}
+          </span>
+        </div>
+      }
       pairRows={
         <>
           <div className={ENTRY_ROW}>
