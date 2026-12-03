@@ -77,7 +77,6 @@ Specifications: `.kiro/specs/synthetic-safety-case-intake/` and `.kiro/specs/adv
 - **Firefox populated Comparison View axe scan crashes** the Firefox 159 content process on Windows. The cause is not established. The crash is recorded in [docs/accessibility.md](docs/accessibility.md). The test stays in the suite and fails on Firefox, so Firefox has no accessibility-scan result for the populated Comparison View.
 - **Manual tests are largely not run.** The only manual record is a reported Microsoft Edge desktop walkthrough. No Chrome, Firefox, Safari, Android, iOS or screen-reader test is recorded. Manual restore and manual offline operation are not recorded either. See [docs/manual-tests.md](docs/manual-tests.md).
 - **Safari and iOS are not tested.** Playwright's "Desktop Safari" profile runs the WebKit engine. It is not Safari and says nothing about Safari or iOS.
-- **No licence file yet.** The repository does not contain a licence. The project owner must choose one before public release.
 - **The traceability check is not automated.** `docs/traceability.md` links every criterion, but no script fails `npm test` when a criterion is missing from it.
 - **Validation and scoring rules are unvalidated.** Weights, thresholds, severities and controlled-value lists are demonstration defaults awaiting scientific-lead review.
 - **Heuristic privacy screening.** It misses some identifiers and flags some legitimate text. See [docs/privacy-screening.md](docs/privacy-screening.md).
@@ -94,4 +93,6 @@ Specifications: `.kiro/specs/synthetic-safety-case-intake/` and `.kiro/specs/adv
 
 ## Licence
 
-No licence has been chosen yet. Until one is added, no reuse rights are granted beyond viewing the repository.
+The original PNSSF application source code is released under the MIT Licence. See [LICENSE](LICENSE).
+
+Phoenix Neumed names, logos, trademarks and original branded artwork are not licensed for reuse under MIT. They remain the property of Phoenix Neumed. See [BRANDING.md](BRANDING.md) and [ASSET-LICENSE.md](ASSET-LICENSE.md).
