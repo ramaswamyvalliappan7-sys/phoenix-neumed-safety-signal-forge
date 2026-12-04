@@ -41,7 +41,7 @@ To try the application quickly, open the **Import** page, download a file from "
 3. **Screen for potential duplicates.** Every pair of stored cases is compared on nine signals: case reference, age group, sex, suspect products, event terms, onset date, other dates, reporter context, and narrative. Each signal produces a rule output. The rule outputs add up to a heuristic score from 0 to 100, with the evidence and conflicts listed.
 4. **Compare and review.** The Duplicate candidates list ranks pairs. The Comparison View shows both records side by side with the evidence for each signal. A reviewer records one disposition per pair: Potential duplicate, Not a duplicate, or Insufficient information.
 5. **Keep a history.** Dispositions go to a timestamped Decision history. Entries are added, never edited or deleted by the application.
-6. **Export and back up.** CSV exports cover the validation report, the candidate list, the decision history, and human comments (the last one only when the user chooses to include it). A Local_Backup file (JSON) holds every stored item. Restore only adds items that are missing. It never overwrites existing items.
+6. **Export and back up.** CSV exports cover the validation report, the candidate list, the decision history, and human comments (the last one only when the user chooses to include it). A Local_Backup file (JSON) holds every stored item. Restore has two modes that the user chooses explicitly: "Add missing records from backup" only adds items that are missing and never overwrites existing items; "Replace local demonstration dataset from backup" replaces the whole local dataset with a fully checked backup in one transaction, after the user types REPLACE (see [docs/restore-replace.md](docs/restore-replace.md)).
 
 PNSSF never merges, deletes or changes a case. It makes no decision about whether two reports concern one individual or one event.
 
@@ -56,19 +56,20 @@ PNSSF never merges, deletes or changes a case. It makes no decision about whethe
 
 ## Documentation
 
-| Document                                                         | Contents                                                                                                                |
-| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| [docs/user-guide.md](docs/user-guide.md)                         | Every screen, the workflows, multi-tab behaviour, backup and restore, installation, offline use, and site-data removal. |
-| [docs/browser-support.md](docs/browser-support.md)               | Which browsers and devices were tested, and what remains untested.                                                      |
-| [docs/formats.md](docs/formats.md)                               | Case_File columns, limits, number and date rules, formula neutralisation, and the Backup_File format.                   |
-| [docs/screening-method.md](docs/screening-method.md)             | The nine signals, normalisation, matching, scoring formulas, bands, and the demonstration defaults.                     |
-| [docs/privacy-screening.md](docs/privacy-screening.md)           | Privacy screening categories, the invented test corpus measurements, and known false positives and negatives.           |
-| [docs/traceability.md](docs/traceability.md)                     | Each acceptance criterion of the two requirement documents, with its implementation, test evidence and status.          |
-| [docs/accessibility.md](docs/accessibility.md)                   | Automated accessibility and layout results, colour contrast, and the open Firefox issue.                                |
-| [docs/manual-tests.md](docs/manual-tests.md)                     | Manual browser, device and screen-reader records. Most rows are NOT TESTED.                                             |
-| [docs/task-27-verification.md](docs/task-27-verification.md)     | Verification record for Task 27, including blocking items.                                                              |
-| [docs/feasibility-checkpoint.md](docs/feasibility-checkpoint.md) | Earlier walkthrough record.                                                                                             |
-| [public/samples/README.md](public/samples/README.md)             | The synthetic sample files, their expected import results, and the duplicate sample set.                                |
+| Document                                                         | Contents                                                                                                                            |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| [docs/judge-walkthrough.md](docs/judge-walkthrough.md)           | Reproducible demonstration from an empty Local_Store: the four sample files, expected on-screen results, and recording checkpoints. |
+| [docs/user-guide.md](docs/user-guide.md)                         | Every screen, the workflows, multi-tab behaviour, backup and restore, installation, offline use, and site-data removal.             |
+| [docs/browser-support.md](docs/browser-support.md)               | Which browsers and devices were tested, and what remains untested.                                                                  |
+| [docs/formats.md](docs/formats.md)                               | Case_File columns, limits, number and date rules, formula neutralisation, and the Backup_File format.                               |
+| [docs/screening-method.md](docs/screening-method.md)             | The nine signals, normalisation, matching, scoring formulas, bands, and the demonstration defaults.                                 |
+| [docs/privacy-screening.md](docs/privacy-screening.md)           | Privacy screening categories, the invented test corpus measurements, and known false positives and negatives.                       |
+| [docs/traceability.md](docs/traceability.md)                     | Each acceptance criterion of the two requirement documents, with its implementation, test evidence and status.                      |
+| [docs/accessibility.md](docs/accessibility.md)                   | Automated accessibility and layout results, colour contrast, and the open Firefox issue.                                            |
+| [docs/manual-tests.md](docs/manual-tests.md)                     | Manual browser, device and screen-reader records. Most rows are NOT TESTED.                                                         |
+| [docs/task-27-verification.md](docs/task-27-verification.md)     | Verification record for Task 27, including blocking items.                                                                          |
+| [docs/feasibility-checkpoint.md](docs/feasibility-checkpoint.md) | Earlier walkthrough record.                                                                                                         |
+| [public/samples/README.md](public/samples/README.md)             | The synthetic sample files, their expected import results, and the duplicate sample set.                                            |
 
 Specifications: `.kiro/specs/synthetic-safety-case-intake/` and `.kiro/specs/advanced-duplicate-screening/` (requirements, design and tasks).
 

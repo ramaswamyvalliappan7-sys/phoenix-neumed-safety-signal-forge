@@ -5,8 +5,8 @@ Status: draft for recording. Nothing in this script is a clinical result, a vali
 ## Before recording
 
 1. Run `npm ci`, then `npm run build`, then `npm run preview`. Open the address that preview prints.
-2. Start with an empty browser profile or an empty site-data state, so the stored cases match the script.
-3. Download these files from the Import page, "Synthetic sample files": `intake-sample-1-validation-categories.csv`, `intake-sample-2-privacy-examples.csv`, `duplicate-sample-set-1-first-import.csv`, `duplicate-sample-set-2-second-import.csv`.
+2. Start with an empty Local_Store, for example in a new private window, so the stored cases match the script. See [judge-walkthrough.md](judge-walkthrough.md), Step 1. The application has no "Delete all" control.
+3. Take these files from the repository folder `public/samples/`, or from `<address>/samples/<file name>` (the Import page links only the two duplicate files): `intake-sample-1-validation-categories.csv`, `intake-sample-2-privacy-examples.csv`, `duplicate-sample-set-1-first-import.csv`, `duplicate-sample-set-2-second-import.csv`. Enter Reference_Date 2026-11-02 for every import and import each file once. Choosing a file again shows the warning "The cases in this file were imported before"; choose **Cancel import**. The expected numbers for this script's import order are in [judge-walkthrough.md](judge-walkthrough.md), "Another import order".
 4. Read the expected results in `public/samples/README.md`. Confirm each result on screen before recording. Do not read a result aloud that has not appeared on screen.
 5. Decide before recording whether restore and offline use will be shown. The manual record in `docs/manual-tests.md` lists both as NOT TESTED. Show them only after the presenter has run them successfully, and record the date. Otherwise use the alternative narration in segment 7.
 

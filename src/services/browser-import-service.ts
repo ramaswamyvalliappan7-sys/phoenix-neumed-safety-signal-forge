@@ -152,7 +152,8 @@ export function createBrowserServices(deps: BrowserServicesDependencies): Browse
         const common = { runWrite, clock: deps.clock, ids: deps.ids, hasher: deps.hasher };
         return {
           runWrite,
-          importer: createImportService(common),
+          // The Local_Store is read for the repeated-content warning before an import is saved.
+          importer: createImportService({ ...common, db }),
           screening: createScreeningService({
             ...common,
             db,
@@ -278,18 +279,20 @@ export function createBrowserServices(deps: BrowserServicesDependencies): Browse
   let restoreService: Promise<RestoreService> | null = null;
   function restoreReady(): Promise<RestoreService> {
     if (restoreService === null) {
-      restoreService = ready().then(async (s) =>
-        createRestoreService({
-          checker: createBackupRestoreChecker({
-            openDatabase: open,
-            hasher: deps.hasher,
-            activeConfigurationVersion: await bundledConfigurationVersion(),
-          }),
+      restoreService = ready().then(async (s) => {
+        const checker = createBackupRestoreChecker({
+          openDatabase: open,
+          hasher: deps.hasher,
+          activeConfigurationVersion: await bundledConfigurationVersion(),
+        });
+        return createRestoreService({
+          checker,
+          replacementChecker: checker,
           runWrite: s.runWrite,
           writer: deps.writer,
           hasher: deps.hasher,
-        }),
-      );
+        });
+      });
       restoreService.catch(() => {
         restoreService = null;
       });
@@ -301,6 +304,17 @@ export function createBrowserServices(deps: BrowserServicesDependencies): Browse
       (await restoreReady()).preview(input),
     confirm: async (request: Parameters<RestoreService['confirm']>[0]) =>
       (await restoreReady()).confirm(request),
+    previewReplacement: async (input: Parameters<RestoreService['previewReplacement']>[0]) =>
+      (await restoreReady()).previewReplacement(input),
+    confirmReplacement: async (request: Parameters<RestoreService['confirmReplacement']>[0]) =>
+      (await restoreReady()).confirmReplacement(request),
+    // Cancellation reads and writes nothing; when the service is not created yet there is nothing to end.
+    discard: (previewId: string) => {
+      void restoreService?.then(
+        (service) => service.discard(previewId),
+        () => undefined,
+      );
+    },
   });
 
   return Object.freeze({

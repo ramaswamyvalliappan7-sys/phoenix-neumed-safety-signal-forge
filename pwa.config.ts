@@ -9,7 +9,7 @@ export const PWA_MANIFEST: Partial<ManifestOptions> = {
   start_url: './',
   scope: './',
   display: 'standalone',
-  theme_color: '#0f5e63',
+  theme_color: '#1b6b3a',
   background_color: '#f8fafc',
   icons: [
     { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },

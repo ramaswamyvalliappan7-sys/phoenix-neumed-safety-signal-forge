@@ -71,7 +71,7 @@ Correction made: text fields, selects and the reference-date input used `border-
 (2.63:1). They now use `border-ink-muted` (7.58:1). Badges, cards and disabled controls keep
 their previous borders.
 
-Primary colour update: the brand primary token (`--color-primary` and `--color-brand-700` in `src/ui/styles.css`) is `#1b6b3a`. The rows above for primary text and buttons used the earlier value `#0f5e63` and have been recalculated for `#1b6b3a`. The three primary ratios were checked with the WCAG relative-luminance formula and match the values in the token comments. The PWA manifest keeps `theme_color: '#0f5e63'` and `background_color: '#f8fafc'` in `pwa.config.ts`. That is a separate setting for the install and title-bar colour. It is not used for on-screen contrast, and it is not part of the table above.
+Primary colour update: the brand primary token (`--color-primary` and `--color-brand-700` in `src/ui/styles.css`) is `#1b6b3a`. The rows above for primary text and buttons used the earlier value `#0f5e63` and have been recalculated for `#1b6b3a`. The three primary ratios were checked with the WCAG relative-luminance formula and match the values in the token comments. The PWA manifest in `pwa.config.ts` uses the same tokens: `theme_color: '#1b6b3a'` (`--color-primary`) and `background_color: '#f8fafc'` (`--color-surface`); `tests/unit/pwa-config.test.ts` checks that they match. The theme colour sets the install and title-bar colour. It is not used for on-screen text contrast, and it is not part of the table above.
 
 These numbers are computed from token values, not sampled from rendered pixels. They do not
 cover gradients or images, and the logo was not measured.

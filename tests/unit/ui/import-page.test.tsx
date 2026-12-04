@@ -1323,3 +1323,107 @@ describe('Import page: automatic screening trigger', () => {
     expect(within(region(copy.reportHeading)).getByText(copy.reportResultSaved)).toBeVisible();
   });
 });
+
+describe('Import page: repeated-content warning (real ImportService, fake-indexeddb)', () => {
+  const fresh = withFreshIndexedDb();
+  const FIRST = 'duplicate-sample-set-1-first-import.csv';
+
+  async function setup() {
+    const writer = await confirmedWriter();
+    const worker = createStubWorker();
+    let opened: PnssfDatabase | null = null;
+    const services = createBrowserServices({
+      writer,
+      clock: createFixedStepClock(),
+      ids: createSequentialIdGenerator(),
+      hasher: createRecordingHasher(),
+      startWorker: worker.start,
+      openDatabase: async () => {
+        opened = await fresh.open();
+        return opened;
+      },
+    });
+    renderImport(writer, services.importService, services.screenAfterImport);
+    setDate(REFERENCE_DATE);
+    const db = (): PnssfDatabase => {
+      if (opened === null) throw new Error('the database was not opened');
+      return opened;
+    };
+    return { db, worker };
+  }
+
+  function sampleFile(name: string): File {
+    return csv(name, readFileSync(path.join(root, 'public/samples', name), 'utf8'));
+  }
+
+  async function importFirstThenRepeat() {
+    const env = await setup();
+    chooseFile(sampleFile(FIRST));
+    fireEvent.click(importButton());
+    await waitFor(() => expect(statusRegion()).toHaveTextContent(/Duplicate screening finished/), {
+      timeout: 10000,
+    });
+    await waitFor(() => expect(importButton()).toBeEnabled(), { timeout: 10000 });
+    chooseFile(sampleFile(FIRST));
+    fireEvent.click(importButton());
+    await waitFor(() => expect(statusRegion()).toHaveTextContent(copy.importRepeatAnnouncement), {
+      timeout: 10000,
+    });
+    return env;
+  }
+
+  function warning(): HTMLElement {
+    return region(copy.importRepeatHeading);
+  }
+
+  it('shows the warning before saving, moves focus to it, and lists the earlier batch', async () => {
+    const { db, worker } = await importFirstThenRepeat();
+    const box = warning();
+    await waitFor(() => expect(box).toHaveFocus());
+    expect(box).toHaveTextContent(
+      'Nothing has been saved yet. The 16 cases this file would store have identical content to the cases already stored by an earlier import. Earlier import batches with identical case content: 1.',
+    );
+    expect(box).toHaveTextContent(copy.importRepeatMeaning);
+    const table = within(box).getByRole('table', { name: copy.importRepeatTableCaption });
+    const rows = table.querySelectorAll('tbody tr');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveTextContent(FIRST);
+    expect(rows[0]).toHaveTextContent('16');
+    // Nothing was saved and no second screening run was started.
+    const counts = await countAll(db());
+    expect([counts.batches, counts.cases, counts.importReports]).toEqual([1, 16, 1]);
+    expect(worker.startedCount()).toBe(1);
+    expect(screen.queryByText(copy.screeningAfterImportStarted)).toBeNull();
+  });
+
+  it('"Cancel import" removes the warning and saves nothing', async () => {
+    const { db } = await importFirstThenRepeat();
+    fireEvent.click(within(warning()).getByRole('button', { name: copy.importRepeatCancel }));
+    expect(screen.queryByRole('region', { name: copy.importRepeatHeading })).toBeNull();
+    const box = outcomeBox(copy.importRepeatCancelled);
+    await waitFor(() => expect(box).toHaveFocus());
+    expect(statusRegion()).toHaveTextContent(copy.importRepeatCancelled);
+    const counts = await countAll(db());
+    expect([counts.batches, counts.cases, counts.importReports]).toEqual([1, 16, 1]);
+  });
+
+  it('"Import again as a new batch" stores a separate batch and screens it once', async () => {
+    const { db, worker } = await importFirstThenRepeat();
+    fireEvent.click(within(warning()).getByRole('button', { name: copy.importRepeatConfirm }));
+    await waitFor(() => expect(statusRegion()).toHaveTextContent(/Duplicate screening finished/), {
+      timeout: 10000,
+    });
+    expect(screen.queryByRole('region', { name: copy.importRepeatHeading })).toBeNull();
+    const counts = await countAll(db());
+    expect([counts.batches, counts.cases, counts.importReports]).toEqual([2, 32, 2]);
+    expect(worker.startedCount()).toBe(2);
+  });
+
+  it('choosing another file removes the warning without saving', async () => {
+    const { db } = await importFirstThenRepeat();
+    chooseFile(sampleFile('duplicate-sample-set-2-second-import.csv'));
+    expect(screen.queryByRole('region', { name: copy.importRepeatHeading })).toBeNull();
+    const counts = await countAll(db());
+    expect([counts.batches, counts.cases]).toEqual([1, 16]);
+  });
+});

@@ -393,7 +393,8 @@ export type WriteKind =
   | 'screening-run'
   | 'review-disposition'
   | 'reviewer-comment'
-  | 'backup-restore';
+  | 'backup-restore'
+  | 'backup-replace';
 export type StoreName =
   | 'meta'
   | 'operations'

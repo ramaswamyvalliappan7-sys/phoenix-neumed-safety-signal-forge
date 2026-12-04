@@ -488,6 +488,19 @@ describe('authorised stores and prepared-write checks (before T2)', () => {
         'candidatePairs',
         'decisionEntries',
       ],
+      // Owner-authorised replacement (docs/restore-replace.md): the same ten stores.
+      'backup-replace': [
+        'batches',
+        'cases',
+        'importReports',
+        'validationRuns',
+        'findings',
+        'reviewerComments',
+        'screeningConfigs',
+        'screeningRuns',
+        'candidatePairs',
+        'decisionEntries',
+      ],
     });
     expect(Object.isFrozen(COMMIT_STORE_SCOPES)).toBe(true);
   });

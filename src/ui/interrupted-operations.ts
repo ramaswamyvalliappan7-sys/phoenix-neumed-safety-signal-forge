@@ -67,6 +67,7 @@ const KIND_LABELS: Readonly<Record<InterruptedOperation['kind'], string>> = Obje
   'review-disposition': 'A review disposition',
   'reviewer-comment': 'A reviewer comment',
   'backup-restore': 'A restore from a backup',
+  'backup-replace': 'A replacement of the local data from a backup',
 });
 
 /** The notice sentence for one interrupted operation (ADS-20.13). */

@@ -93,6 +93,7 @@ test('Decision history, CSV exports, backup and restore', async ({ page, browser
   const other = await context.newPage();
   await other.goto('/#/local-data');
   await expectWriter(other);
+  await other.getByRole('radio', { name: 'Add missing records from backup' }).check();
   await other.getByLabel('Backup file').setInputFiles(backupPath);
   await other.getByRole('button', { name: 'Check backup file' }).click();
   await expect(other.getByRole('heading', { name: 'Restore preview' })).toBeVisible({ timeout: 30_000 });
@@ -114,6 +115,7 @@ test('a corrupted backup file is refused and stores nothing', async ({ page }, t
     mimeType: 'application/json',
     buffer: Buffer.from('{"this":"is not a backup"}', 'utf8'),
   });
+  await page.getByRole('radio', { name: 'Add missing records from backup' }).check();
   await page.getByRole('button', { name: 'Check backup file' }).click();
   await expect(page.getByRole('main').getByText(/could not|cannot|refused|not a/i).first()).toBeVisible({
     timeout: 30_000,

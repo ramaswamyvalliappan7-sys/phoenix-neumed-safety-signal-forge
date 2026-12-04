@@ -18,6 +18,9 @@ function tsFiles(dir: string): string[] {
   });
 }
 const runWriteSource = readFileSync(path.join(root, 'src/storage/run-write.ts'), 'utf8');
+function codeOnly(source: string): string {
+  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+}
 function functionBody(source: string, start: string, next: string): string {
   const from = source.indexOf(start);
   const to = source.indexOf(next, from + start.length);
@@ -63,8 +66,50 @@ describe('runWrite source (task 8.2)', () => {
     expect(runWriteSource).toContain("openReadWrite(db, ['meta', 'operations'], 'default')");
     expect(runWriteSource).toContain("openReadWrite(deps.db, ['operations'], 'default')");
   });
-  it('writes no reserved store and deletes nothing', () => {
+  it('writes no reserved store and deletes nothing by key or cursor', () => {
     expect(runWriteSource).not.toMatch(/objectStore\('(aiSuggestions|humanDecisions)'\)/);
-    expect(runWriteSource).not.toMatch(/\.delete\(|\.clear\(|openCursor/);
+    expect(runWriteSource).not.toMatch(/\.delete\(|openCursor/);
+  });
+  // Owner-authorised replacement (docs/restore-replace.md). Only the RestoreService may request a
+  // replacement write, and only after its replacement check validated a complete dataset.
+  it("names the 'backup-replace' write kind only in the type, coordination, label, runWrite, and RestoreService modules", () => {
+    const users = tsFiles(path.join(root, 'src'))
+      .map(
+        (file) =>
+          [path.relative(root, file).replaceAll('\\', '/'), readFileSync(file, 'utf8')] as const,
+      )
+      // Code only: comments may name the kind when they explain it.
+      .map(([file, text]) => [file, codeOnly(text)] as const)
+      .filter(([, text]) => text.includes("'backup-replace'"))
+      .map(([file]) => file)
+      .sort();
+    expect(users).toEqual([
+      'src/coordination/store-channel.ts',
+      'src/core/types.ts',
+      'src/services/restore-service.ts',
+      'src/storage/run-write.ts',
+      'src/ui/interrupted-operations.ts',
+    ]);
+    const service = codeOnly(
+      readFileSync(path.join(root, 'src/services/restore-service.ts'), 'utf8'),
+    );
+    expect(service.match(/'backup-replace'/g)).toHaveLength(1);
+    expect(service).toContain("pending.mode === 'replace' ? 'backup-replace' : 'backup-restore'");
+  });
+  it('empties stores only for backup-replace, only inside T2, and never meta, operations, or reserved stores', () => {
+    expect(runWriteSource.match(/\.clear\(/g)).toHaveLength(1);
+    expect(runWriteSource.match(/emptyStoreInTransaction\(/g)).toHaveLength(2); // definition + one call
+    const t2 = functionBody(runWriteSource, 'async function runT2(', 'async function runT3(');
+    expect(t2).toContain('emptyStoreInTransaction(tx, store)');
+    expect(t2).toContain("replace ? COMMIT_STORE_SCOPES['backup-replace'] : []");
+    // runT2 is told to replace only for the replacement kind.
+    expect(runWriteSource).toContain("kind === 'backup-replace',\n    );");
+    // A replacement needs the caller's expected Store_Revision and a dataset with batches and cases.
+    expect(runWriteSource).toContain(
+      "(kind === 'backup-replace' && expectedRevision === undefined)",
+    );
+    expect(runWriteSource).toContain(
+      "if (count('batches') === 0 || count('cases') === 0) return null;",
+    );
   });
 });

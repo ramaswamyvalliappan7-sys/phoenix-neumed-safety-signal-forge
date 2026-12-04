@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BACKUP_ITEM_TYPES } from '../../../src/core/backup/index.ts';
 import type { ItemType, ReadOnlyReason } from '../../../src/core/types.ts';
 import type {
+  ReplacementPreviewResult,
   RestoreOutcome,
   RestorePreviewResult,
   RestoreService,
@@ -40,6 +41,7 @@ function ready(extra: Partial<Extract<RestorePreviewResult, { kind: 'ready' }>['
     previewId: 'preview_1',
     nothingToAdd: false,
     preview: {
+      storedItems: counts(3),
       newItems: counts(2),
       identicalItems: counts(1),
       conflicts: [],
@@ -96,7 +98,11 @@ function choose(name = 'backup.json') {
     target: { files: [new File(['{}'], name, { type: 'application/json' })] },
   });
 }
+function chooseMode(label: string = copy.restoreModeAddLabel) {
+  fireEvent.click(screen.getByRole('radio', { name: label }));
+}
 async function check() {
+  chooseMode();
   choose();
   await act(async () => {
     fireEvent.click(screen.getByRole('button', { name: copy.restoreCheckButton }));
@@ -122,6 +128,7 @@ describe('RestorePanel', () => {
   it('asks for a file first', async () => {
     const { service, previewFn } = stub(ready());
     const { announced } = renderPanel(service);
+    chooseMode();
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: copy.restoreCheckButton }));
     });
@@ -283,5 +290,239 @@ describe('RestorePanel', () => {
       expect(scanText('restore-outcome', text)).toEqual([]);
     }
     expect(copy.restoreFailedUnexpected).toContain('not known whether anything was stored');
+  });
+});
+
+// Restore modes (owner-authorised recovery workflow; docs/restore-replace.md).
+function replaceStub(confirm: RestoreOutcome | (() => Promise<RestoreOutcome>) = REPLACED) {
+  const previewFn = vi.fn((input: unknown) => {
+    void input;
+    return Promise.resolve(ready());
+  });
+  const previewReplacementFn = vi.fn((input: unknown) => {
+    void input;
+    return Promise.resolve(REPLACE_READY);
+  });
+  const confirmFn = vi.fn((request: unknown) => {
+    void request;
+    return Promise.resolve(COMMITTED);
+  });
+  const confirmReplacementFn = vi.fn((request: unknown) => {
+    void request;
+    return typeof confirm === 'function' ? confirm() : Promise.resolve(confirm);
+  });
+  const discardFn = vi.fn((previewId: string) => {
+    void previewId;
+  });
+  return {
+    service: {
+      preview: previewFn,
+      confirm: confirmFn,
+      previewReplacement: previewReplacementFn,
+      confirmReplacement: confirmReplacementFn,
+      discard: discardFn,
+    } as unknown as RestoreService,
+    previewFn,
+    previewReplacementFn,
+    confirmFn,
+    confirmReplacementFn,
+    discardFn,
+  };
+}
+function itemCounts(c: number, b: number, rest: number): Record<ItemType, number> {
+  return { ...counts(rest), case: c, batch: b };
+}
+const REPLACE_READY: ReplacementPreviewResult = {
+  kind: 'ready',
+  previewId: 'preview_7',
+  preview: {
+    current: itemCounts(20, 3, 4),
+    proposed: itemCounts(18, 2, 5),
+    restoredConfigsForReferenceOnly: [],
+  },
+};
+const REPLACED: RestoreOutcome = {
+  kind: 'replaced',
+  revision: 12,
+  removed: itemCounts(20, 3, 4),
+  stored: itemCounts(18, 2, 5),
+  configurationsForReferenceOnly: [],
+  notified: true,
+};
+async function checkReplace() {
+  chooseMode(copy.restoreModeReplaceLabel);
+  choose();
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: copy.restoreCheckButton }));
+  });
+}
+function replaceButton(): HTMLButtonElement {
+  return screen.getByRole('button', { name: copy.replaceConfirmButton }) as HTMLButtonElement;
+}
+function typeWord(text: string) {
+  fireEvent.change(screen.getByRole('textbox', { name: copy.replaceTypeLabel }), {
+    target: { value: text },
+  });
+}
+
+describe('RestorePanel: restore modes', () => {
+  it('preselects no mode, shows both consequences side by side, and checks nothing without a mode', async () => {
+    const s = replaceStub();
+    const { announced } = renderPanel(s.service);
+    const add = screen.getByRole('radio', { name: copy.restoreModeAddLabel }) as HTMLInputElement;
+    const replace = screen.getByRole('radio', {
+      name: copy.restoreModeReplaceLabel,
+    }) as HTMLInputElement;
+    expect(add.checked).toBe(false);
+    expect(replace.checked).toBe(false);
+    expect(screen.getByRole('group', { name: copy.restoreModeLegend })).toBeTruthy();
+    for (const text of [
+      copy.restoreModeAddKeeps,
+      copy.restoreModeAddAdds,
+      copy.restoreModeAddLimit,
+      copy.restoreModeReplaceRemoves,
+      copy.restoreModeReplaceStores,
+      copy.restoreModeReplaceAtomic,
+      copy.restoreModeReplaceConfirm,
+    ]) {
+      expect(screen.getByText(text)).toBeTruthy();
+    }
+    // The consequences are the accessible description of each radio button.
+    expect(add.getAttribute('aria-describedby')).toBeTruthy();
+    expect(
+      document.getElementById(add.getAttribute('aria-describedby') ?? '')?.textContent,
+    ).toContain(copy.restoreModeAddLimit);
+    choose();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: copy.restoreCheckButton }));
+    });
+    expect(screen.getByText(copy.restoreModeNone)).toBeTruthy();
+    expect(announced).toContain(copy.restoreModeNone);
+    expect(s.previewFn).not.toHaveBeenCalled();
+    expect(s.previewReplacementFn).not.toHaveBeenCalled();
+  });
+  it('additive mode shows stored-now and added counts and says it cannot remove accidental imports', async () => {
+    const s = replaceStub();
+    renderPanel(s.service);
+    await check();
+    expect(s.previewFn).toHaveBeenCalledTimes(1);
+    expect(s.previewReplacementFn).not.toHaveBeenCalled();
+    expect(screen.getByRole('columnheader', { name: copy.restoreColumnStored })).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Stored now: 3 cases in 3 import batches. This restore adds 2 cases and 2 import batches. Afterwards: 5 cases in 5 import batches.',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText(copy.restoreAddCannotRemove)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: copy.replaceConfirmButton })).toBeNull();
+  });
+  it('replacement mode shows current and proposed counts and needs the exact word REPLACE', async () => {
+    const onRestored = vi.fn();
+    const s = replaceStub();
+    const { announced } = renderPanel(s.service, writerSource('writer'), onRestored);
+    await checkReplace();
+    expect(s.previewReplacementFn).toHaveBeenCalledTimes(1);
+    expect(s.previewFn).not.toHaveBeenCalled();
+    expect(screen.getByText('Stored now: 20 cases in 3 import batches.')).toBeTruthy();
+    expect(screen.getByText('After replacement: 18 cases in 2 import batches.')).toBeTruthy();
+    const table = screen.getByRole('table', { name: copy.replaceTableCaption });
+    expect(table.querySelectorAll('tbody tr')).toHaveLength(10);
+    for (const text of [
+      copy.replaceWarningAll,
+      copy.replaceWarningHistory,
+      copy.replaceWarningUndo,
+      copy.replaceWarningSource,
+      copy.replaceWarningScope,
+      copy.replaceWarningAudit,
+    ]) {
+      expect(screen.getByText(text)).toBeTruthy();
+    }
+    expect(replaceButton().disabled).toBe(true);
+    for (const wrong of ['replace', 'REPLAC', ' REPLACE', 'REPLACE ', 'Replace']) {
+      typeWord(wrong);
+      expect(replaceButton().disabled, wrong).toBe(true);
+      fireEvent.click(replaceButton());
+    }
+    expect(s.confirmReplacementFn).not.toHaveBeenCalled();
+    typeWord('REPLACE');
+    expect(replaceButton().disabled).toBe(false);
+    await act(async () => {
+      fireEvent.click(replaceButton());
+    });
+    expect(s.confirmReplacementFn).toHaveBeenCalledWith({
+      previewId: 'preview_7',
+      typed: 'REPLACE',
+    });
+    expect(s.confirmFn).not.toHaveBeenCalled();
+    const text = restoreOutcomeText(REPLACED).text;
+    expect(text).toContain('20 cases in 3 import batches');
+    expect(text).toContain('18 cases in 2 import batches');
+    await waitFor(() => expect(announced).toContain(text));
+    expect(onRestored).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: copy.replaceConfirmButton })).toBeNull();
+  });
+  it('cancel discards the replacement preview and confirms nothing', async () => {
+    const s = replaceStub();
+    const { announced } = renderPanel(s.service);
+    await checkReplace();
+    typeWord('REPLACE');
+    fireEvent.click(screen.getByRole('button', { name: copy.restoreCancelButton }));
+    expect(s.discardFn).toHaveBeenCalledWith('preview_7');
+    expect(s.confirmReplacementFn).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: copy.replaceConfirmButton })).toBeNull();
+    expect(screen.getByText(copy.restoreCancelled)).toBeTruthy();
+    expect(announced).toContain(copy.restoreCancelled);
+  });
+  it('switching the mode discards a pending preview', async () => {
+    const s = replaceStub();
+    renderPanel(s.service);
+    await checkReplace();
+    chooseMode(copy.restoreModeAddLabel);
+    expect(s.discardFn).toHaveBeenCalledWith('preview_7');
+    expect(screen.queryByRole('button', { name: copy.replaceConfirmButton })).toBeNull();
+    expect(s.confirmReplacementFn).not.toHaveBeenCalled();
+  });
+  it('keeps the replacement disabled in a read-only tab even with REPLACE typed', async () => {
+    const s = replaceStub();
+    renderPanel(s.service, writerSource('read-only', 'lock-held-elsewhere'));
+    await checkReplace();
+    typeWord('REPLACE');
+    expect(replaceButton().disabled).toBe(true);
+    fireEvent.click(replaceButton());
+    expect(s.confirmReplacementFn).not.toHaveBeenCalled();
+    expect(
+      screen.getAllByText(new RegExp(copy.restoreWriterUnavailable.slice(0, 40))).length,
+    ).toBeGreaterThan(0);
+  });
+  it('shows a refused replacement check as problems and offers no replacement button', async () => {
+    const s = replaceStub();
+    (
+      s.previewReplacementFn as unknown as { mockImplementation: (f: () => unknown) => void }
+    ).mockImplementation(() =>
+      Promise.resolve({
+        kind: 'refused',
+        refusal: {
+          ok: false,
+          stage: 'privacy',
+          problems: ['Field rationale matches the email privacy pattern (strong match).'],
+          details: [],
+          truncated: false,
+        },
+      }),
+    );
+    renderPanel(s.service);
+    await checkReplace();
+    expect(screen.getByText(copy.restoreRefusedHeading)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: copy.replaceConfirmButton })).toBeNull();
+  });
+  it('words the replaced and wrong-mode outcomes without forbidden wording', () => {
+    for (const outcome of [
+      REPLACED,
+      { kind: 'refused', reason: 'wrong-mode' },
+    ] as RestoreOutcome[]) {
+      const { text } = restoreOutcomeText(outcome);
+      expect(text.length).toBeGreaterThan(10);
+      expect(scanText('restore-outcome', text)).toEqual([]);
+    }
   });
 });

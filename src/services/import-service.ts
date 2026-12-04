@@ -59,6 +59,7 @@ import {
   weakRedactionFindings,
 } from '../core/intake/import-diagnostics.ts';
 import { mapRow } from '../core/intake/map-row.ts';
+import { caseContentFingerprint } from '../core/intake/repeat-content.ts';
 import { normalizeIntake, readIsoDate } from '../core/intake/normalize.ts';
 import { STRUCTURAL_REASONS, parseCaseFile, type ParsedFile } from '../core/intake/parse.ts';
 import { REDACTED_PLACEHOLDER, screenRow, screenValue } from '../core/privacy/screen.ts';
@@ -74,6 +75,7 @@ import type {
   ImportReport,
   IntakeLimits,
   IsoDate,
+  IsoUtc,
   RecordId,
   Severity,
   StoredCase,
@@ -93,6 +95,8 @@ import {
 } from '../core/validation/config.ts';
 import { validateCase } from '../core/validation/validate-case.ts';
 import { PreparationCancelled, type RunWrite } from '../storage/run-write.ts';
+import type { PnssfDatabase } from '../storage/schema.ts';
+import { listImportBatches, storedCasesByBatchId } from '../storage/source-data.ts';
 import { copy } from '../ui/copy.ts';
 /**
  * The part of a browser File that the service uses. A File chosen in a file picker
@@ -114,6 +118,11 @@ export interface ImportServiceDependencies {
   validationConfigFile?: ValidationConfigFile;
   /** Defaults to DEFAULT_INTAKE_LIMITS (2 MB, 500 data rows, 3 repeating items). */
   limits?: IntakeLimits;
+  /**
+   * The Local_Store, read only for the repeated-content check before an import is saved.
+   * Without it no repeated-content check is made (the import behaves as before).
+   */
+  db?: PnssfDatabase;
 }
 export interface ImportRequest {
   file: CaseFileInput;
@@ -121,6 +130,21 @@ export interface ImportRequest {
   referenceDate: IsoDate;
   /** Cancels the import while it is being prepared (runWrite's cancellation path). */
   signal?: AbortSignal;
+  /**
+   * The Case_Content_Fingerprint of a 'repeat-detected' outcome that the user chose to import
+   * again. The import goes ahead only when the file still has exactly this fingerprint; any
+   * other content is checked again.
+   */
+  confirmedRepeatFingerprint?: string;
+}
+
+/** An earlier Import_Batch whose stored cases have the same content as the chosen file. */
+export interface RepeatedContentMatch {
+  batchId: BatchId;
+  /** The file name as stored (screened; may be [REDACTED]). */
+  fileName: string;
+  importedAt: IsoUtc;
+  storedCaseCount: number;
 }
 /** What an import attempt stored, or would have stored. */
 export interface ImportSummary {
@@ -145,6 +169,18 @@ export type ImportOutcome =
       kind: 'refused';
       reason: 'invalid-reference-date' | 'invalid-configuration';
       message: string;
+    }
+  | {
+      /**
+       * Nothing was saved: the cases of this file have the same content as the cases of at
+       * least one earlier Import_Batch. Importing again needs confirmedRepeatFingerprint.
+       */
+      kind: 'repeat-detected';
+      fingerprint: string;
+      /** Cases the file would store. */
+      caseCount: number;
+      /** Earlier batches with the same case content, in ascending import time. */
+      matches: RepeatedContentMatch[];
     };
 export interface ImportService {
   importCaseFile(request: ImportRequest): Promise<ImportOutcome>;
@@ -290,6 +326,30 @@ export function createImportService(deps: ImportServiceDependencies): ImportServ
     throw new TypeError('createImportService requires positive whole-number intake limits.');
   }
   const configFile = checkConfigFile(deps.validationConfigFile ?? DEFAULT_VALIDATION_CONFIG_FILE);
+  async function findRepeatedContent(
+    db: PnssfDatabase,
+    accepted: readonly AcceptedRow[],
+  ): Promise<{ fingerprint: string; matches: RepeatedContentMatch[] }> {
+    const fingerprint = await caseContentFingerprint(
+      accepted.map((row) => row.draft),
+      deps.hasher,
+    );
+    const matches: RepeatedContentMatch[] = [];
+    for (const batch of await listImportBatches(db)) {
+      // Only a batch with the same number of stored cases can have the same content.
+      if (batch.storedCaseCount !== accepted.length) continue;
+      const stored = await storedCasesByBatchId(db, batch.batchId);
+      if (stored.length !== accepted.length) continue;
+      if ((await caseContentFingerprint(stored, deps.hasher)) !== fingerprint) continue;
+      matches.push({
+        batchId: batch.batchId,
+        fileName: batch.fileName,
+        importedAt: batch.importedAt,
+        storedCaseCount: batch.storedCaseCount,
+      });
+    }
+    return { fingerprint, matches };
+  }
   async function importCaseFile(request: ImportRequest): Promise<ImportOutcome> {
     const { file, referenceDate, signal } = request;
     if (!isReferenceDate(referenceDate)) {
@@ -311,6 +371,18 @@ export function createImportService(deps: ImportServiceDependencies): ImportServ
     const rows = parsed.kind === 'rows' ? classifyRows(parsed) : null;
     const writeKind: ImportSummary['writeKind'] =
       rows !== null && rows.accepted.length > 0 ? 'import' : 'import-report';
+    // Repeated-content check: read only, before runWrite, so a warned import saves nothing.
+    if (deps.db !== undefined && rows !== null && rows.accepted.length > 0) {
+      const repeat = await findRepeatedContent(deps.db, rows.accepted);
+      if (repeat.matches.length > 0 && request.confirmedRepeatFingerprint !== repeat.fingerprint) {
+        return {
+          kind: 'repeat-detected',
+          fingerprint: repeat.fingerprint,
+          caseCount: rows.accepted.length,
+          matches: repeat.matches,
+        };
+      }
+    }
     // Holder for the summary built inside prepare, so that a report built but not saved can
     // be returned as unsavedReport.
     const prepared: { summary: ImportSummary | null } = { summary: null };

@@ -12,7 +12,12 @@ import {
 } from '../../src/services/browser-import-service.ts';
 import type { ImportOutcome } from '../../src/services/import-service.ts';
 import type { PnssfDatabase, WriterRole } from '../../src/storage/index.ts';
-import { REQUIRED_HEADERS, SYNTHETIC_ROW, caseFileText } from '../support/case-file.ts';
+import {
+  REQUIRED_HEADERS,
+  SYNTHETIC_ROW,
+  caseFileText,
+  withReference,
+} from '../support/case-file.ts';
 import {
   createFixedStepClock,
   createRecordingHasher,
@@ -30,6 +35,12 @@ function file(
   text = caseFileText(REQUIRED_HEADERS, [SYNTHETIC_ROW]),
 ) {
   return fakeFile(name, text);
+}
+
+// A second file with different case content. An identical second file would now get the
+// repeated-content warning instead of being saved (tests/integration/repeated-import.test.ts).
+function otherFile() {
+  return file('synthetic-cases-2.csv', caseFileText(REQUIRED_HEADERS, [withReference('SYN-0002')]));
 }
 
 function services(
@@ -57,7 +68,7 @@ describe('browser services composition', () => {
       referenceDate: REFERENCE_DATE,
     });
     const second = await importService.importCaseFile({
-      file: file(),
+      file: otherFile(),
       referenceDate: REFERENCE_DATE,
     });
     expect(open).toHaveBeenCalledTimes(1);
@@ -159,7 +170,7 @@ describe('browser services composition', () => {
     const running = screenAfterImport(first);
     let secondDone = false;
     const second = importService
-      .importCaseFile({ file: file(), referenceDate: REFERENCE_DATE })
+      .importCaseFile({ file: otherFile(), referenceDate: REFERENCE_DATE })
       .then((outcome) => {
         secondDone = true;
         return outcome;
@@ -195,7 +206,7 @@ describe('browser services: full screening run (task 11.4)', () => {
     const running = startFullScreeningRun();
     let imported = false;
     const second = importService
-      .importCaseFile({ file: file(), referenceDate: REFERENCE_DATE })
+      .importCaseFile({ file: otherFile(), referenceDate: REFERENCE_DATE })
       .then((outcome) => {
         imported = true;
         return outcome;

@@ -40,7 +40,7 @@ The feature keeps the four kinds of information from the intake specification vi
 
 The feature also defines how the application works on desktop and mobile devices and as an installable Progressive Web App. Under the scientific lead's local-first decision, the application stores all data in the browser on the user's device and runs import, validation, duplicate screening, comparison, review dispositions, and the decision history without an application server. After the first installation and download of the application files, these functions also work without a network connection, in browsers that support the required capabilities.
 
-Local-first storage has limits that the application states openly. Data stays on one device and one browser, and nothing is synchronised to other devices. Browser data can be lost if the user clears site data, if the browser removes stored data to free space, or if a private browsing window is closed. The application makes no regulated audit-trail or data-integrity claim. The feature therefore adds a user-started export and backup function, and a restore function that only adds missing records and never overwrites, merges, or deletes existing ones. The application has no "Delete all" function. All local data, including the decision history, can be removed only through the browser's site data or storage settings, and the application recommends a backup before doing so. When the application is open in more than one browser tab, only one tab at a time may change stored data, and every change is saved completely or not at all.
+Local-first storage has limits that the application states openly. Data stays on one device and one browser, and nothing is synchronised to other devices. Browser data can be lost if the user clears site data, if the browser removes stored data to free space, or if a private browsing window is closed. The application makes no regulated audit-trail or data-integrity claim. The feature therefore adds a user-started export and backup function, and a restore function that only adds missing records and never overwrites, merges, or deletes existing ones. The application has no "Delete all" function. All local data, including the decision history, can be removed only through the browser's site data or storage settings, and the application recommends a backup before doing so. When the application is open in more than one browser tab, only one tab at a time may change stored data, and every change is saved completely or not at all. (Amended by Amendment R-1 under Requirement 19: a separately chosen, owner-authorised mode replaces the local demonstration dataset with a fully validated backup in one transaction.)
 
 
 
@@ -730,7 +730,7 @@ Terms reused from the intake specification keep their approved meaning: Intake_S
 
 18. THE Intake_System SHALL state in the user interface and the documentation that the Local_Store and the Decision_History carry no regulated audit-trail or data-integrity claim.
 
-19. THE Intake_System SHALL leave removal of all Local_Store data to Site_Data_Removal and SHALL provide no application-level "Delete all" function or other function that removes all stored data.
+19. THE Intake_System SHALL leave removal of all Local_Store data to Site_Data_Removal and SHALL provide no application-level "Delete all" function or other function that removes all stored data. (Amendment R-1: the owner-authorised replacement from a validated Local_Backup is not such a function, because it stores a complete dataset in the same transaction.)
 
 20. THE Intake_System SHALL document, in general terms for each supported browser listed under Requirement 14, that Site_Data_Removal is done in the browser's site data or storage settings for the PWA's web address, and SHALL describe only browser menu names or steps that a documented manual test has confirmed.
 
@@ -902,7 +902,7 @@ Terms reused from the intake specification keep their approved meaning: Intake_S
 
 10. WHEN a Backup_File item has the same identifier and identical content as a Local_Store item, THE Intake_System SHALL leave the Local_Store item unchanged and SHALL report the item as already present.
 
-11. THE Intake_System SHALL leave every item already in the Local_Store unchanged by a Backup_Restore, with no overwrite, merge, or deletion.
+11. THE Intake_System SHALL leave every item already in the Local_Store unchanged by a Backup_Restore, with no overwrite, merge, or deletion. (In the additive mode; see Amendment R-1 for the separately chosen replacement mode.)
 
 12. WHEN a Backup_Restore adds Decision_Entries, THE Intake_System SHALL append the restored Decision_Entries to the Decision_History and SHALL determine each Current_Disposition under Requirement 11, criterion 5, from the combined Decision_History.
 
@@ -921,6 +921,20 @@ Terms reused from the intake specification keep their approved meaning: Intake_S
 19. FOR ALL Local_Store contents and valid Backup_Files, every item present before a Backup_Restore SHALL be present and unchanged after the Backup_Restore (restore non-overwrite invariant).
 
 
+
+### Amendment R-1 (owner-authorised): Replace local demonstration dataset from backup
+
+This amendment was authorised by the project owner after a demonstration in which an accidental repeated import could not be undone (see docs/restore-replace.md). It adds a second, separately chosen restore mode. "Add missing records from backup" remains the restore of criteria 1 to 15 above, unchanged.
+
+1. THE Intake_System SHALL offer two separately labelled restore modes, "Add missing records from backup" and "Replace local demonstration dataset from backup", SHALL preselect neither, SHALL never choose replacement automatically, and SHALL show the consequences of both modes before a file is checked.
+2. WHEN the user checks a Backup_File in the additive mode, THE Intake_System SHALL show the items stored now and the items that would be added, and SHALL state that the additive mode cannot remove accidental imports.
+3. WHEN the user checks a Backup_File in the replacement mode, THE Backup_Validator SHALL apply every check of criteria 1 to 4 and 8 with all references resolved inside the Backup_File alone, SHALL refuse a Backup_File without at least one Import_Batch and one Synthetic_Case, and THE Intake_System SHALL change nothing when any check fails.
+4. WHEN a Backup_File passes the replacement check, THE Intake_System SHALL show the case and Import_Batch counts stored now and in the file, the counts of all ten item types, and a statement that all current local demonstration data, including the Decision_History, will be replaced by the dataset in the file.
+5. THE Intake_System SHALL replace the local dataset only after the user has chosen the replacement mode and typed the word REPLACE, only in the Writer_Tab, and only when the Store_Revision still equals the revision of the preview.
+6. WHEN a replacement is confirmed, THE Intake_System SHALL empty the ten backed-up stores and store every item of the Backup_File unchanged in one transaction, so that either the complete replacement is stored or nothing changes, and SHALL keep every operation marker and add a marker for the replacement.
+7. Cancelling, changing the mode, or choosing another file SHALL end the replacement preview without any read or write.
+
+Effect on other criteria: Requirement 15, criterion 19 (ADS-15.19) still forbids any function that removes stored data without storing a replacement; the replacement of this amendment always stores a complete validated dataset in the same transaction and is not a "Delete all", although any valid Backup_File, whatever its size, replaces everything that is stored. Criterion 11 of this requirement (ADS-19.11) applies to the additive mode. The append-only rule of Requirement 11 applies to every ordinary workflow; a replacement exchanges the whole Decision_History for the Decision_History in the Backup_File, and no function edits or deletes individual Decision_Entries. The Local_Store and the Decision_History remain not a regulatory-compliant audit trail.
 
 ### Requirement 20: Multiple browser tabs and safe local writes
 

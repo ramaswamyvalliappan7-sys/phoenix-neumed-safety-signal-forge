@@ -169,7 +169,10 @@ function planChecked(
   if (!conflicts.isEmpty) return refusal('id-conflict', conflicts);
 
   const active = options.activeConfigurationVersion ?? null;
+  const storedItems = zeroCounts();
+  for (const type of BACKUP_ITEM_TYPES) storedItems[type] = existing.canonicalById[type].size;
   const preview: RestorePreview = {
+    storedItems,
     newItems,
     identicalItems,
     conflicts: [],

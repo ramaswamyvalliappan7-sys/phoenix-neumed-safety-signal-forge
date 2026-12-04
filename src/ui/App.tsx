@@ -189,6 +189,7 @@ export function App({
                 writer={writer}
                 importService={importService}
                 screenAfterImport={screenAfterImport}
+                batchReader={batchReader}
               />
             }
           />

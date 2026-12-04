@@ -33,6 +33,7 @@ const restoreStub = {
       previewId: 'preview_1',
       nothingToAdd: false,
       preview: {
+        storedItems: counts,
         newItems: counts,
         identicalItems: counts,
         conflicts: [],
@@ -103,7 +104,9 @@ describe('Local data page statements', () => {
   });
   it('states the regulatory limitations', () => {
     renderPage();
-    expect(main()).toHaveTextContent('not clinically validated and not regulatory-approved records');
+    expect(main()).toHaveTextContent(
+      'not clinically validated and not regulatory-approved records',
+    );
     expect(main()).toHaveTextContent('not a regulatory-compliant audit trail');
     expect(main()).toHaveTextContent('not a production pharmacovigilance safety database');
   });
@@ -200,6 +203,7 @@ describe('Local data page controls', () => {
     renderPage({ writer: writerSource('read-only', 'lock-held-elsewhere') });
     expect(screen.getByRole('button', { name: copy.backupButton })).toBeEnabled();
     expect(screen.getByRole('button', { name: copy.exportButtonDecisions })).toBeEnabled();
+    fireEvent.click(screen.getByRole('radio', { name: copy.restoreModeAddLabel }));
     fireEvent.change(screen.getByLabelText(copy.restoreFileLabel), {
       target: { files: [new File(['{}'], 'backup.json', { type: 'application/json' })] },
     });

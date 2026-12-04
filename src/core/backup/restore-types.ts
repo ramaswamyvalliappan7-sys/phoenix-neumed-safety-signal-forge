@@ -45,6 +45,7 @@ export type RestoreProblemCode =
   | 'privacy'
   | 'identifier'
   | 'id-conflict'
+  | 'empty-backup'
   | 'more-problems';
 
 export interface RestoreProblem {
@@ -63,6 +64,8 @@ export interface RestoreProblem {
 }
 
 export interface RestorePreview {
+  /** Items stored now, per type, in the snapshot the file was checked against (kept unchanged). */
+  storedItems: Record<ItemType, number>;
   newItems: Record<ItemType, number>;
   identicalItems: Record<ItemType, number>;
   /** Always empty in an accepted check: any ID_Conflict refuses the whole file. */
@@ -71,6 +74,18 @@ export interface RestorePreview {
   restoredConfigsForReferenceOnly: ConfigurationVersion[];
   /** New cases are added to a store that already held cases (ADS-19.14). */
   willOfferFullScreening: boolean;
+}
+
+/**
+ * Preview of a replacement of the local dataset (owner-authorised recovery; docs/restore-replace.md).
+ * `current` counts every item stored now (all of it is removed by the replacement); `proposed`
+ * counts every item of the verified Backup_File (all of it is stored, unchanged). Counts only.
+ */
+export interface ReplacementPreview {
+  current: Record<ItemType, number>;
+  proposed: Record<ItemType, number>;
+  /** Configurations in the file that differ from the configuration in use (reference only). */
+  restoredConfigsForReferenceOnly: ConfigurationVersion[];
 }
 
 export interface RestoreRefusal {
@@ -85,3 +100,7 @@ export interface RestoreRefusal {
 
 export type RestoreCheck =
   RestoreRefusal | { ok: true; preview: RestorePreview; plan: RestorePlan };
+
+/** A replacement check: the plan adds every item of the file to emptied stores. */
+export type ReplacementCheck =
+  RestoreRefusal | { ok: true; preview: ReplacementPreview; plan: RestorePlan };

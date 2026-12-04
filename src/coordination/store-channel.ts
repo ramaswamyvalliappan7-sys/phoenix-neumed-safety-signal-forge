@@ -22,6 +22,7 @@ const WRITE_KINDS: readonly string[] = [
   'review-disposition',
   'reviewer-comment',
   'backup-restore',
+  'backup-replace',
 ];
 
 export type ScreeningProgressState = 'running' | 'ended';

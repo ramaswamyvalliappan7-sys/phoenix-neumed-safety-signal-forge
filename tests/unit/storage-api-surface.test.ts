@@ -228,12 +228,26 @@ describe('storage source code (task 8.1)', () => {
     expect(sources['operations.ts']).toContain("const store = tx.objectStore('operations');");
   });
 
-  it('never deletes, clears, or uses cursors that could update or delete', () => {
+  it('never deletes or uses cursors that could update or delete', () => {
     expect(
       count(
-        /\.delete\(|\.clear\(|deleteDB|deleteDatabase|deleteObjectStore|deleteIndex|openCursor|openKeyCursor|\.update\(/g,
+        /\.delete\(|deleteDB|deleteDatabase|deleteObjectStore|deleteIndex|openCursor|openKeyCursor|\.update\(/g,
       ),
     ).toEqual({});
+  });
+
+  // Owner-authorised replacement (docs/restore-replace.md): the ONLY clear() in src/storage is the
+  // private helper that runT2 uses for WriteKind 'backup-replace', inside the transaction that also
+  // adds the complete new dataset. It is not exported (see the export checks above).
+  it('clears a store only in the private replacement helper of run-write.ts', () => {
+    expect(count(/\.clear\(/g)).toEqual({ 'run-write.ts': 1 });
+    const source = sources['run-write.ts'] ?? '';
+    const helper = source.indexOf('function emptyStoreInTransaction(');
+    const clearAt = source.indexOf('.clear(');
+    expect(helper).toBeGreaterThan(0);
+    expect(clearAt).toBeGreaterThan(helper);
+    expect(clearAt - helper).toBeLessThan(200);
+    expect(source).not.toMatch(/export function emptyStoreInTransaction/);
   });
 
   it('opens read-write transactions only in run-write.ts; repositories use the caller transaction', () => {

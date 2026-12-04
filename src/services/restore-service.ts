@@ -40,6 +40,15 @@
 // history; restored configurations are only stored (readers look them up by exact version, and
 // the bundled configuration stays in use); screening status is derived from stored runs.
 //
+// Replacement mode (owner-authorised recovery; docs/restore-replace.md). previewReplacement(file)
+// validates the file as a complete dataset on its own (BackupReplacementChecker) and shows the
+// counts stored now and the counts in the file. confirmReplacement({ previewId, typed }) requires
+// the typed word REPLACE exactly, a replacement preview (an additive preview is never accepted,
+// and an additive confirm never accepts a replacement preview), the plan that planRestore issued,
+// and the Writer_Tab. It commits with runWrite('backup-replace') and the preview's Store_Revision,
+// so exactly the data that was counted in the preview is replaced, in one transaction, or nothing
+// changes. discard(previewId) ends a pending preview without any read or write (cancellation).
+//
 // No file content, Case_Reference, or exception text ever reaches a result.
 import {
   BACKUP_ITEM_TYPES,
@@ -47,12 +56,14 @@ import {
   isIssuedRestorePreview,
   singleRefusal,
   type BackupInput,
+  type ReplacementPreview,
   type RestorePreview,
   type RestoreRefusal,
 } from '../core/backup/index.ts';
 import { canonicalJson } from '../core/canonical-json.ts';
 import type {
   ConfigurationVersion,
+  WriteKind,
   Hasher,
   ItemType,
   ReadOnlyReason,
@@ -62,10 +73,15 @@ import type {
 import { PreparationFailed, type RunWrite, type WriterRole } from '../storage/run-write.ts';
 import { verifyScreeningConfigEnvelope } from '../storage/screening-configs.ts';
 import { copy } from '../ui/copy.ts';
-import type { BackupRestoreChecker } from './backup-restore-checker.ts';
+import type { BackupReplacementChecker, BackupRestoreChecker } from './backup-restore-checker.ts';
+
+/** The exact word the user must type to confirm a replacement. */
+export const REPLACE_CONFIRMATION_WORD = 'REPLACE';
 
 export interface RestoreServiceDependencies {
   checker: BackupRestoreChecker;
+  /** Enables the replacement mode; without it previewReplacement refuses. */
+  replacementChecker?: BackupReplacementChecker;
   /** This tab's one runWrite. The only place that opens a write transaction. */
   runWrite: RunWrite;
   writer: WriterRole;
@@ -85,6 +101,17 @@ export type RestorePreviewResult =
       nothingToAdd: boolean;
     };
 
+export type ReplacementPreviewResult =
+  | { kind: 'refused'; refusal: RestoreRefusal }
+  | { kind: 'superseded' }
+  | { kind: 'ready'; previewId: string; preview: ReplacementPreview };
+
+export interface ReplacementConfirmation {
+  previewId: string;
+  /** Must be exactly the word REPLACE, typed by the user for this preview. */
+  typed: string;
+}
+
 export interface RestoreConfirmation {
   previewId: string;
   /** Must be exactly true. Set only by an explicit user action tied to this preview. */
@@ -92,7 +119,13 @@ export interface RestoreConfirmation {
 }
 
 export type RestoreRefusalReason =
-  'unknown-preview' | 'superseded' | 'plan-invalid' | 'configuration-invalid' | 'busy';
+  | 'unknown-preview'
+  | 'superseded'
+  | 'plan-invalid'
+  | 'configuration-invalid'
+  | 'busy'
+  /** The confirmation does not belong to the mode of the pending preview. */
+  | 'wrong-mode';
 
 export type RestoreOutcome =
   | {
@@ -103,6 +136,16 @@ export type RestoreOutcome =
       configurationsForReferenceOnly: ConfigurationVersion[];
       /** Restored and existing cases were not compared with each other (ADS-19.14). */
       offerFullScreening: boolean;
+      notified: boolean;
+    }
+  | {
+      kind: 'replaced';
+      revision: number;
+      /** Items that were stored before and are no longer stored. */
+      removed: Record<ItemType, number>;
+      /** Items of the backup file that are now stored, unchanged. */
+      stored: Record<ItemType, number>;
+      configurationsForReferenceOnly: ConfigurationVersion[];
       notified: boolean;
     }
   | { kind: 'already-present'; identical: Record<ItemType, number> }
@@ -121,16 +164,33 @@ export type RestoreOutcome =
 export interface RestoreService {
   preview(input: BackupInput): Promise<RestorePreviewResult>;
   confirm(request: RestoreConfirmation): Promise<RestoreOutcome>;
+  previewReplacement(input: BackupInput): Promise<ReplacementPreviewResult>;
+  confirmReplacement(request: ReplacementConfirmation): Promise<RestoreOutcome>;
+  /** Cancels a pending preview of either mode. Reads and writes nothing. */
+  discard(previewId: string): void;
 }
 
-interface Pending {
-  previewId: string;
-  input: BackupInput;
-  plan: RestorePlan;
-  preview: RestorePreview;
-  previewText: string;
-  busy: boolean;
-}
+type Pending =
+  | {
+      mode: 'add';
+      previewId: string;
+      input: BackupInput;
+      plan: RestorePlan;
+      preview: RestorePreview;
+      previewText: string;
+      busy: boolean;
+    }
+  | {
+      mode: 'replace';
+      previewId: string;
+      input: BackupInput;
+      plan: RestorePlan;
+      preview: ReplacementPreview;
+      previewText: string;
+      busy: boolean;
+    };
+
+type AddPending = Extract<Pending, { mode: 'add' }>;
 
 /** Returns null only when the tab is confirmed as the Writer_Tab; fails closed otherwise. */
 function writerRefusal(writer: WriterRole): ReadOnlyReason | null {
@@ -167,7 +227,7 @@ export function createRestoreService(deps: RestoreServiceDependencies): RestoreS
     try {
       return (
         isIssuedRestorePlan(pending.plan) &&
-        isIssuedRestorePreview(pending.preview) &&
+        (pending.mode === 'replace' || isIssuedRestorePreview(pending.preview)) &&
         canonicalJson(pending.preview) === pending.previewText
       );
     } catch {
@@ -197,6 +257,7 @@ export function createRestoreService(deps: RestoreServiceDependencies): RestoreS
       const previewId = `preview_${mine}`;
       issued.add(previewId);
       current = {
+        mode: 'add',
         previewId,
         input,
         plan: check.plan,
@@ -224,7 +285,7 @@ export function createRestoreService(deps: RestoreServiceDependencies): RestoreS
   }
 
   /** Nothing to add: confirm against the current Local_Store, then report, with no write at all. */
-  async function confirmNothingToAdd(pending: Pending): Promise<RestoreOutcome> {
+  async function confirmNothingToAdd(pending: AddPending): Promise<RestoreOutcome> {
     const fresh = await deps.checker.check(pending.input);
     if (
       !fresh.ok ||
@@ -242,9 +303,10 @@ export function createRestoreService(deps: RestoreServiceDependencies): RestoreS
 
   async function commit(pending: Pending): Promise<RestoreOutcome> {
     const { plan } = pending;
+    const writeKind: WriteKind = pending.mode === 'replace' ? 'backup-replace' : 'backup-restore';
     let refusedBecause: 'plan-invalid' | 'configuration-invalid' | 'superseded' | null = null;
     const write = await deps.runWrite<null>(
-      'backup-restore',
+      writeKind,
       async () => {
         // A newer preview request, or a changed plan, ends this commit before anything is stored.
         if (current !== pending) {
@@ -285,13 +347,23 @@ export function createRestoreService(deps: RestoreServiceDependencies): RestoreS
           refusedBecause = 'superseded';
           throw new PreparationFailed('unknown');
         }
-        return { kind: 'backup-restore', adds, result: null };
+        return { kind: writeKind, adds, result: null };
       },
       { expectedStartRevision: plan.startRevision },
     );
     switch (write.kind) {
       case 'committed':
         endPreview(pending);
+        if (pending.mode === 'replace') {
+          return {
+            kind: 'replaced',
+            revision: write.revision,
+            removed: { ...pending.preview.current },
+            stored: { ...pending.preview.proposed },
+            configurationsForReferenceOnly: [...pending.preview.restoredConfigsForReferenceOnly],
+            notified: write.notified,
+          };
+        }
         return {
           kind: 'committed',
           revision: write.revision,
@@ -327,6 +399,8 @@ export function createRestoreService(deps: RestoreServiceDependencies): RestoreS
       const known = typeof request.previewId === 'string' && issued.has(request.previewId);
       return { kind: 'refused', reason: known ? 'superseded' : 'unknown-preview' };
     }
+    // An additive confirmation can never confirm a replacement preview.
+    if (pending.mode !== 'add') return { kind: 'refused', reason: 'wrong-mode' };
     if (pending.busy) return { kind: 'refused', reason: 'busy' };
     if (!trusted(pending)) {
       endPreview(pending);
@@ -355,5 +429,105 @@ export function createRestoreService(deps: RestoreServiceDependencies): RestoreS
     }
   }
 
-  return Object.freeze({ preview, confirm });
+  async function previewReplacement(input: BackupInput): Promise<ReplacementPreviewResult> {
+    generation += 1;
+    const mine = generation;
+    current = null;
+    const checker = deps.replacementChecker;
+    if (checker === undefined) {
+      return {
+        kind: 'refused',
+        refusal: singleRefusal(
+          'store',
+          'unexpected-error',
+          'Replacing the stored data is not available here. Nothing was changed.',
+        ),
+      };
+    }
+    try {
+      const check = await checker.checkReplacement(input);
+      if (mine !== generation) return { kind: 'superseded' };
+      if (!check.ok) return { kind: 'refused', refusal: check };
+      if (!isIssuedRestorePlan(check.plan)) {
+        return {
+          kind: 'refused',
+          refusal: singleRefusal(
+            'references',
+            'not-validated',
+            'The replacement plan was not issued by the backup check, so no replacement can be offered. Nothing was changed.',
+          ),
+        };
+      }
+      const previewId = `preview_${mine}`;
+      issued.add(previewId);
+      current = {
+        mode: 'replace',
+        previewId,
+        input,
+        plan: check.plan,
+        preview: check.preview,
+        previewText: canonicalJson(check.preview),
+        busy: false,
+      };
+      return { kind: 'ready', previewId, preview: check.preview };
+    } catch {
+      if (mine !== generation) return { kind: 'superseded' };
+      return {
+        kind: 'refused',
+        refusal: singleRefusal(
+          'store',
+          'unexpected-error',
+          'The backup could not be checked because of an unexpected problem. Nothing was changed.',
+        ),
+      };
+    }
+  }
+
+  async function confirmReplacement(request: ReplacementConfirmation): Promise<RestoreOutcome> {
+    // Nothing is looked at, read, or changed without the exact typed confirmation word.
+    if (
+      typeof request !== 'object' ||
+      request === null ||
+      request.typed !== REPLACE_CONFIRMATION_WORD
+    ) {
+      return { kind: 'not-confirmed' };
+    }
+    const pending = current;
+    if (pending === null || pending.previewId !== request.previewId) {
+      const known = typeof request.previewId === 'string' && issued.has(request.previewId);
+      return { kind: 'refused', reason: known ? 'superseded' : 'unknown-preview' };
+    }
+    if (pending.mode !== 'replace') return { kind: 'refused', reason: 'wrong-mode' };
+    if (pending.busy) return { kind: 'refused', reason: 'busy' };
+    if (!trusted(pending)) {
+      endPreview(pending);
+      return { kind: 'refused', reason: 'plan-invalid' };
+    }
+    const refusal = writerRefusal(deps.writer);
+    if (refusal !== null) return { kind: 'not-writer', reason: refusal };
+    pending.busy = true;
+    try {
+      const outcome = await commit(pending);
+      if (outcome.kind === 'stale') endPreview(pending);
+      return outcome;
+    } catch {
+      endPreview(pending);
+      return {
+        kind: 'failed',
+        cause: 'unknown',
+        message: copy.restoreFailedUnexpected,
+        uncertain: true,
+      };
+    } finally {
+      pending.busy = false;
+    }
+  }
+
+  function discard(previewId: string): void {
+    const pending = current;
+    // A running confirmation is not interrupted; its own outcome ends the preview.
+    if (pending !== null && pending.previewId === previewId && !pending.busy) current = null;
+  }
+
+  return Object.freeze({ preview, confirm, previewReplacement, confirmReplacement, discard });
 }

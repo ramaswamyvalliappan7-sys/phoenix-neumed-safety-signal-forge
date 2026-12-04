@@ -28,6 +28,19 @@
 // that the WriterCoordinator (task 8.3) must hold for the whole life of the Writer_Tab;
 // they only make runWrite refuse when that role is no longer confirmed.
 //
+// Replacement (WriteKind 'backup-replace', the owner-authorised recovery operation; see
+// docs/restore-replace.md). It is the only write that removes stored items, and it does so
+// only inside T2: the same single transaction first empties the ten backed-up data stores
+// and then adds every item of a verified Backup_File, sets the marker to 'committed', and
+// increments the Store_Revision. IndexedDB commits all of these requests together or none
+// of them, so an abort at any point (a refused item, a quota error, a closed tab, a stale
+// revision) leaves the earlier data exactly as it was; there is never an emptied or partly
+// replaced Local_Store. It requires the caller's expected Store_Revision (the revision of the
+// data the user saw in the preview) and at least one import batch and one case, so it can
+// never be used to empty the Local_Store. The operations store (markers), meta, and the
+// reserved stores are never emptied; earlier markers stay, and the committed replacement
+// marker records that a replacement happened and when.
+//
 // Notification. onCommitted is called only after T2 has completed. An exception in it
 // never changes the committed result and never starts T3; the result then has
 // notified: false. The cross-tab commit notification is task 18.1.
@@ -128,6 +141,19 @@ export const COMMIT_STORE_SCOPES: Readonly<Record<WriteKind, readonly DataStore[
     'review-disposition': Object.freeze(['decisionEntries'] as const),
     'reviewer-comment': Object.freeze(['reviewerComments'] as const),
     'backup-restore': Object.freeze([
+      'batches',
+      'cases',
+      'importReports',
+      'validationRuns',
+      'findings',
+      'reviewerComments',
+      'screeningConfigs',
+      'screeningRuns',
+      'candidatePairs',
+      'decisionEntries',
+    ] as const),
+    // The same ten stores: all are emptied and refilled in one T2 (owner-authorised recovery).
+    'backup-replace': Object.freeze([
       'batches',
       'cases',
       'importReports',
@@ -277,7 +303,22 @@ function checkPrepared(kind: WriteKind, prepared: unknown): CheckedAdd[] | null 
     checked.push({ store: entry.store as DataStore, items: [...(items as unknown[])] });
     total += items.length;
   }
+  if (kind === 'backup-replace') {
+    // A replacement must store a dataset: at least one import batch and one case. It can
+    // therefore never leave the Local_Store empty (no "Delete all", ADS-15.19).
+    const count = (store: DataStore): number =>
+      checked.filter((c) => c.store === store).reduce((n, c) => n + c.items.length, 0);
+    if (count('batches') === 0 || count('cases') === 0) return null;
+  }
   return total > 0 ? checked : null;
+}
+/**
+ * Replacement only: empties one data store inside the caller's T2 transaction. Called by runT2
+ * only for WriteKind 'backup-replace', in the same turn as the adds that refill the store, so
+ * the emptying commits only together with the complete new dataset.
+ */
+function emptyStoreInTransaction(tx: PnssfWriteTransaction, store: DataStore): Promise<void> {
+  return tx.objectStore(store as 'cases').clear();
 }
 async function putRevision(tx: PnssfWriteTransaction, value: number): Promise<void> {
   await tx.objectStore('meta').put({ key: 'storeRevision', value });
@@ -324,8 +365,12 @@ async function runT2(
   expectedRevision: number | undefined,
   endedAt: IsoUtc,
   adds: readonly CheckedAdd[],
+  replace: boolean,
 ): Promise<T2Outcome> {
-  const stores = [...new Set<PnssfStoreName>(['meta', 'operations', ...adds.map((a) => a.store)])];
+  const emptied: readonly DataStore[] = replace ? COMMIT_STORE_SCOPES['backup-replace'] : [];
+  const stores = [
+    ...new Set<PnssfStoreName>(['meta', 'operations', ...emptied, ...adds.map((a) => a.store)]),
+  ];
   let opened: ReturnType<typeof openReadWrite>;
   try {
     opened = openReadWrite(db, stores, 'strict');
@@ -353,6 +398,9 @@ async function runT2(
       // Every request is issued in this one turn while the transaction is active, so a
       // refused item aborts the transaction before any of the issued requests can commit.
       const pending: Promise<void>[] = [];
+      // Replacement: requests on one store run in the order they are issued, so each store is
+      // emptied before its new items are added, all inside this one transaction.
+      for (const store of emptied) pending.push(guard(emptyStoreInTransaction(tx, store)));
       for (const { store, items } of adds) {
         for (const item of items) pending.push(guard(ADDERS[store](tx, item)));
       }
@@ -416,8 +464,12 @@ export function createRunWrite(deps: RunWriteDependencies): RunWrite {
     const refusal = writerRefusal(deps.writer);
     if (refusal !== null) return { kind: 'not-writer', reason: refusal };
     const expectedRevision = readExpectedRevision(options);
-    if (expectedRevision === 'invalid') {
-      // A malformed expectation cannot be honoured, so nothing is started or stored.
+    if (
+      expectedRevision === 'invalid' ||
+      (kind === 'backup-replace' && expectedRevision === undefined)
+    ) {
+      // A malformed expectation cannot be honoured, and a replacement without one is never
+      // allowed (it must replace exactly the data the user saw), so nothing is started or stored.
       return {
         kind: 'aborted',
         cause: 'unknown',
@@ -515,6 +567,7 @@ export function createRunWrite(deps: RunWriteDependencies): RunWrite {
       expectedRevision,
       endedAt,
       adds,
+      kind === 'backup-replace',
     );
     if (second.kind === 'committed') {
       const revision = startRevision + 1;

@@ -28,6 +28,10 @@ Choose a Case_File (CSV) and import it. The page explains that the file is read 
 
 Screening starts automatically when an import stores at least one case.
 
+**Previously Imported Files**, below the import form and the latest Import_Report, lists every stored Import_Batch of this browser, newest first: the file name as stored, the import time, the Batch_ID and the number of cases stored, with the totals. Importing another file adds a row; it never replaces an earlier batch. The list is read-only and reads the same records as the **Batches** page. The original CSV files are not kept, so they cannot be downloaded from it. A file that stored no case creates no batch and is not listed.
+
+If the cases a file would store have identical content to the stored cases of an earlier batch, the page shows "The cases in this file were imported before" before anything is saved, with the matching batches. Choose **Cancel import** to save nothing, or **Import again as a new batch** for a deliberate repeat; a repeat stores new, separate records and changes no earlier record. The check compares the Case_Reference and every Source_Data value of all cases as a set (SHA-256 fingerprint). A shared Case_Reference alone, or a follow-up report with any changed or added value, does not trigger it. See [judge-walkthrough.md](judge-walkthrough.md), Step 6.
+
 ### Cases
 
 The stored cases in a list, with search, filters and sorting. Choose a case to open its **case detail**.
@@ -96,11 +100,13 @@ The history is a local demonstration record. It is not a regulated, tamper-proof
 Shows where data is stored and the browser's persistent-storage status. It also offers:
 
 - **Backup**: download a Local_Backup file (JSON) of every stored item, including the decision history.
-- **Restore**: choose a Local_Backup file. The restore check reads the file first and shows what would be added. Restore runs only in the writer tab (see below). It adds only items that are missing. It never overwrites, merges or deletes an existing item.
+- **Restore**: first choose one of two modes. Neither is preselected. The check reads the file first and changes nothing. A restore can be confirmed only in the writer tab (see below).
+  - **Add missing records from backup** adds only items whose identifiers are not stored yet. It never overwrites, merges or deletes an existing item, so it cannot remove an accidental import. The preview shows the counts stored now and the counts that would be added.
+  - **Replace local demonstration dataset from backup** replaces all demonstration data stored in this browser (cases, batches, import reports, validation runs, findings, screening runs, candidate pairs, screening configurations, decision entries and human comments) with exactly the dataset in the backup file. The file must pass every check as a complete dataset on its own. The preview shows the case and batch counts stored now and in the file. You must type REPLACE to confirm. The replacement is saved in one step: either all of it is saved or nothing changes. The application cannot undo it, so back up the current data first if you may need it. See [restore-replace.md](restore-replace.md).
 - **Export**: CSV exports of the validation report, candidate list, decision history and, when chosen, human comments.
 - Guidance on removing this site's data. See [Removing this site's data](#removing-this-sites-data).
 
-The application has no "Delete all" function.
+The application has no "Delete all" function. The replacement mode always stores a complete, checked dataset in the same step, so it cannot leave the stored data empty.
 
 ### Settings
 
@@ -127,8 +133,8 @@ A read-only display of the screening and validation configuration in use. If a s
 ### 3. Back up and restore
 
 1. Open **Local data** and choose **Backup**. Keep the downloaded file in a place you control.
-2. To restore, open **Local data** in the writer tab, choose the backup file, and review the restore check before you confirm.
-3. Restore adds missing items only. Check the decision history and cases after a restore.
+2. To restore, open **Local data** in the writer tab, choose a restore mode, choose the backup file, and review the preview before you confirm.
+3. **Add missing records from backup** adds missing items only. **Replace local demonstration dataset from backup** returns the browser to exactly the dataset in the file, for example after an accidental repeated import. Check the decision history and cases after a restore.
 
 Restore has been tested with automated tests only. A manual restore has not been recorded. See [manual-tests.md](manual-tests.md).
 

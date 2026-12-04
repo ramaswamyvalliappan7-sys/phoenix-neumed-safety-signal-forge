@@ -21,7 +21,7 @@ describe('PWA manifest and install assets (task 25.1)', () => {
       start_url: './',
       scope: './',
       display: 'standalone',
-      theme_color: '#0f5e63',
+      theme_color: '#1b6b3a',
     });
   });
   it('uses the primary design token for the theme colour', () => {

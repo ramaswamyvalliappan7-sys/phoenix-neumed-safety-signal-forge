@@ -13,11 +13,13 @@ import {
   type ImportService,
 } from '../services/import-service.ts';
 import { isScreeningEligible, type ScreenAfterImport } from '../services/browser-import-service.ts';
+import type { BatchReader } from '../services/batch-reader.ts';
 import type { AutomaticScreeningOutcome } from '../services/screening-service.ts';
 import { Link } from 'react-router';
 import { useAnnounce } from './announcer.ts';
 import { buttonClasses } from './components/Button.tsx';
 import { copy } from './copy.ts';
+import { ImportHistory } from './ImportHistory.tsx';
 import { RuleOutputLabel, SeverityLabel } from './labels.tsx';
 import {
   isConfirmedWriter,
@@ -93,7 +95,7 @@ function savedText(report: ImportReport): string {
 }
 
 /** What the page shows for one ImportService outcome. */
-function describeOutcome(outcome: ImportOutcome): {
+function describeOutcome(outcome: Exclude<ImportOutcome, { kind: 'repeat-detected' }>): {
   tone: Tone;
   text: string;
   shown: Shown | null;
@@ -126,6 +128,16 @@ function describeOutcome(outcome: ImportOutcome): {
   };
 }
 
+type RepeatDetected = Extract<ImportOutcome, { kind: 'repeat-detected' }>;
+
+/** A repeated-content warning waiting for the user's choice; nothing has been saved. */
+interface RepeatPending {
+  id: number;
+  file: CaseFileInput;
+  referenceDate: IsoDate;
+  outcome: RepeatDetected;
+}
+
 export interface ImportPageProps {
   writer: WriterStatusSource;
   /** The accepted ImportService of this tab; null when it could not be created. */
@@ -134,6 +146,8 @@ export interface ImportPageProps {
   screenAfterImport?: ScreenAfterImport | null;
   /** Today's UTC date for the Reference_Date default. */
   todayUtc?: () => IsoDate;
+  /** Read-only access to the stored Import_Batches ("Previously Imported Files"). */
+  batchReader?: BatchReader | null;
 }
 
 interface ScreeningView {
@@ -167,6 +181,7 @@ export function ImportPage({
   importService,
   screenAfterImport = null,
   todayUtc = todayUtcDate,
+  batchReader = null,
 }: ImportPageProps) {
   const announce = useAnnounce();
   const writerState = useWriterState(writer);
@@ -181,6 +196,10 @@ export function ImportPage({
   const busyRef = useRef(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [shown, setShown] = useState<Shown | null>(null);
+  const [repeat, setRepeat] = useState<RepeatPending | null>(null);
+  // Increases after each confirmed commit, so "Previously Imported Files" is read again.
+  const [historyVersion, setHistoryVersion] = useState(0);
+  const repeatRef = useRef<HTMLElement>(null);
   const outcomeRef = useRef<HTMLDivElement>(null);
   const nextId = useRef(1);
   const ids = {
@@ -197,6 +216,10 @@ export function ImportPage({
   useLayoutEffect(() => {
     if (outcome !== null) outcomeRef.current?.focus();
   }, [outcome]);
+  // Focus moves to the repeated-content warning when it appears.
+  useLayoutEffect(() => {
+    if (repeat !== null) repeatRef.current?.focus();
+  }, [repeat]);
 
   let availability: string | null = null;
   if (importService === null) availability = copy.importServiceUnavailable;
@@ -229,16 +252,42 @@ export function ImportPage({
       );
       return;
     }
+    await runImport(importService, file, referenceDate, null);
+  }
+
+  async function runImport(
+    service: ImportService,
+    chosen: CaseFileInput,
+    date: IsoDate,
+    confirmedFingerprint: string | null,
+  ) {
     busyRef.current = true;
     setPhase('importing');
     setShown(null);
     setOutcome(null);
     setScreening(null);
+    setRepeat(null);
     announce(copy.importProcessing);
     try {
-      const result = await importService.importCaseFile({ file, referenceDate });
+      const result = await service.importCaseFile({
+        file: chosen,
+        referenceDate: date,
+        ...(confirmedFingerprint === null
+          ? {}
+          : { confirmedRepeatFingerprint: confirmedFingerprint }),
+      });
+      if (result.kind === 'repeat-detected') {
+        // Nothing was saved. The user chooses to cancel or to import again deliberately.
+        const id = nextId.current;
+        nextId.current += 1;
+        setRepeat({ id, file: chosen, referenceDate: date, outcome: result });
+        announce(copy.importRepeatAnnouncement);
+        return;
+      }
       const described = describeOutcome(result);
       finish({ tone: described.tone, text: described.text }, described.shown);
+      // Only a commit that runWrite confirmed refreshes the history.
+      if (result.kind === 'committed') setHistoryVersion((value) => value + 1);
       if (screenAfterImport !== null && isScreeningEligible(result)) {
         setPhase('screening');
         setScreening({ tone: 'running', text: copy.screeningAfterImportStarted });
@@ -269,6 +318,17 @@ export function ImportPage({
       busyRef.current = false;
       setPhase(null);
     }
+  }
+
+  function confirmRepeat() {
+    if (repeat === null || busyRef.current || !canImport || importService === null) return;
+    void runImport(importService, repeat.file, repeat.referenceDate, repeat.outcome.fingerprint);
+  }
+
+  function cancelRepeat() {
+    if (repeat === null || busyRef.current) return;
+    setRepeat(null);
+    finish({ tone: 'success', text: copy.importRepeatCancelled }, null);
   }
 
   function cancelScreening() {
@@ -315,7 +375,10 @@ export function ImportPage({
             aria-describedby={describedBy(ids.fileHint, fileInvalid && ids.outcome)}
             aria-invalid={fileInvalid || undefined}
             disabled={busy}
-            onChange={(event) => setFile(event.currentTarget.files?.[0] ?? null)}
+            onChange={(event) => {
+              setFile(event.currentTarget.files?.[0] ?? null);
+              setRepeat(null);
+            }}
             className="block min-h-11 w-full max-w-full text-sm file:mr-3 file:min-h-11 file:rounded-control file:border file:border-primary file:bg-white file:px-4 file:py-2 file:font-medium file:text-primary"
           />
         </div>
@@ -336,7 +399,10 @@ export function ImportPage({
             aria-describedby={describedBy(ids.dateHint, dateInvalid && ids.outcome)}
             aria-invalid={dateInvalid || undefined}
             disabled={busy}
-            onChange={(event) => setReferenceDate(event.currentTarget.value)}
+            onChange={(event) => {
+              setReferenceDate(event.currentTarget.value);
+              setRepeat(null);
+            }}
             className="min-h-11 w-48 max-w-full rounded-control border border-ink-muted px-3 py-2 tabular-nums"
           />
         </div>
@@ -365,6 +431,17 @@ export function ImportPage({
       {outcome !== null && (
         <OutcomeMessage outcome={outcome} id={ids.outcome} focusRef={outcomeRef} />
       )}
+      {repeat !== null && (
+        <RepeatWarning
+          key={repeat.id}
+          pending={repeat.outcome}
+          focusRef={repeatRef}
+          confirmDisabled={!canImport || busy}
+          cancelDisabled={busy}
+          onConfirm={confirmRepeat}
+          onCancel={cancelRepeat}
+        />
+      )}
       {screening !== null && (
         <ScreeningStatus
           view={screening}
@@ -374,8 +451,110 @@ export function ImportPage({
       )}
       {shown !== null && <ImportReportView report={shown.report} kind={shown.kind} />}
 
+      <ImportHistory reader={batchReader} version={historyVersion} />
+
       <SampleFiles />
     </>
+  );
+}
+
+/**
+ * The repeated-content warning (shown before anything is saved). Every batch value is a
+ * stored value rendered as a React text node.
+ */
+function RepeatWarning({
+  pending,
+  focusRef,
+  confirmDisabled,
+  cancelDisabled,
+  onConfirm,
+  onCancel,
+}: {
+  pending: RepeatDetected;
+  focusRef: RefObject<HTMLElement | null>;
+  confirmDisabled: boolean;
+  cancelDisabled: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  const headingId = useId();
+  return (
+    <section
+      ref={focusRef}
+      tabIndex={-1}
+      aria-labelledby={headingId}
+      data-repeat-warning
+      className="mb-6 max-w-prose rounded-card border border-warning-text/40 bg-warning-bg px-4 py-3 text-warning-text"
+    >
+      <h2 id={headingId} className="mb-2 text-lg font-semibold">
+        {copy.importRepeatHeading}
+      </h2>
+      <p className="mb-2 font-medium">
+        {fill(copy.importRepeatText, {
+          caseCount: pending.caseCount,
+          batchCount: pending.matches.length,
+        })}
+      </p>
+      <p className="mb-2">{copy.importRepeatMethod}</p>
+      <p className="mb-3">{copy.importRepeatMeaning}</p>
+      <div
+        role="region"
+        aria-label={copy.importRepeatTableCaption}
+        tabIndex={0}
+        className="mb-3 max-h-72 max-w-full overflow-auto rounded-card border border-slate-200 bg-white text-ink"
+      >
+        <table className="min-w-full text-sm">
+          <caption className="px-2 py-2 text-left font-semibold">
+            {copy.importRepeatTableCaption}
+          </caption>
+          <thead className="bg-surface">
+            <tr>
+              <th scope="col" className="px-2 py-1 text-left">
+                {copy.importRepeatColumnImportedAt}
+              </th>
+              <th scope="col" className="px-2 py-1 text-left">
+                {copy.importRepeatColumnBatch}
+              </th>
+              <th scope="col" className="px-2 py-1 text-left">
+                {copy.importRepeatColumnFile}
+              </th>
+              <th scope="col" className="px-2 py-1 text-right">
+                {copy.importRepeatColumnCases}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {pending.matches.map((match) => (
+              <tr key={match.batchId} className="border-t border-slate-200 align-top">
+                <td className="px-2 py-1 tabular-nums">{match.importedAt}</td>
+                <td className="px-2 py-1 break-all">{match.batchId}</td>
+                <td className="px-2 py-1 break-all">{match.fileName}</td>
+                <td className="px-2 py-1 text-right tabular-nums">{match.storedCaseCount}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="mb-3">{copy.importRepeatQuestion}</p>
+      <div className="flex flex-wrap gap-3">
+        <button
+          type="button"
+          disabled={cancelDisabled}
+          onClick={onCancel}
+          className={buttonClasses('primary')}
+        >
+          {copy.importRepeatCancel}
+        </button>
+        <button
+          type="button"
+          disabled={confirmDisabled}
+          onClick={onConfirm}
+          className={buttonClasses('secondary')}
+        >
+          {copy.importRepeatConfirm}
+        </button>
+      </div>
+    </section>
   );
 }
 

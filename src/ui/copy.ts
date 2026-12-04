@@ -301,6 +301,50 @@ export const copy = {
     'No case was stored because the file contained no row that could be stored. Only the Import_Report of this attempt was saved. Rows read: {rowsRead}. Cases rejected: {casesRejected}. Rows that could not be read: {rowsUnparseable}.',
   importWaitScreening:
     'Import is unavailable until duplicate screening of the last import finishes.',
+  // Repeated-content warning before an import is saved (repeated-import usability correction).
+  // {placeholders}: whole numbers only. Batch values are shown as text nodes in the table.
+  importRepeatHeading: 'The cases in this file were imported before',
+  importRepeatText:
+    'Nothing has been saved yet. The {caseCount} cases this file would store have identical content to the cases already stored by an earlier import. Earlier import batches with identical case content: {batchCount}.',
+  importRepeatMethod:
+    'The check compares every case of the file with every case of each earlier batch, as a whole set: the Case_Reference and every Source_Data value, as screened. The file name, the row order, and rows that would not be stored are not compared. A shared Case_Reference alone never gives this warning, and a follow-up report that changes or adds any value is not reported as a repeat.',
+  importRepeatMeaning:
+    'Identical content is rule output about this file. It does not show whether records describe one person or one event; only a human reviewer can decide that. If you import again, new and separate records with new Record_IDs are stored, every earlier record stays unchanged, and nothing is merged, replaced, or deleted. Duplicate screening then compares every copy with every other copy, so more candidate pairs are listed.',
+  importRepeatTableCaption: 'Earlier import batches with identical case content',
+  importRepeatColumnImportedAt: 'Imported at (UTC)',
+  importRepeatColumnBatch: 'Batch_ID',
+  importRepeatColumnFile: 'File name (as stored)',
+  importRepeatColumnCases: 'Cases stored',
+  importRepeatQuestion:
+    'Choose what to do. "Cancel import" saves nothing. "Import again as a new batch" is for a deliberate repeat, for example to demonstrate a repeated submission.',
+  importRepeatCancel: 'Cancel import',
+  importRepeatConfirm: 'Import again as a new batch',
+  importRepeatCancelled: 'Import cancelled. Nothing was saved.',
+  // "Previously Imported Files" on the Import page: a read-only view of the stored
+  // Import_Batches (the same records as the Batches page). {placeholders}: whole numbers.
+  importHistoryHeading: 'Previously Imported Files',
+  importHistoryIntro:
+    'Every import that stored at least one case is kept as its own Import_Batch in this browser, listed here newest first. Importing another file adds a new batch; it never replaces, merges, or deletes an earlier one.',
+  importHistoryFilesNote:
+    'The original CSV files are not kept, so they cannot be downloaded or rebuilt from this list. Only the stored cases and these batch records are kept. A file that stored no case, for example a file rejected as a whole, creates no batch and is not listed.',
+  importHistoryLoading: 'Reading the import history stored in this browser.',
+  importHistoryUnavailable:
+    'The import history cannot be shown because local browser storage is not available in this tab.',
+  importHistoryReadFailed:
+    'The import history could not be read in this tab. Nothing was changed. Reload the application and try again.',
+  importHistoryEmpty:
+    'No file has been imported in this browser yet. Each import that stores cases will be listed here.',
+  importHistoryTotals:
+    'Recorded import batches: {batches}. Stored cases in these batches: {cases}.',
+  importHistoryTableCaption: 'Previously imported files, newest first',
+  importHistoryColumnFile: 'File name (as stored)',
+  importHistoryColumnImportedAt: 'Imported at (UTC)',
+  importHistoryColumnBatch: 'Batch_ID',
+  importHistoryColumnCases: 'Cases stored',
+  importHistoryLatest: 'Latest import',
+  importHistoryBatchesLink: 'Open the Batches page for batch details',
+  importRepeatAnnouncement:
+    'Nothing has been saved yet. The cases in this file were imported before. Choose Cancel import or Import again as a new batch.',
   // Automatic duplicate screening after a committed import (design 3 step 6, 5.11; ADS-2.1).
   // Shown apart from the Import_Report. {placeholders}: whole numbers and the run identifier.
   screeningAfterImportHeading: 'Duplicate screening (rule output)',
@@ -1317,7 +1361,7 @@ export const copy = {
   backupStatementChecksum:
     'The file contains a checksum that can reveal accidental damage. It does not show that a file is unaltered, because anyone who edits the file can recompute it.',
   backupStatementRestore:
-    'A backup file can be checked and restored in the section below. A restore only adds items that are not yet stored.',
+    'A backup file can be checked and restored in the section below, either by adding the items that are not yet stored or by replacing the local demonstration dataset with the dataset in the file.',
   backupAvailability:
     'A backup only reads stored data. It works offline and in a read-only tab, and nothing is sent anywhere. The file may not be larger than 20,000,000 bytes.',
   backupButton: 'Create local backup',
@@ -1356,7 +1400,7 @@ export const copy = {
     'Choose a backup file made by this application. The file is checked completely first. Nothing is stored until you confirm.',
   restoreStatementHeading: 'Before you restore',
   restoreStatementAddOnly:
-    'A restore only adds items whose identifiers are not stored yet. Stored items are never overwritten, merged, changed, or deleted, and restored identifiers and timestamps stay as they are in the file.',
+    'Both modes store the items of the file unchanged: restored identifiers, timestamps, relationships, and decision entries stay exactly as they are in the file. Records are never merged or deduplicated.',
   restoreStatementRefusal:
     'If any problem is found, the whole file is refused and nothing is stored. Every problem is listed.',
   restoreStatementScreening:
@@ -1424,4 +1468,60 @@ export const copy = {
   restoreOffer:
     'To compare restored records with the records that were already stored, start a full screening run on the Duplicate candidates page. Screening is never started automatically.',
   restoreOfferLink: 'Open Duplicate candidates',
+  // Restore modes (owner-authorised recovery workflow; docs/restore-replace.md).
+  restoreModeLegend: 'Choose what the restore should do',
+  restoreModeHint: 'No mode is selected until you choose one. Read both before you choose.',
+  restoreModeNone: 'Choose a restore mode first. Nothing was checked or stored.',
+  restoreModeAddLabel: 'Add missing records from backup',
+  restoreModeAddKeeps:
+    'Keeps every record stored now, including any accidental or repeated import, unchanged.',
+  restoreModeAddAdds:
+    'Adds only items whose identifiers are not stored yet. Stored items are never overwritten, merged, or deleted.',
+  restoreModeAddLimit:
+    'It cannot remove accidental imports. If the stored data and the backup hold different datasets, both are kept side by side.',
+  restoreModeReplaceLabel: 'Replace local demonstration dataset from backup',
+  restoreModeReplaceRemoves:
+    'Removes all demonstration data stored in this browser for this application: cases, import batches, import reports, validation runs, findings, screening runs, candidate pairs, screening configurations, decision entries, and human comments.',
+  restoreModeReplaceStores:
+    'Stores exactly the dataset of the backup file instead, with its identifiers, timestamps, and decision history unchanged. Nothing is merged with the earlier data.',
+  restoreModeReplaceAtomic:
+    'The removal and the new dataset are saved together in one step: either the whole replacement is saved, or nothing changes. If the file has any problem, nothing changes.',
+  restoreModeReplaceConfirm: 'Needs a separate confirmation: you must type REPLACE.',
+  restoreCancelButton: 'Cancel',
+  restoreCancelled: 'Cancelled. Nothing was stored or changed.',
+  restoreColumnStored: 'Stored now (kept unchanged)',
+  restoreAddSummary:
+    'Stored now: {storedCases} cases in {storedBatches} import batches. This restore adds {newCases} cases and {newBatches} import batches. Afterwards: {afterCases} cases in {afterBatches} import batches.',
+  restoreAddCannotRemove:
+    'Adding cannot remove records that are stored now. To return to exactly the dataset of a backup file, choose Replace local demonstration dataset from backup instead.',
+  replacePreviewHeading: 'Replacement preview',
+  replacePreviewLead:
+    'The file passed every check as a complete dataset on its own. Nothing has been changed yet.',
+  replaceSummaryCurrent: 'Stored now: {cases} cases in {batches} import batches.',
+  replaceSummaryProposed: 'After replacement: {cases} cases in {batches} import batches.',
+  replaceTableCaption: 'Items stored now and items in the backup file, by type',
+  replaceColumnCurrent: 'Stored now (will be replaced)',
+  replaceColumnProposed: 'In the backup file (will be stored)',
+  replaceWarningHeading: 'What the replacement does',
+  replaceWarningAll:
+    'All current browser-local demonstration data of this application will be replaced by the dataset in the backup file: cases, import batches, import reports, validation runs, findings, screening runs, candidate pairs, screening configurations, decision entries, and human comments.',
+  replaceWarningHistory:
+    'The current Decision_History is replaced by the Decision_History in the file. Decision entries that are stored now and are not in the file will no longer be stored in this browser.',
+  replaceWarningUndo:
+    'This application cannot undo a replacement. If you may need the data stored now, create a local backup of it first in the Local backup section above.',
+  replaceWarningSource:
+    'Use only a backup file that you created with this application. Any file that passes every check replaces all stored data, whatever its size. The checksum detects accidental damage only; it does not show where a file came from.',
+  replaceWarningScope:
+    "Only this application's data in this browser is changed. No file on your device, no other site's data, and no other service is changed, and nothing is sent anywhere.",
+  replaceWarningAudit:
+    'The Local_Store is not a regulatory-compliant audit trail. The application keeps only a local note that a replacement was made and when.',
+  replaceTypeLabel: 'Type REPLACE to confirm the replacement',
+  replaceTypeHint: 'Type the word REPLACE in capital letters to enable the replacement button.',
+  replaceConfirmButton: 'Replace local data now',
+  replaceConfirmHint: 'Nothing is changed until you press Replace local data now.',
+  replaceBusy: 'Replacing the local data. Please wait.',
+  replaceCommitted:
+    'Replacement complete. The {removedCases} cases in {removedBatches} import batches that were stored before have been replaced. The stored data is now exactly the backup dataset, unchanged: {cases} cases in {batches} import batches, {items} items in total.',
+  restoreWrongMode:
+    'This confirmation does not belong to the selected restore mode, so nothing was stored or changed. Check the backup file again.',
 } as const;

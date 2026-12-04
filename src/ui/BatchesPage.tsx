@@ -99,7 +99,8 @@ function BatchesLoader({ reader }: { reader: BatchReader }) {
   );
 }
 
-function Timestamp({ value }: { value: IsoUtc | null }) {
+/** An import timestamp as stored (also used by the Import page history). */
+export function Timestamp({ value }: { value: IsoUtc | null }) {
   if (value === null) return <span className="italic">{copy.batchesImportTimeNotRecorded}</span>;
   return (
     <time dateTime={value} className="tabular-nums [overflow-wrap:anywhere]">
@@ -108,7 +109,8 @@ function Timestamp({ value }: { value: IsoUtc | null }) {
   );
 }
 
-function FileName({ value }: { value: string | null }) {
+/** A file name exactly as stored after privacy screening (also used by the Import page history). */
+export function FileName({ value }: { value: string | null }) {
   if (value === null) return <span className="italic">{copy.batchesFileNameNotRecorded}</span>;
   return (
     <>
